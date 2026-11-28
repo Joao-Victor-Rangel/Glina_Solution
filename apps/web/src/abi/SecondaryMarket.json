@@ -71,11 +71,43 @@
       },
       {
         "internalType": "uint256",
+        "name": "gross",
+        "type": "uint256"
+      }
+    ],
+    "name": "EffectiveFeeTooHigh",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "fee",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
         "name": "maxFee",
         "type": "uint256"
       }
     ],
     "name": "FeeAboveMax",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "committed",
+        "type": "address"
+      },
+      {
+        "internalType": "address",
+        "name": "current",
+        "type": "address"
+      }
+    ],
+    "name": "FeeRecipientChanged",
     "type": "error"
   },
   {
@@ -150,7 +182,23 @@
   },
   {
     "inputs": [],
+    "name": "MarketCredentialNotExcluded",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "MarketIsPaused",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      }
+    ],
+    "name": "NonzeroMarketBalance",
     "type": "error"
   },
   {
@@ -205,6 +253,27 @@
       }
     ],
     "name": "OfferTermsMismatch",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "committed",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "current",
+        "type": "bytes32"
+      }
+    ],
+    "name": "PolicyHashChanged",
     "type": "error"
   },
   {
@@ -865,6 +934,19 @@
   },
   {
     "inputs": [],
+    "name": "currencyCodeHash",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "feeBps",
     "outputs": [
       {
@@ -1001,6 +1083,16 @@
             "internalType": "uint32",
             "name": "paymentPolicyVersion",
             "type": "uint32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "assetPolicyHash",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "paymentPolicyHash",
+            "type": "bytes32"
           }
         ],
         "internalType": "struct SecondaryMarket.Proposal",
@@ -1254,6 +1346,52 @@
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "contract CompliantToken",
+        "name": "asset",
+        "type": "address"
+      }
+    ],
+    "name": "proposalCommitments",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "address",
+            "name": "feeRecipient",
+            "type": "address"
+          },
+          {
+            "internalType": "uint32",
+            "name": "assetPolicyVersion",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "paymentPolicyVersion",
+            "type": "uint32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "assetPolicyHash",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "paymentPolicyHash",
+            "type": "bytes32"
+          }
+        ],
+        "internalType": "struct SecondaryMarket.ProposalCommitments",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "proposalCount",
     "outputs": [
@@ -1415,6 +1553,38 @@
         "internalType": "uint64",
         "name": "expiry",
         "type": "uint64"
+      },
+      {
+        "components": [
+          {
+            "internalType": "address",
+            "name": "feeRecipient",
+            "type": "address"
+          },
+          {
+            "internalType": "uint32",
+            "name": "assetPolicyVersion",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "paymentPolicyVersion",
+            "type": "uint32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "assetPolicyHash",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "paymentPolicyHash",
+            "type": "bytes32"
+          }
+        ],
+        "internalType": "struct SecondaryMarket.ProposalCommitments",
+        "name": "expected",
+        "type": "tuple"
       }
     ],
     "name": "submitProposal",

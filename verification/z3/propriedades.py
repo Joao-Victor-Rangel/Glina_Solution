@@ -6,9 +6,9 @@ from dataclasses import dataclass, replace
 from z3 import And, Bool, If, Implies, Int, Not, Or, Solver, sat, simplify, unsat
 
 from modelo import (
-    BPS, BUYER, NONE, SELLER, TREASURY, U32, U64, U256, WALLETS, Context,
-    attempt, context, context_invariants, context_steps, effective_reserve, initial_context,
-    initial_market, initial_token, market, market_invariants, market_steps, movement_steps,
+    BPS, BUYER, MARKET, NONE, SELLER, TREASURY, U32, U64, U256, WALLETS, Context, Step,
+    attempt, context, context_invariants, context_steps, effective_allowance, effective_reserve, initial_context,
+    initial_market, initial_token, market, market_admission, market_invariants, market_steps, movement_steps, policy_commitment,
     required_reserve, restricted_reserve, restricted_wallet, same, select, settlement, token,
     token_admin_steps, token_invariants, unlocked,
 )
@@ -51,6 +51,7 @@ def inductive(prefix, assumptions, properties):
 
 def eligible(t, c, wallet):
     return And(select(tuple(x.active for x in c.ids), wallet),
+               Not(select(tuple(x.excluded for x in c.ids), wallet)),
                select(tuple(x.expiry for x in c.ids), wallet) > c.now,
                If(select(tuple(x.group for x in c.ids), wallet) == 0, *t.groups))
 
@@ -92,6 +93,34 @@ def token_problems(backed):
                 yield claim(name + "/supply_intacto", enabled, t1.supply == t.supply)
                 yield claim(name + "/carencia", enabled, q <= unlocked(t, c, source))
             yield claim(name + "/autorizacao_jurisdicao_pausa", enabled, auth)
+        if step.name in ("transfer", "transferFrom", "issue"):
+            admission = And(step.domain, step.guards["destino_ativa"], c.ids[MARKET].excluded)
+            yield claim(name + "/mercado_excluido_sem_entrada", admission,
+                        t1.balances[MARKET] <= t.balances[MARKET])
+        if step.name == "transferFrom":
+            yield claim(name + "/debito_allowance_atual", enabled,
+                        effective_allowance(t1, c, source) == If(effective_allowance(t, c, source) == U256,
+                                                                  U256, effective_allowance(t, c, source) - q))
+        if step.name == "credentialRevoke":
+            wallet = Int("idWallet")
+            for i in WALLETS:
+                allowance = effective_allowance(t, c, i)
+                yield claim(name + f"/invalida_titular_ou_operador_{i}",
+                            And(enabled, allowance > 0, Or(wallet == i, wallet == MARKET),
+                                Not(select(tuple(x.excluded for x in c.ids), wallet))),
+                            effective_allowance(t1, c1, i) == 0)
+            yield claim(name + "/operador_excluido_preserva_allowances", And(enabled, wallet == MARKET, c.ids[MARKET].excluded),
+                        And(*(effective_allowance(t1, c1, i) == effective_allowance(t, c, i) for i in WALLETS)))
+        if step.name == "credentialIssue":
+            wallet = Int("idWallet")
+            for i in WALLETS:
+                before = c.ids[i]
+                yield claim(name + f"/nao_reativa_allowance_da_quarentena_{i}",
+                            And(enabled, wallet == i, Not(before.active), before.generation > 0,
+                                effective_allowance(t, c, i) > 0), effective_allowance(t1, c1, i) == 0)
+        if step.name == "permanentlyExclude":
+            yield claim(name + "/exclusao_permanente", enabled,
+                        And(c1.ids[MARKET].excluded, Not(c1.ids[MARKET].active)))
         if backed and step.name == "issue":
             yield claim(name + "/lastro_apos_emissao", enabled,
                         effective_reserve(t1) >= required_reserve(t1, t1.supply))
@@ -164,13 +193,16 @@ def market_problems():
         return (context_invariants(c) |
                 {"ativo_" + n: f for n, f in token_invariants(a, c, True).items()} |
                 {"brl_" + n: f for n, f in token_invariants(b, c, True).items()} |
-                market_invariants(m))
+                market_invariants(m) |
+                {"mercado_sem_custodia": Implies(m.listed, And(c.ids[MARKET].excluded,
+                                            a.balances[MARKET] == 0, b.balances[MARKET] == 0))})
 
     omega = conjunction(invariants(a, b, m))
     # Construtor de mercado pode receber tokens existentes. Aqui a base do
     # sistema composto começa com ambos no estado dos respectivos construtores.
     constructor_assumptions = And(c.now >= 0, c.now <= U64, m.bps >= 0, m.bps <= 200,
                                   m.recipient >= 0, m.recipient <= 2, initial_market(m),
+                                  conjunction(market_admission(b)),
                                   *(get for t in (a, b) for get in (
                                       initial_token(t), t.cap >= 0, t.cap <= U256,
                                       token_invariants(t, c, True)["politica_valida"],
@@ -180,7 +212,10 @@ def market_problems():
                *(v == 0 for v in (m.offer.expiry, m.offer.quantity, m.offer.ask)),
                *(v == 0 for p in m.proposals for v in (
                    p.expiry, p.price, p.max_fee, p.recipient, p.asset_version, p.payment_version,
+                   p.asset_policy, p.payment_policy,
                )))
+    yield from guards("mercado/construtor", conjunction(token_invariants(b, c, True)),
+                      Step("constructor", True, market_admission(b), m))
     yield witness("mercado/base/existe", init)
     yield from inductive("mercado/base", init, invariants(a, b, m))
 
@@ -193,13 +228,17 @@ def market_problems():
         name = "mercado/" + step.name
         enabled = And(omega, step.enabled())
         yield from guards(name, omega, step)
-        yield from inductive(name, enabled, market_invariants(step.after))
+        yield from inductive(name, enabled, market_invariants(step.after) | {
+            "mercado_sem_custodia": invariants(a, b, step.after)["mercado_sem_custodia"],
+        })
         yield claim(name + "/termos_congelados", enabled, terms_frozen(step.after))
         if step.name.startswith("submit"):
             index = int(step.name[-1])
             p = step.after.proposals[index]
-            yield claim(name + "/captura_versoes_destinatario", enabled,
-                        And(p.asset_version == a.version, p.payment_version == b.version, p.recipient == m.recipient))
+            yield claim(name + "/captura_cotacao", enabled, And(
+                p.recipient == m.recipient, p.asset_version == a.version, p.payment_version == b.version,
+                p.asset_policy == policy_commitment(a), p.payment_policy == policy_commitment(b),
+            ))
 
     for index in range(2):
         step, after_gross, gross, fee = settlement(m, c, a, b, index)
@@ -226,6 +265,10 @@ def market_problems():
         yield claim(name + "/versoes_vigentes", enabled,
                     And(m.proposals[index].asset_version == a.version,
                         m.proposals[index].payment_version == b.version))
+        yield claim(name + "/conteudo_vigente", enabled,
+                    And(m.proposals[index].asset_policy == policy_commitment(a),
+                        m.proposals[index].payment_policy == policy_commitment(b)))
+        yield claim(name + "/mercado_sem_custodia", enabled, invariants(a1, b1, m1)["mercado_sem_custodia"])
         yield claim(name + "/entradas_brl_e_ativo", enabled, And(entry_bounded(a, a1), entry_bounded(b, b1)))
         yield claim(name + "/deltas_sem_escrow", enabled, And(
             a1.balances[SELLER] == a.balances[SELLER] - m.offer.quantity,
@@ -237,6 +280,7 @@ def market_problems():
             a1.supply == a.supply, b1.supply == b.supply,
         ))
         yield claim(name + "/taxa_com_arredondamento", enabled, BPS * fee <= 200 * gross + (BPS - 1))
+        yield claim(name + "/taxa_efetiva_maxima", enabled, BPS * fee <= 200 * gross)
         yield claim(name + "/replay", enabled, Not(settlement(m1, c, a1, b1, index)[0].enabled()))
         yield claim(name + "/concorrente_bloqueada", enabled, Not(settlement(m1, c, a1, b1, 1 - index)[0].enabled()))
 
@@ -257,8 +301,8 @@ def market_problems():
                               And(enabled, outcome, Not(committed), Not(same(broken_after, prior))))
         yield witness(name + "/duas_pernas_taxa_zero", And(enabled, ok[0], ok[1], fee == 0, committed, Not(legs[2])))
         yield witness(name + "/tres_pernas_taxa_positiva", And(enabled, *ok, fee > 0, committed, legs[2]))
-        yield witness(name + "/dois_por_cento_efetivo_falso", And(
-            enabled, gross == 1, m.bps == 200, BPS * fee > 200 * gross,
+        yield witness(name + "/sem_teto_efetivo_taxa_de_cem_por_cento", And(
+            omega, step.enabled(("taxa_efetiva",)), gross == 1, m.bps == 200, BPS * fee > 200 * gross,
         ), ("gross", gross), ("bps", m.bps), ("fee", fee))
 
 

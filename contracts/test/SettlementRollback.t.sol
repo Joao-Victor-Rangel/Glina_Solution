@@ -19,7 +19,9 @@ contract SettlementRollbackTest is MarketBase {
 
     function testFuzz_RollbackAfterPaymentTokenFailure(uint128 qty, uint128 price, bool feeLeg) public {
         qty = uint128(bound(qty, 1, 2_000));
-        price = uint128(bound(price, 1, 2_000));
+        // Mantem tarifa positiva dentro do novo dominio do aceite (gross >= 50).
+        uint256 minPrice = 4_900 / qty + 1;
+        price = uint128(bound(price, minPrice, minPrice > 2_000 ? minPrice : 2_000));
         uint256 offerId = _post(alice, qty, price);
         uint256 pid = _propose(bob, offerId, price, type(uint128).max);
         (uint256 gross, uint256 fee) = market.quote(pid);

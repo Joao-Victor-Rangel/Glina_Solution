@@ -17,8 +17,8 @@ DAY = 86_400
 MAX_LOCK = 730 * DAY
 MAX_ATTEST = 7 * DAY
 MAX_TTL = 90 * DAY
-WALLETS = range(3)
-SELLER, BUYER, TREASURY = WALLETS
+WALLETS = range(4)
+SELLER, BUYER, TREASURY, MARKET = WALLETS
 NONE, OPEN, CANCELLED, EXECUTED = range(4)
 
 
@@ -31,7 +31,9 @@ def ceil_div(x, divisor):
 
 
 def select(values, w):
-    return If(w == 0, values[0], If(w == 1, values[1], values[2]))
+    if isinstance(w, int):
+        return values[w]
+    return If(w == 0, values[0], If(w == 1, values[1], If(w == 2, values[2], values[MARKET])))
 
 
 def write(values, w, value):
@@ -43,6 +45,8 @@ class Credential:
     active: object
     expiry: object
     group: object
+    generation: object
+    excluded: object
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,8 @@ class Token:
     amounts: tuple
     until: tuple
     allowances: tuple
+    owner_generations: tuple
+    operator_generations: tuple
     supply: object
     issued: object
     redeemed: object
@@ -91,6 +97,8 @@ class Proposal:
     recipient: object
     asset_version: object
     payment_version: object
+    asset_policy: object
+    payment_policy: object
 
 
 @dataclass(frozen=True)
@@ -120,14 +128,15 @@ def vector(prefix):
 
 def context(prefix):
     return Context(Int(prefix + "time"), tuple(
-        Credential(Bool(f"{prefix}active{i}"), Int(f"{prefix}expiry{i}"), Int(f"{prefix}group{i}"))
+        Credential(Bool(f"{prefix}active{i}"), Int(f"{prefix}expiry{i}"), Int(f"{prefix}group{i}"),
+                   Int(f"{prefix}generation{i}"), Bool(f"{prefix}excluded{i}"))
         for i in WALLETS
     ))
 
 
 def token(prefix):
     return Token(
-        *(vector(prefix + n) for n in ("balance", "lock", "until", "allowance")),
+        *(vector(prefix + n) for n in ("balance", "lock", "until", "allowance", "ownerGeneration", "operatorGeneration")),
         *(Int(prefix + n) for n in ("supply", "issued", "redeemed", "cap")),
         tuple(Bool(f"{prefix}allows{i}") for i in range(2)),
         Int(prefix + "lockup"), Int(prefix + "version"),
@@ -149,7 +158,8 @@ def context_invariants(c):
     return {
         "relogio_uint64": between(c.now, 0, U64),
         "credenciais_tipadas": And(*(
-            And(between(id_.expiry, 0, U64), between(id_.group, 0, 1)) for id_ in c.ids
+            And(between(id_.expiry, 0, U64), between(id_.group, 0, 1), between(id_.generation, 0, U128),
+                Implies(id_.excluded, Not(id_.active))) for id_ in c.ids
         )),
     }
 
@@ -159,6 +169,7 @@ def token_invariants(t, c, backed):
         "limites_uint": And(
             *(between(v, 0, U256) for v in (*t.balances, *t.amounts, *t.allowances, t.supply, t.cap)),
             *(between(v, 0, U64) for v in (*t.until, t.sequence, t.issued_at, t.valid_until)),
+            *(between(v, 0, U128) for v in (*t.owner_generations, *t.operator_generations)),
             between(t.reserve, 0, U256), between(t.mark, 0, U256),
             between(t.version, 0, U32),
         ),
@@ -201,13 +212,14 @@ def market_invariants(m):
 
 def initial_token(t):
     return And(*(v == 0 for v in (
-        *t.balances, *t.amounts, *t.until, *t.allowances, t.supply, t.issued, t.redeemed,
+        *t.balances, *t.amounts, *t.until, *t.allowances, *t.owner_generations, *t.operator_generations,
+        t.supply, t.issued, t.redeemed,
         t.reserve, t.mark, t.sequence, t.issued_at, t.valid_until,
     )), Not(t.oracle), t.k == BPS, t.version == 1, Not(t.paused))
 
 
 def initial_context(c):
-    return And(*(And(Not(x.active), x.expiry == 0, x.group == 0) for x in c.ids))
+    return And(*(And(Not(x.active), x.expiry == 0, x.group == 0, x.generation == 0, Not(x.excluded)) for x in c.ids))
 
 
 def initial_market(m):
@@ -250,10 +262,20 @@ def restricted_reserve(t, c):
 def credential_guards(t, c, w, prefix):
     group = select(tuple(x.group for x in c.ids), w)
     return {
-        prefix + "_ativa": select(tuple(x.active for x in c.ids), w),
+        prefix + "_ativa": select(tuple(And(x.active, Not(x.excluded)) for x in c.ids), w),
         prefix + "_prazo": select(tuple(x.expiry for x in c.ids), w) > c.now,
         prefix + "_grupo": If(group == 0, *t.groups),
     }
+
+
+def credential_generation(c, wallet):
+    return select(tuple(x.generation for x in c.ids), wallet)
+
+
+def effective_allowance(t, c, source):
+    return If(And(select(t.owner_generations, source) == credential_generation(c, source),
+                  select(t.operator_generations, source) == c.ids[MARKET].generation),
+              select(t.allowances, source), 0)
 
 
 def movement_guards(t, c, source, dest, q, delegated):
@@ -264,25 +286,27 @@ def movement_guards(t, c, source, dest, q, delegated):
         # O teste de saldo anterior a este muda o motivo, mas não a aceitação.
         "destravado": q <= unlocked(t, c, source),
         "teto_entrada": cap_entry(t, dest, q, And(q > 0, source != dest)),
-        **({"allowance": select(t.allowances, source) >= q} if delegated else {}),
+        **({"allowance": effective_allowance(t, c, source) >= q} if delegated else {}),
     }
 
 
-def move(t, source, dest, q, delegated=True):
+def move(t, c, source, dest, q, delegated=True):
     balances = tuple(b + If(dest == i, q, 0) - If(source == i, q, 0)
                      for i, b in enumerate(t.balances))
     allowances = t.allowances
     if delegated:
-        allowances = tuple(If(And(source == i, a != U256), a - q, a)
-                           for i, a in enumerate(allowances))
+        allowances = tuple(
+            If(And(source == i, effective_allowance(t, c, i) != U256), effective_allowance(t, c, i) - q, raw)
+            for i, raw in enumerate(allowances)
+        )
     return replace(t, balances=balances, allowances=allowances)
 
 
 def movement_steps(t, c, backed, source, dest, q, role):
-    u = And(between(source, 0, 2), between(dest, 0, 2), between(q, 0, U256))
+    u = And(between(source, 0, MARKET), between(dest, 0, MARKET), between(q, 0, U256))
     for name, delegated in (("transfer", False), ("transferFrom", True)):
         yield Step(name, u, movement_guards(t, c, source, dest, q, delegated),
-                   move(t, source, dest, q, delegated))
+                   move(t, c, source, dest, q, delegated))
 
     deadline = c.now + t.lockup
     old_until = select(t.until, dest)
@@ -331,8 +355,10 @@ def token_admin_steps(t, c, backed, role):
     for paused in (True, False):
         yield Step("pause" if paused else "unpause", True, {"pausador": role}, replace(t, paused=BoolVal(paused)))
     w, q = Int("approvalWallet"), Int("approvalAmount")
-    yield Step("approve", And(between(w, 0, 2), between(q, 0, U256)), {},
-               replace(t, allowances=write(t.allowances, w, q)))
+    yield Step("approve", And(between(w, 0, MARKET), between(q, 0, U256)), {},
+               replace(t, allowances=write(t.allowances, w, q),
+                       owner_generations=write(t.owner_generations, w, credential_generation(c, w)),
+                       operator_generations=write(t.operator_generations, w, c.ids[MARKET].generation)))
 
     if backed:
         yield Step("setMinCoverage", between(k, 0, U256), {
@@ -361,18 +387,27 @@ def token_admin_steps(t, c, backed, role):
 
 def context_steps(c, role):
     w, expiry, group, now = (Int(n) for n in ("idWallet", "newExpiry", "newGroup", "newTime"))
-    for issue in (True, False):
-        guards = {"registrador": role}
-        domain = between(w, 0, 2)
+    for action in ("credentialIssue", "credentialRevoke", "permanentlyExclude"):
+        issue = action == "credentialIssue"
+        exclude = action == "permanentlyExclude"
+        guards = {"administrador_raiz" if exclude else "registrador": role}
+        domain = w == MARKET if exclude else between(w, 0, MARKET)
+        selected = tuple(w == i for i in WALLETS)
+        bumps = tuple(And(selected[i], And(Not(x.active), x.generation != 0) if issue
+                          else Not(x.excluded)) for i, x in enumerate(c.ids))
+        guards["geracao_cabe"] = And(*(Implies(bump, x.generation < U128) for bump, x in zip(bumps, c.ids)))
         if issue:
-            guards.update(validade_futura=expiry > c.now, validade_maxima=expiry <= c.now + MAX_LOCK)
+            guards.update(validade_futura=expiry > c.now, validade_maxima=expiry <= c.now + MAX_LOCK,
+                          credenciavel=Not(select(tuple(x.excluded for x in c.ids), w)))
             domain = And(domain, between(expiry, 0, U64), between(group, 0, 1))
         ids = tuple(Credential(
-            If(w == i, issue, x.active),
-            If(w == i, expiry if issue else 0, x.expiry),
-            If(w == i, group if issue else 0, x.group),
+            If(selected[i], issue, x.active),
+            If(selected[i], expiry if issue else 0, x.expiry),
+            If(selected[i], group if issue else 0, x.group),
+            If(bumps[i], x.generation + 1, x.generation),
+            Or(x.excluded, And(selected[i], exclude)),
         ) for i, x in enumerate(c.ids))
-        yield Step("credentialIssue" if issue else "credentialRevoke", domain, guards, replace(c, ids=ids))
+        yield Step(action, domain, guards, replace(c, ids=ids))
     yield Step("warp", between(now, 0, U64), {"monotono": now >= c.now}, replace(c, now=now))
 
 
@@ -382,6 +417,25 @@ def gross_value(quantity, price):
 
 def fee_value(gross, bps):
     return ceil_div(gross * bps, BPS)
+
+
+def effective_fee_allowed(gross, bps):
+    return BPS * fee_value(gross, bps) <= 200 * gross
+
+
+def policy_commitment(token):
+    # Codificação injetiva dos parâmetros na projeção de dois grupos.
+    group_bits = If(token.groups[0], 1, 0) + If(token.groups[1], 2, 0)
+    return 4 * (token.cap * (MAX_LOCK + 1) + token.lockup) + group_bits
+
+
+def market_admission(payment):
+    return {
+        "bytecode_brl": Bool("paymentRuntimeMatches"),
+        "codigo_brl_e_decimais": Bool("paymentConfigurationMatches"),
+        "bytecode_registro": Bool("registryRuntimeMatches"),
+        "saldo_brl_zerado": payment.balances[MARKET] == 0,
+    }
 
 
 def order_open(o, c, label):
@@ -411,16 +465,26 @@ def market_steps(m, c, asset, payment, role):
     yield Step("cancelOffer", True, {
         "vendedor": Bool("callerIsSeller"), **order_open(o, c, "oferta"), "hash_oferta": Bool("offerHashMatches"),
     }, replace(m, offer=replace(o, status=CANCELLED)))
+    treasury, av, pv, ah, ph = (Int(name) for name in (
+        "expectedTreasury", "expectedAssetVersion", "expectedPaymentVersion", "expectedAssetHash", "expectedPaymentHash"
+    ))
+    asset_policy, payment_policy = policy_commitment(asset), policy_commitment(payment)
     for index, p in enumerate(m.proposals):
+        gross = gross_value(o.quantity, price)
         yield Step(f"submitProposal{index}", And(p.status == NONE, between(price, 0, U128),
                                                 between(max_fee, 0, U128), between(expiry, 0, U64)), {
             **unpaused, **order_open(o, c, "oferta"), "hash_oferta": Bool("offerHashMatches"),
             "partes_distintas": Bool("buyerDiffersFromSeller"),
             "tesouraria_distinta": m.recipient == TREASURY,
+            "tesouraria_cotada": treasury == m.recipient,
             "preco_minimo": price >= o.ask, **order_expiry(c, expiry),
-            "gross_cabe": gross_value(o.quantity, price) <= U128,
-        }, set_proposal(m, index, Proposal(OPEN, expiry, price, max_fee, m.recipient,
-                                          asset.version, payment.version)))
+            "gross_cabe": gross <= U128,
+            "taxa_efetiva": effective_fee_allowed(gross, m.bps),
+            "versao_cotada_ativo": av == asset.version,
+            "versao_cotada_brl": pv == payment.version,
+            "politica_cotada_ativo": ah == asset_policy,
+            "politica_cotada_brl": ph == payment_policy,
+        }, set_proposal(m, index, Proposal(OPEN, expiry, price, max_fee, treasury, av, pv, ah, ph)))
         yield Step(f"cancelProposal{index}", True, {
             "comprador": Bool("callerIsBuyer"), **order_open(o, c, "oferta"),
             **order_open(p, c, "proposta"), "hash_termos": Bool("termsHashMatches"),
@@ -433,7 +497,13 @@ def market_steps(m, c, asset, payment, role):
     }, replace(m, recipient=recipient))
     listed = Bool("newListed")
     yield Step("setAssetListed", True, {
-        "administrador_mercado": role, "listavel": Implies(listed, Bool("assetListable")),
+        "administrador_mercado": role,
+        "bytecode_ativo": Implies(listed, Bool("assetRuntimeMatches")),
+        "codigo_e_decimais_ativo": Implies(listed, Bool("assetConfigurationMatches")),
+        "registro_compartilhado": Implies(listed, Bool("assetSharesRegistry")),
+        "mercado_excluido": Implies(listed, c.ids[MARKET].excluded),
+        "saldo_ativo_zerado": Implies(listed, asset.balances[MARKET] == 0),
+        "saldo_brl_zerado": Implies(listed, payment.balances[MARKET] == 0),
     }, replace(m, listed=listed))
     for paused in (True, False):
         yield Step("pauseMarket" if paused else "unpauseMarket", True,
@@ -452,7 +522,10 @@ def settlement(m, c, asset, payment, index):
         "listado": m.listed,
         "versao_ativo": asset.version == p.asset_version,
         "versao_brl": payment.version == p.payment_version,
+        "politica_ativo": policy_commitment(asset) == p.asset_policy,
+        "politica_brl": policy_commitment(payment) == p.payment_policy,
         "gross_cabe": gross <= U128,
+        "taxa_efetiva": effective_fee_allowed(gross, m.bps),
         "maxFee": fee <= p.max_fee,
     }
     legs = (
@@ -465,11 +538,11 @@ def settlement(m, c, asset, payment, index):
                        for key, valid in movement_guards(token_, c, source, dest, q, True).items()})
     guards.update(
         brl_total_destravado=unlocked(payment, c, BUYER) >= gross + fee,
-        brl_total_allowance=payment.allowances[BUYER] >= gross + fee,
+        brl_total_allowance=effective_allowance(payment, c, BUYER) >= gross + fee,
     )
-    after_asset = move(asset, SELLER, BUYER, o.quantity)
-    after_gross = move(payment, BUYER, SELLER, gross)
-    after_fee = move(after_gross, BUYER, TREASURY, fee)
+    after_asset = move(asset, c, SELLER, BUYER, o.quantity)
+    after_gross = move(payment, c, BUYER, SELLER, gross)
+    after_fee = move(after_gross, c, BUYER, TREASURY, fee)
     consumed = set_proposal(replace(m, offer=replace(o, status=EXECUTED)), index, replace(p, status=EXECUTED))
     step = Step(f"acceptProposal{index}", True, guards, (after_asset, after_fee, consumed))
     return step, after_gross, gross, fee

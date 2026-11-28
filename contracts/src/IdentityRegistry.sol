@@ -20,12 +20,16 @@ contract IdentityRegistry is AccessControl {
     }
 
     mapping(address wallet => Credential) private _credentials;
+    mapping(address wallet => uint128) public credentialGeneration;
+    mapping(address wallet => bool) public permanentlyExcluded;
 
     event CredentialIssued(address indexed wallet, uint8 eligibilityGroup, uint64 expiresAt);
     event CredentialRevoked(address indexed wallet);
+    event WalletPermanentlyExcluded(address indexed wallet);
 
     error InvalidWallet();
     error InvalidExpiry(uint64 expiresAt);
+    error WalletPermanentlyExcludedFromIdentity(address wallet);
 
     constructor(address admin) {
         if (admin == address(0)) revert InvalidWallet();
@@ -36,15 +40,35 @@ contract IdentityRegistry is AccessControl {
     /// @notice Emite ou renova a credencial de uma carteira.
     function issue(address wallet, uint8 eligibilityGroup, uint64 expiresAt) external onlyRole(REGISTRAR_ROLE) {
         if (wallet == address(0)) revert InvalidWallet();
+        if (permanentlyExcluded[wallet]) revert WalletPermanentlyExcludedFromIdentity(wallet);
         if (expiresAt <= block.timestamp || expiresAt > block.timestamp + MAX_VALIDITY) {
             revert InvalidExpiry(expiresAt);
         }
+        // Apos revogacao, invalida tambem autorizacoes feitas durante a quarentena.
+        if (!_credentials[wallet].active && credentialGeneration[wallet] != 0) ++credentialGeneration[wallet];
         _credentials[wallet] = Credential({expiresAt: expiresAt, eligibilityGroup: eligibilityGroup, active: true});
         emit CredentialIssued(wallet, eligibilityGroup, expiresAt);
     }
 
     /// @notice Revoga a credencial. Nao mexe em saldos: revogar nao confisca.
     function revoke(address wallet) external onlyRole(REGISTRAR_ROLE) {
+        // Enderecos excluidos sao operadores sem credencial. O registrador
+        // nao pode invalidar as allowances concedidas a esses operadores.
+        if (permanentlyExcluded[wallet]) return;
+        _revoke(wallet);
+    }
+
+    /// @notice Reserva um contrato para atuar sem credencial, como o mercado.
+    function permanentlyExclude(address wallet) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (wallet.code.length == 0) revert InvalidWallet();
+        if (permanentlyExcluded[wallet]) return;
+        permanentlyExcluded[wallet] = true;
+        _revoke(wallet);
+        emit WalletPermanentlyExcluded(wallet);
+    }
+
+    function _revoke(address wallet) private {
+        ++credentialGeneration[wallet];
         delete _credentials[wallet];
         emit CredentialRevoked(wallet);
     }
@@ -52,7 +76,7 @@ contract IdentityRegistry is AccessControl {
     /// @notice Verdadeiro se a credencial esta ativa e dentro da validade agora.
     function isVerified(address wallet) public view returns (bool) {
         Credential memory c = _credentials[wallet];
-        return c.active && c.expiresAt > block.timestamp;
+        return !permanentlyExcluded[wallet] && c.active && c.expiresAt > block.timestamp;
     }
 
     function eligibilityGroupOf(address wallet) external view returns (uint8) {

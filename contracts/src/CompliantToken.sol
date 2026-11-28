@@ -59,13 +59,16 @@ abstract contract CompliantToken is ERC20, AccessControl {
         uint64 until;
     }
 
-    IdentityRegistry public immutable identity;
-    uint8 private immutable _decimals;
+    // Somente o construtor escreve nestes campos. O bytecode de execucao
+    // permanece identico entre instancias, para autenticacao no mercado.
+    IdentityRegistry public identity;
+    uint8 private _decimals;
 
     Policy private _policy;
     uint32 public policyVersion;
     bool public paused;
     mapping(address holder => Lock) private _locks;
+    mapping(address owner => mapping(address spender => uint256)) private _allowanceGenerations;
 
     event PolicyUpdated(uint32 indexed version, uint256 maxBalance, uint256 allowedGroups, uint64 lockupSeconds);
     event Paused(address indexed by);
@@ -111,6 +114,25 @@ abstract contract CompliantToken is ERC20, AccessControl {
 
     function policy() external view returns (Policy memory) {
         return _policy;
+    }
+
+    function policyHash() external view returns (bytes32) {
+        return keccak256(abi.encode(_policy));
+    }
+
+    function allowance(address owner, address spender) public view override returns (uint256) {
+        uint256 value = super.allowance(owner, spender);
+        if (value == 0 || _allowanceGenerations[owner][spender] != _generations(owner, spender)) return 0;
+        return value;
+    }
+
+    function _approve(address owner, address spender, uint256 value, bool emitEvent) internal override {
+        super._approve(owner, spender, value, emitEvent);
+        if (emitEvent && value != 0) _allowanceGenerations[owner][spender] = _generations(owner, spender);
+    }
+
+    function _generations(address owner, address spender) private view returns (uint256) {
+        return (uint256(identity.credentialGeneration(owner)) << 128) | identity.credentialGeneration(spender);
     }
 
     /// @notice Saldo ainda em carencia.

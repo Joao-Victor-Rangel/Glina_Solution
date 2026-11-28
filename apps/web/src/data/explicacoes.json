@@ -219,6 +219,16 @@
       "seletor": "0xf82fc6b7"
     },
     {
+      "codigo": "EffectiveFeeTooHigh",
+      "titulo": "Tarifa arredondada ultrapassa 2%",
+      "explicacao": "Em centavos, a tarifa calculada ultrapassa 2% do valor bruto da negociação.",
+      "acao_sugerida": "Revise o valor da operação ou consulte a tarifa atualizada.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "EffectiveFeeTooHigh(uint256,uint256)",
+      "seletor": "0xdd7e2651"
+    },
+    {
       "codigo": "FeeAboveMax",
       "titulo": "Tarifa acima do limite da proposta",
       "explicacao": "A tarifa atual ultrapassa o limite aceito na proposta.",
@@ -227,6 +237,16 @@
       "severidade": "bloqueio",
       "assinatura": "FeeAboveMax(uint256,uint256)",
       "seletor": "0x7b7d1b03"
+    },
+    {
+      "codigo": "FeeRecipientChanged",
+      "titulo": "Tesouraria da cotação mudou",
+      "explicacao": "O endereço que recebe a tarifa mudou desde a cotação.",
+      "acao_sugerida": "Atualize o mercado e confirme a nova tesouraria antes de enviar uma proposta.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "FeeRecipientChanged(address,address)",
+      "seletor": "0x0bc21fe5"
     },
     {
       "codigo": "FeeRecipientIsParty",
@@ -331,7 +351,7 @@
     {
       "codigo": "InvalidPaymentToken",
       "titulo": "Moeda de pagamento inválida",
-      "explicacao": "O mercado exige um contrato de moeda com código BRL para o pagamento.",
+      "explicacao": "O mercado exige o contrato de BRL fictício do projeto para o pagamento.",
       "acao_sugerida": "Confira o contrato de BRL fictício na configuração do mercado.",
       "quem_resolve": "gestor",
       "severidade": "bloqueio",
@@ -409,6 +429,16 @@
       "seletor": "0x8a215504"
     },
     {
+      "codigo": "MarketCredentialNotExcluded",
+      "titulo": "Mercado ainda não está reservado para liquidação",
+      "explicacao": "O endereço do mercado precisa estar excluído permanentemente do registro de elegibilidade.",
+      "acao_sugerida": "Confira a configuração do registro antes de habilitar ativos.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "MarketCredentialNotExcluded()",
+      "seletor": "0x520dee4b"
+    },
+    {
       "codigo": "MarketIsPaused",
       "titulo": "Mercado temporariamente pausado",
       "explicacao": "O mercado suspendeu a publicação de ofertas, o envio de propostas e o aceite.",
@@ -427,6 +457,16 @@
       "severidade": "bloqueio",
       "assinatura": "NonMonotonicIssuedAt(uint64,uint64)",
       "seletor": "0x49dbdec4"
+    },
+    {
+      "codigo": "NonzeroMarketBalance",
+      "titulo": "Mercado com saldo de ativo",
+      "explicacao": "A configuração exige saldo zero do ativo no endereço do mercado.",
+      "acao_sugerida": "Concilie o saldo e verifique a configuração com o gestor antes de habilitar o ativo.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "NonzeroMarketBalance(address)",
+      "seletor": "0xbeb54bb6"
     },
     {
       "codigo": "NotBuyer",
@@ -469,9 +509,19 @@
       "seletor": "0x778cfe40"
     },
     {
+      "codigo": "PolicyHashChanged",
+      "titulo": "Conteúdo da política mudou",
+      "explicacao": "Os parâmetros atuais de uma política diferem daqueles confirmados na operação.",
+      "acao_sugerida": "Atualize o mercado e confira as políticas antes de enviar uma nova proposta.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "PolicyHashChanged(address,bytes32,bytes32)",
+      "seletor": "0xe68e49f4"
+    },
+    {
       "codigo": "PolicyVersionChanged",
       "titulo": "Regras do ativo foram atualizadas",
-      "explicacao": "Uma das regras do mercado mudou de versão desde o envio da proposta.",
+      "explicacao": "A versão atual de uma das políticas difere da versão esperada na operação.",
       "acao_sugerida": "Confira as regras vigentes e use uma nova proposta.",
       "quem_resolve": "investidor",
       "severidade": "bloqueio",
@@ -637,6 +687,16 @@
       "severidade": "bloqueio",
       "assinatura": "WalletNotApproved(address)",
       "seletor": "0x46c62cd3"
+    },
+    {
+      "codigo": "WalletPermanentlyExcludedFromIdentity",
+      "titulo": "Endereço reservado sem credencial",
+      "explicacao": "O registro impede a emissão de credenciais para este endereço.",
+      "acao_sugerida": "Confira o endereço informado e use a carteira elegível da operação.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "WalletPermanentlyExcludedFromIdentity(address)",
+      "seletor": "0xa7076420"
     },
     {
       "codigo": "ZeroIssue",

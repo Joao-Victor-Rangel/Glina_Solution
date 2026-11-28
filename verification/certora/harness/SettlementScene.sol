@@ -3,12 +3,21 @@ pragma solidity ^0.8.28;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IdentityRegistry} from "../../../contracts/src/IdentityRegistry.sol";
+import {TokenizedCurrency} from "../../../contracts/src/TokenizedCurrency.sol";
 import {CompliantToken} from "../../../contracts/src/CompliantToken.sol";
 
 // Fixture only. The observer is a separate call, so Solidity cannot remove
 // its store when the payment token later reverts.
 contract SettlementTrace {
     uint8 public mark;
+
+    function canonicalCurrencyCodeHash() external pure returns (bytes32) {
+        return keccak256(type(TokenizedCurrency).runtimeCode);
+    }
+
+    function runtimeCodeHash(address target) external view returns (bytes32) {
+        return target.codehash;
+    }
 
     function record(uint8 point) external {
         mark = point;
@@ -19,6 +28,7 @@ abstract contract SettlementLedger is ERC20 {
     IdentityRegistry public immutable identity;
     SettlementTrace public immutable trace;
     uint32 public constant policyVersion = 1;
+    bytes32 public constant policyHash = keccak256("Settlement fixture");
 
     constructor(IdentityRegistry registry, SettlementTrace observer) ERC20("Scene", "SCENE") {
         identity = registry;

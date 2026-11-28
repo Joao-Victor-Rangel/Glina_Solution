@@ -6,6 +6,7 @@ using MarketReference as encoding;
 using IdentityRegistry as registry;
 
 methods {
+    function currencyCodeHash() external returns (bytes32) envfree;
     function paymentToken() external returns (address) envfree;
     function feeBps() external returns (uint16) envfree;
     function feeRecipient() external returns (address) envfree;
@@ -20,14 +21,17 @@ methods {
     function offerHash(uint256) external returns (bytes32);
     function termsHash(uint256) external returns (bytes32);
     function encoding.offer(address,uint256,address,address,uint128,uint128,uint64) external returns (bytes32);
-    function encoding.proposal(bytes32,uint256,address,uint128,uint128,uint64,address,uint32,uint32)
+    function encoding.proposal(bytes32,uint256,address,uint128,uint128,uint64,address,uint32,uint32,bytes32,bytes32)
         external returns (bytes32) envfree;
     function offerStatus(uint256) external returns (SecondaryMarket.Status);
     function proposalStatus(uint256) external returns (SecondaryMarket.Status);
     function previewSettlement(uint256) external returns (bool,SecondaryMarket.Leg,CompliantToken.Reason,uint256,uint256);
     function registry.issue(address,uint8,uint64) external;
     function registry.revoke(address) external;
-    function encoding.listable(address,address) external returns (bool) envfree;
+    function registry.permanentlyExcluded(address) external returns (bool) envfree;
+    function registry.permanentlyExclude(address) external;
+    function proposalCommitments(address) external returns (SecondaryMarket.ProposalCommitments);
+    function encoding.listable(address,address,address,bytes32) external returns (bool) envfree;
     function assetToken.canTransferFrom(address,address,address,uint256) external returns (bool,CompliantToken.Reason);
     function brl.canTransferFrom(address,address,address,uint256) external returns (bool,CompliantToken.Reason);
     function brl.unlockedBalanceOf(address) external returns (uint256);
@@ -35,6 +39,8 @@ methods {
     function assetToken.decimals() external returns (uint8) envfree;
     function assetToken.policyVersion() external returns (uint32) envfree;
     function brl.policyVersion() external returns (uint32) envfree;
+    function assetToken.policyHash() external returns (bytes32) envfree;
+    function brl.policyHash() external returns (bytes32) envfree;
     function assetToken.balanceOf(address) external returns (uint256) envfree;
     function brl.balanceOf(address) external returns (uint256) envfree;
     function assetToken.allowance(address,address) external returns (uint256) envfree;
@@ -42,6 +48,9 @@ methods {
     function assetToken.totalSupply() external returns (uint256) envfree;
     function brl.totalSupply() external returns (uint256) envfree;
     function _.policyVersion() external => DISPATCHER(false);
+    function _.policyHash() external => DISPATCHER(false);
+    function _.permanentlyExcluded(address) external => DISPATCHER(false);
+    function _.credentialGeneration(address) external => DISPATCHER(false);
     function _.canTransferFrom(address,address,address,uint256) external => DISPATCHER(false);
     function _.balanceOf(address) external => DISPATCHER(false);
     function _.transferFrom(address,address,uint256) external => DISPATCHER(false);
@@ -71,7 +80,8 @@ definition sameOfferTerms(SecondaryMarket.Offer a, SecondaryMarket.Offer b) retu
 definition sameProposalTerms(SecondaryMarket.Proposal a, SecondaryMarket.Proposal b) returns bool =
     a.buyer == b.buyer && a.expiry == b.expiry && a.offerId == b.offerId &&
     a.price == b.price && a.maxFee == b.maxFee && a.feeRecipient == b.feeRecipient &&
-    a.assetPolicyVersion == b.assetPolicyVersion && a.paymentPolicyVersion == b.paymentPolicyVersion;
+    a.assetPolicyVersion == b.assetPolicyVersion && a.paymentPolicyVersion == b.paymentPolicyVersion &&
+    a.assetPolicyHash == b.assetPolicyHash && a.paymentPolicyHash == b.paymentPolicyHash;
 
 // SPEC 3.1/3.3/4.3 Omega: campos permanentes de ofertas existentes.
 invariant wellFormedOffer(env e, uint256 id)
@@ -90,7 +100,7 @@ invariant wellFormedProposal(env e, uint256 id)
     proposalFieldsValid(e, id)
     {
         preserved { requireInvariant treasuryNotMarket(); }
-        preserved submitProposal(uint256 oid, bytes32 hash, uint128 price, uint128 limit, uint64 expiry) with (env caller) {
+        preserved submitProposal(uint256 oid, bytes32 hash, uint128 price, uint128 limit, uint64 expiry, SecondaryMarket.ProposalCommitments expected) with (env caller) {
             requireInvariant treasuryNotMarket();
             requireInvariant wellFormedOffer(e, oid);
         }
@@ -131,20 +141,26 @@ function uniqueExecutedProposal(env e, uint256 first, uint256 second) returns bo
 }
 
 // SPEC 3.3/4.3 Governança e congelamento: captura da proposta.
-rule proposalCapturesTerms(env e, uint256 oid, bytes32 expected, uint128 price, uint128 limit, uint64 expiry) {
+rule proposalCapturesTerms(env e, uint256 oid, bytes32 expected, uint128 price, uint128 limit, uint64 expiry,
+    SecondaryMarket.ProposalCommitments committed) {
     SecondaryMarket.Offer o;
     SecondaryMarket.Status status;
     (o, status) = getOffer(e, oid);
     require o.asset == assetToken && paymentToken() == brl;
     uint32 av = assetToken.policyVersion();
     uint32 pv = brl.policyVersion();
+    bytes32 ah = assetToken.policyHash();
+    bytes32 ph = brl.policyHash();
     address recipient = feeRecipient();
     uint256 previous = proposalCount();
-    submitProposal@withrevert(e, oid, expected, price, limit, expiry);
+    submitProposal@withrevert(e, oid, expected, price, limit, expiry, committed);
     bool success = !lastReverted;
     SecondaryMarket.Proposal p;
     SecondaryMarket.Status ps;
     (p, ps) = getProposal(e, proposalCount());
+    assert success => committed.feeRecipient == recipient && committed.assetPolicyVersion == av &&
+        committed.paymentPolicyVersion == pv && committed.assetPolicyHash == ah && committed.paymentPolicyHash == ph;
+    assert success => p.assetPolicyHash == ah && p.paymentPolicyHash == ph;
     assert success => to_mathint(proposalCount()) == to_mathint(previous) + 1 &&
         p.assetPolicyVersion == av && p.paymentPolicyVersion == pv &&
         p.feeRecipient == recipient && p.offerId == oid && p.maxFee == limit &&
@@ -188,7 +204,7 @@ rule termsCommitmentEncoding(env e, uint256 id) {
         o.quantity, o.askPrice, o.expiry);
     assert offerHash(e, p.offerId) == offerCommitment;
     assert termsHash(e, id) == encoding.proposal(offerCommitment, id, p.buyer, p.price, p.maxFee,
-        p.expiry, p.feeRecipient, p.assetPolicyVersion, p.paymentPolicyVersion);
+        p.expiry, p.feeRecipient, p.assetPolicyVersion, p.paymentPolicyVersion, p.assetPolicyHash, p.paymentPolicyHash);
 }
 
 // SPEC 3.1/3.2/3.3/4.3 Atomicidade, conservação, consumo e tarifa.
@@ -205,6 +221,8 @@ rule acceptIsAtomic(env e, uint256 pid, bytes32 expected, address watched, addre
     requireInvariant nominalFeeCapped();
     uint32 av = assetToken.policyVersion();
     uint32 pv = brl.policyVersion();
+    bytes32 ah = assetToken.policyHash();
+    bytes32 ph = brl.policyHash();
     uint16 rate = feeBps();
     bool live = !paused() && isListed(assetToken);
     uint256 assetBalance = assetToken.balanceOf(watched);
@@ -230,8 +248,9 @@ rule acceptIsAtomic(env e, uint256 pid, bytes32 expected, address watched, addre
     assert success => live && e.msg.sender == o.seller && p.buyer != 0 &&
         rawProposalStatus(e, p, o) == SecondaryMarket.Status.Open &&
         rawOfferStatus(e, o) == SecondaryMarket.Status.Open &&
-        expected == commitment && p.assetPolicyVersion == av && p.paymentPolicyVersion == pv;
-    assert success => fee <= p.maxFee && fee <= feeFor(gross, 200) &&
+        expected == commitment && p.assetPolicyVersion == av && p.paymentPolicyVersion == pv &&
+        p.assetPolicyHash == ah && p.paymentPolicyHash == ph;
+    assert success => fee <= p.maxFee && fee * 10000 <= gross * 200 &&
         postPs == SecondaryMarket.Status.Executed && postOs == SecondaryMarket.Status.Executed;
     assert to_mathint(assetToken.balanceOf(watched)) == to_mathint(assetBalance) +
         (success && watched == p.buyer ? to_mathint(o.quantity) : 0) -
@@ -314,7 +333,7 @@ rule marketGovernance(env e, address target, uint16 rate, bool listed) {
     bool recipientSet = !lastReverted;
     assert recipientSet <=> fees && target != 0 && target != currentContract;
     assert recipientSet => feeRecipient() == target;
-    bool eligible = encoding.listable(paymentToken(), target);
+    bool eligible = encoding.listable(paymentToken(), target, currentContract, currencyCodeHash());
     setAssetListed@withrevert(e, target, listed);
     bool listingSet = !lastReverted;
     assert listingSet <=> admin && (!listed || eligible);
@@ -375,7 +394,8 @@ rule reachPublishedProposal(env seller, env buyer, uint128 qty, uint128 price, u
     uint256 oid = postOffer(seller, assetToken, qty, price, expiry);
     require offerFieldsValid(seller, oid);
     bytes32 hash = offerHash(buyer, oid);
-    uint256 pid = submitProposal(buyer, oid, hash, price, limit, expiry);
+    SecondaryMarket.ProposalCommitments committed = proposalCommitments(buyer, assetToken);
+    uint256 pid = submitProposal(buyer, oid, hash, price, limit, expiry, committed);
     require proposalFieldsValid(buyer, pid);
     SecondaryMarket.Proposal p;
     SecondaryMarket.Status ps;
@@ -473,6 +493,7 @@ rule reachRejectedCommitment(env e, uint256 pid, bytes32 incorrect) {
 rule reachMarketGovernance(env e, address treasury) {
     setFeeBps(e, 200);
     setFeeRecipient(e, treasury);
+    registry.permanentlyExclude(e, currentContract);
     setAssetListed(e, assetToken, true);
     pause(e);
     require paused();
@@ -569,7 +590,8 @@ rule postingGuardsAndFreshSlot(env e, uint128 quantity, uint128 price, uint64 ex
     assert !success => offerCount() == count && sameOfferTerms(pre, post) && post.status == pre.status;
 }
 
-rule proposalGuardsAndFreshSlot(env e, uint256 oid, bytes32 hash, uint128 price, uint128 maxFee, uint64 expiry) {
+rule proposalGuardsAndFreshSlot(env e, uint256 oid, bytes32 hash, uint128 price, uint128 maxFee, uint64 expiry,
+    SecondaryMarket.ProposalCommitments committed) {
     require e.msg.sender != 0 && e.msg.value == 0 && assetToken.decimals() == 2 && paymentToken() == brl;
     requireInvariant marketCallBoundary();
     SecondaryMarket.Offer o;
@@ -584,10 +606,15 @@ rule proposalGuardsAndFreshSlot(env e, uint256 oid, bytes32 hash, uint128 price,
     SecondaryMarket.Status ps;
     (pre, ps) = getProposal(e, nextId);
     address treasury = feeRecipient();
-    bool expected = !paused() && o.seller != 0 && rawOfferStatus(e, o) == SecondaryMarket.Status.Open &&
+    bool offerAllows = !paused() && o.seller != 0 && rawOfferStatus(e, o) == SecondaryMarket.Status.Open &&
         hash == offerHash(e, oid) && e.msg.sender != o.seller && treasury != e.msg.sender &&
         treasury != o.seller && price >= o.askPrice && futureWithinTTL(e, expiry) && grossFor(o.quantity, price) <= maxGross();
-    uint256 id = submitProposal@withrevert(e, oid, hash, price, maxFee, expiry);
+    mathint gross = grossFor(o.quantity, price);
+    bool expected = offerAllows && committed.feeRecipient == treasury &&
+        committed.assetPolicyVersion == assetToken.policyVersion() && committed.paymentPolicyVersion == brl.policyVersion() &&
+        committed.assetPolicyHash == assetToken.policyHash() && committed.paymentPolicyHash == brl.policyHash() &&
+        feeFor(gross, feeBps()) * 10000 <= gross * 200;
+    uint256 id = submitProposal@withrevert(e, oid, hash, price, maxFee, expiry, committed);
     bool success = !lastReverted;
     SecondaryMarket.Proposal post;
     SecondaryMarket.Status status;
@@ -695,7 +722,8 @@ rule previewSettlementMatchesLegs(env e, uint256 pid, bytes32 commitment) {
     bool orderAllowed = p.buyer != 0 && !paused() && isListed(o.asset) && e.msg.sender == o.seller &&
         rawProposalStatus(e, p, o) == SecondaryMarket.Status.Open && commitment == termsHash(e, pid) &&
         p.assetPolicyVersion == assetToken.policyVersion() && p.paymentPolicyVersion == brl.policyVersion() &&
-        fee <= p.maxFee;
+        p.assetPolicyHash == assetToken.policyHash() && p.paymentPolicyHash == brl.policyHash() &&
+        fee <= p.maxFee && fee * 10000 <= gross * 200;
     acceptProposal@withrevert(e, pid, commitment);
     assert !lastReverted <=> readable && ok && orderAllowed;
 }

@@ -81,6 +81,25 @@ $env:CORS_ORIGINS = 'http://localhost:3000'
 .\.venv\Scripts\python -m uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
+## Operação da FIX-1
+
+### Rotação do administrador raiz
+
+1. Prepare o sucessor, de preferência uma multisig com signatários e quórum aprovados. Confirme a rede, os seis contratos, o endereço e a capacidade de a multisig autorizar uma chamada.
+2. Com o root atual, conceda `DEFAULT_ADMIN_ROLE` ao sucessor em cada contrato. Após as confirmações, confira `hasRole`, `getRoleAdmin` e uma chamada administrativa de teste com o sucessor. Registre os recibos e quem validou cada contrato.
+3. Só então revogue ou renuncie ao root anterior. Rode `check-deploy.ts` com a configuração esperada quando ainda se tratar do estado inicial do deploy. Em uma instalação já operada, confira a matriz de papéis e registre a diferença em relação ao estado inicial esperado pelo checker. A perda do último root exige uma recuperação por nova implantação e migração coordenada.
+
+### Recuperação de carteira
+
+Em incidente de chave, revogue a credencial antiga, preserve o registro do incidente e valide a identidade do titular por canal autorizado. Credencie uma carteira nova. Com aprovação da instituição, concilie o resgate administrativo do saldo antigo e uma eventual reemissão na carteira nova com o livro de custódia, as travas e as guardas de emissão. Os titulares devem emitir novas approvals. As gerações invalidam delegações ligadas à revogação, inclusive as feitas durante a quarentena se houver recredenciamento. Se só houve vencimento, a renovação mantém as delegações existentes. Uma chave comprometida continua fora de uso.
+
+### Fotografia do atestador
+
+1. Use uma reserva segregada por `(chainId, endereço do TokenizedCurrency)` em conta ou subconta exclusiva. Identifique a reserva e o passivo nesse mesmo par, inclusive quando dois contratos usam o mesmo código de moeda. Uma migração deve zerar a atribuição antiga antes de contar o mesmo saldo em outra reserva.
+2. Combine o corte com o operador de resgates. Aguarde a finalidade dos resgates on-chain e a liquidação dos respectivos pagamentos no livro de custódia. Concilie todos os débitos incluídos no marcador antes da fotografia. Use a evidência do saldo já debitado e leia `totalRedeemed()` no bloco final correspondente ao corte. Se houver pagamento pendente ou divergência, adie essa fotografia e siga o procedimento de incidente. O saldo anterior continua sujeito ao desconto dos resgates posteriores ao seu marcador.
+3. Registre rede, oráculo, endereço do token, bloco e horário do corte, sequência, saldo e unidade, `redeemedMark`, validade e evidências de conciliação. Escolha uma sequência admissível superior à última, use o domínio EIP-712 do deploy e assine com `ATTESTOR_ROLE`. Publique pelo relayer e verifique o recibo e a cobertura registrada.
+4. Em déficit conciliado, publique a fotografia atualizada ainda que a cobertura esteja abaixo do mínimo. Em caso de saldo incerto ou chave comprometida, acione o root para encerrar a validade da fotografia e rotacionar o papel de atestador se aplicável. Invalide operacionalmente assinaturas pendentes da chave anterior e concilie uma fotografia nova antes de retomar emissão.
+
 ## Checklist de evidências da R02
 
 - [ ] Vincular commit, chain ID 11155111, endereços do deploy, carteira remetente fictícia e parâmetros observados.

@@ -16,9 +16,20 @@ methods {
     function REDEEMER_ROLE() external returns (bytes32) envfree;
     function registry.isVerified(address) external returns (bool);
     function registry.eligibilityGroupOf(address) external returns (uint8) envfree;
+    function registry.permanentlyExcluded(address) external returns (bool) envfree;
+    function registry.revoke(address) external;
     function canTransfer(address,address,uint256) external returns (bool,CompliantToken.Reason);
     function canTransferFrom(address,address,address,uint256) external returns (bool,CompliantToken.Reason);
     function canIssue(address,uint256) external returns (bool,CompliantToken.Reason);
+}
+
+rule revocationInvalidatesAllowance(env registrar, address owner, address spender, bool revokeSpender) {
+    address wallet = revokeSpender ? spender : owner;
+    require !registry.permanentlyExcluded(wallet);
+    require allowance(owner, spender) > 0;
+    registry.revoke(registrar, wallet);
+    assert allowance(owner, spender) == 0;
+    satisfy allowance(owner, spender) == 0;
 }
 
 ghost mathint sumBalances {

@@ -246,14 +246,16 @@ contract GasOrdersTest is MarketBase, GasMeasurements {
 
     function _newMarket() private returns (SecondaryMarket result) {
         result = new SecondaryMarket(brl, gestor, treasury, FEE_BPS);
-        vm.prank(gestor);
+        vm.startPrank(gestor);
+        id.permanentlyExclude(address(result));
         result.setAssetListed(eur, true);
+        vm.stopPrank();
     }
 
     function _prepareProposal(SecondaryMarket target) private returns (bytes memory) {
         vm.prank(alice);
         uint256 offerId = target.postOffer(eur, 10_000, 585, T0 + TTL);
-        return abi.encodeCall(SecondaryMarket.submitProposal, (offerId, target.offerHash(offerId), 585, 585, T0 + TTL));
+        return abi.encodeCall(SecondaryMarket.submitProposal, (offerId, target.offerHash(offerId), 585, 585, T0 + TTL, target.proposalCommitments(eur)));
     }
 
     function _postOffer(SecondaryMarket target, string memory key, uint256 expected) private {

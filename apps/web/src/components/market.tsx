@@ -9,7 +9,8 @@ import { read } from '../lib/chain';
 import { abis } from '../lib/contracts';
 import { explainFailure, explainNamedError, OperationError, type Explanation } from '../lib/explanations';
 import { brl, dateTime, readUnits, units } from '../lib/format';
-import { cancelled, comparison, executed, marketContract, marketData, marketReferences, open, orderStatus, referenceBlockWindow,
+import { cancelled, comparison, effectiveFeeTooHigh, executed, marketContract, marketData, marketReferences, open,
+  orderStatus, proposalAmounts, referenceBlockWindow,
   type Offer, type Proposal, type TradedCurrency } from '../lib/market';
 import { RequireConnection } from './shell';
 import { useReading, useSession, useTransaction } from './session';
@@ -84,8 +85,7 @@ export default function Market() {
   async function propose(offer: Offer, price: bigint, maxFee: bigint, duration: bigint) {
     setError(undefined);
     if (isDemo) {
-      const gross = (offer.quantity * price + 99n) / 100n;
-      const fee = (gross * demoFeeBps + 9_999n) / 10_000n;
+      const { gross, fee } = proposalAmounts(offer.quantity, price, demoFeeBps);
       setDemoProposals((rows) => [{ id: BigInt(rows.length + 1), offer, price, maxFee,
         expiry: demoDate + duration, status: open, gross, fee }, ...rows]);
       setDemoResult('Proposta registrada. Agora abra “Revisar aceite” para simular a decisão de quem vende.');
@@ -94,7 +94,7 @@ export default function Market() {
     }
     try {
       await transaction.send({ ...marketContract(), functionName: 'submitProposal',
-        args: [offer.id, offer.hash, price, maxFee, await expires(duration)] });
+        args: [offer.id, offer.hash, price, maxFee, await expires(duration), offer.commitments] });
     } catch (failure) {
       setError(explainFailure(failure));
     }
@@ -150,7 +150,8 @@ export default function Market() {
     });
   }
 
-  const activeOffer = offers?.find((offer) => selected && selected.id === offer.id && selected.hash === offer.hash && offer.status === open);
+  const activeOffer = offers?.some((offer) => selected && selected.id === offer.id && selected.hash === offer.hash &&
+    offer.status === open && (isDemo || offer.commitments)) ? selected : undefined;
   const activeProposal = proposals?.find((proposal) =>
     reviewing && reviewing.id === proposal.id && reviewing.hash === proposal.hash && proposal.status === open);
   return <>
@@ -184,7 +185,7 @@ export default function Market() {
             <dl className="facts"><div><dt>Preço mínimo por unidade</dt><dd>{brl(offer.ask)}</dd></div>
               <div><dt>Validade</dt><dd>{dateTime(offer.expiry)}</dd></div></dl>
             {offer.status === open && <div className="actions">
-              {!own && <button className="secondary" disabled={!canSign || transaction.busy}
+              {!own && <button className="secondary" disabled={!canSign || transaction.busy || (!isDemo && !offer.commitments)}
                 aria-label={`Fazer proposta para ${offer.currency}, oferta ${offer.id}`}
                 onClick={() => { setSelected(offer); setError(undefined); }}>Fazer proposta</button>}
               {own && offer.token && offer.allowance !== undefined && offer.allowance < offer.quantity &&
@@ -195,7 +196,8 @@ export default function Market() {
         })}
       </div> : <p>Sem ofertas das moedas configuradas neste intervalo.</p>)}
       {data && <Paging page={offerPage} older={data.hasOlderOffers} move={(page) => { setSelected(undefined); setOfferPage(page); }} />}
-      {activeOffer && ttl !== undefined && <ProposalForm key={String(activeOffer.id)} offer={activeOffer} ttl={ttl}
+      {activeOffer && ttl !== undefined && feeBps !== undefined && <ProposalForm key={String(activeOffer.id)} offer={activeOffer}
+        ttl={ttl} feeBps={feeBps}
         busy={transaction.busy} propose={propose} />}
     </Panel>
     <Panel title="Propostas e aceite">
@@ -279,8 +281,8 @@ function OfferForm({ currencies, ttl, busy, publish }: {
   </form>;
 }
 
-function ProposalForm({ offer, ttl, busy, propose }: {
-  offer: Offer; ttl: bigint; busy: boolean;
+function ProposalForm({ offer, ttl, feeBps, busy, propose }: {
+  offer: Offer; ttl: bigint; feeBps: bigint; busy: boolean;
   propose: (offer: Offer, price: bigint, maxFee: bigint, duration: bigint) => Promise<void>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -290,14 +292,18 @@ function ProposalForm({ offer, ttl, busy, propose }: {
   const [days, setDays] = useState('1');
   const [error, setError] = useState<Explanation>();
   const [sending, setSending] = useState(false);
+  const value = readUnits(price, 2, uint128);
+  const quote = value !== undefined && value >= offer.ask ? proposalAmounts(offer.quantity, value, feeBps) : undefined;
+  const overEffectiveLimit = !!quote && effectiveFeeTooHigh(quote.gross, quote.fee);
+  const terms = offer.commitments;
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const value = readUnits(price, 2, uint128);
     const maxFee = readUnits(fee, 2, uint128);
     const duration = expiryDays(days, ttl);
     if (value === undefined || maxFee === undefined) { setError(explainNamedError('AmountTooLarge')); return; }
     if (value < offer.ask) { setError(explainNamedError('PriceBelowAsk')); return; }
     if (!duration) { setError(explainNamedError('InvalidExpiry')); return; }
+    if (overEffectiveLimit || (!isDemo && !terms)) return;
     setError(undefined);
     setSending(true);
     try { await propose(offer, value, maxFee, duration); } finally { setSending(false); }
@@ -310,8 +316,15 @@ function ProposalForm({ offer, ttl, busy, propose }: {
         <label>Tarifa máxima (BRL)<input value={fee} inputMode="decimal" onChange={(event) => setFee(event.target.value)} required /></label>
         <label>Validade da proposta em dias<input value={days} inputMode="numeric" onChange={(event) => setDays(event.target.value)} required /></label>
       </div>
+      {quote && <p>Bruto {brl(quote.gross)} · Tarifa vigente {brl(quote.fee)} · Total {brl(quote.gross + quote.fee)}</p>}
+      {terms && <details><summary>Tesouraria e políticas da cotação</summary>
+        <p>Tesouraria <code style={{ overflowWrap: 'anywhere' }}>{terms.feeRecipient}</code></p>
+        <p>{offer.currency} · versão {terms.assetPolicyVersion} · <code style={{ overflowWrap: 'anywhere' }}>{terms.assetPolicyHash}</code></p>
+        <p>BRL · versão {terms.paymentPolicyVersion} · <code style={{ overflowWrap: 'anywhere' }}>{terms.paymentPolicyHash}</code></p>
+      </details>}
+      {overEffectiveLimit && <ExplanationCard entry={explainNamedError('EffectiveFeeTooHigh')} />}
       <small>A proposta precisa estar válida quando o vendedor aceitar. Prazo máximo: {String(ttl / day)} dias.</small>
-      <button>{isDemo ? 'Simular envio da proposta' : 'Assinar proposta'}</button>
+      <button disabled={overEffectiveLimit}>{isDemo ? 'Simular envio da proposta' : 'Assinar proposta'}</button>
     </fieldset>
     {error && <div role="status"><ExplanationCard entry={error} /></div>}
   </form>;
@@ -328,6 +341,7 @@ function Review({ proposal, canAccept, busy, accept }: {
   const directValue = isDemo ? fixture.buy * proposal.offer.quantity / 100n : readUnits(direct, 2);
   const netRedeem = isDemo ? fixture.redeem * proposal.offer.quantity / 100n : readUnits(redeem, 2);
   const benefits = comparison(proposal.gross, proposal.fee, directValue, netRedeem);
+  const overEffectiveLimit = effectiveFeeTooHigh(proposal.gross, proposal.fee);
   return <section className="well" aria-labelledby="proposal-review-heading">
     <h3 id="proposal-review-heading" ref={heading} tabIndex={-1}>Revisão da proposta #{String(proposal.id)}</h3>
     <dl className="facts">
@@ -348,7 +362,8 @@ function Review({ proposal, canAccept, busy, accept }: {
       <div><dt>Ganho do vendedor sobre o resgate</dt><dd>{benefits.seller === undefined ? 'Informe o valor líquido de resgate' : brl(benefits.seller)}</dd></div>
     </dl>
     {!isDemo && proposal.fee > proposal.maxFee && <ExplanationCard entry={explainNamedError('FeeAboveMax')} />}
-    {canAccept && <button disabled={busy || (!isDemo && proposal.fee > proposal.maxFee)}
+    {overEffectiveLimit && <ExplanationCard entry={explainNamedError('EffectiveFeeTooHigh')} />}
+    {canAccept && <button disabled={busy || overEffectiveLimit || (!isDemo && proposal.fee > proposal.maxFee)}
       onClick={() => void accept(proposal)}>{isDemo ? 'Simular aceite' : 'Assinar aceite'}</button>}
   </section>;
 }

@@ -31,10 +31,11 @@ export default buildModule("GlinaNexus", (m) => {
   const eurOracle = m.call(eur, "setReserveOracle", [oracle], { from: bootstrap });
   const brlCoverage = m.call(brl, "setMinCoverage", [parameter("minimumCoverageBps")], { from: bootstrap });
   const eurCoverage = m.call(eur, "setMinCoverage", [parameter("minimumCoverageBps")], { from: bootstrap });
-  const listing = m.call(market, "setAssetListed", [eur, true], { from: bootstrap });
+  const exclusion = m.call(identity, "permanentlyExclude", [market], { from: bootstrap });
+  const listing = m.call(market, "setAssetListed", [eur, true], { from: bootstrap, after: [exclusion] });
 
   const configuration = {
-    identity: { contract: identity, assignments: { REGISTRAR_ROLE: roles.registrar }, setup: [], inherited: true },
+    identity: { contract: identity, assignments: { REGISTRAR_ROLE: roles.registrar }, setup: [exclusion], inherited: true },
     oracle: { contract: oracle, assignments: { ATTESTOR_ROLE: roles.attestor }, setup: [], inherited: false },
     share: { contract: share, assignments: tokenAssignments(), setup: [], inherited: true },
     brl: { contract: brl, assignments: tokenAssignments(), setup: [brlOracle, brlCoverage], inherited: true },
@@ -49,7 +50,9 @@ export default buildModule("GlinaNexus", (m) => {
   for (const [name, { contract, assignments, setup, inherited }] of Object.entries(configuration)) {
     const adminGrant = m.call(contract, "grantRole", [zeroHash, roles.admin], { id: `${name}_grant_admin`, from: bootstrap });
     const handover = Object.entries(assignments).map(([role, wallet]) => {
-      const grant = m.call(contract, "grantRole", [roleHash(role), wallet], { id: `${name}_grant_${role}`, from: bootstrap });
+      const grant = m.call(contract, "grantRole", [roleHash(role), wallet], {
+        id: `${name}_grant_${role}`, from: bootstrap, after: setup,
+      });
       return inherited
         ? m.call(contract, "renounceRole", [roleHash(role), bootstrap], {
             id: `${name}_renounce_${role}`, from: bootstrap, after: [grant, ...setup],

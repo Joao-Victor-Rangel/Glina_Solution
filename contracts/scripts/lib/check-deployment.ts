@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { isAddressEqual, stringToHex } from "viem";
+import hre from "hardhat";
+import { encodeAbiParameters, isAddressEqual, keccak256, stringToHex, zeroHash, type Hex } from "viem";
 import { roleHash } from "../../ignition/modules/GlinaNexus.ts";
 import { assertSeparateDeployer, roleNames } from "./deployment-parameters.ts";
 import type { deploymentContext } from "./deployment.ts";
@@ -20,12 +21,20 @@ export async function checkDeployment({ contracts, params, deployer, client }: A
   const wallets = [deployer, ...roleNames.map((name) => params[name])];
   for (const [contract, roles] of assignments) {
     for (const [role, holder] of Object.entries({ ...roles, DEFAULT_ADMIN_ROLE: params.admin })) {
-      const memberships = await Promise.all(wallets.map((wallet) => contract.read.hasRole([roleHash(role), wallet])));
+      const hash = roleHash(role);
+      assert.equal(await contract.read.getRoleAdmin([hash]), zeroHash, `${contract.address}: administrador de ${role}`);
+      const memberships = await Promise.all(wallets.map((wallet) => contract.read.hasRole([hash, wallet])));
       for (const [index, wallet] of wallets.entries()) {
         assert.equal(memberships[index], isAddressEqual(holder, wallet), `${contract.address}: ${role} em ${wallet}`);
       }
     }
   }
+  const currencyArtifact = await hre.artifacts.readArtifact("TokenizedCurrency");
+  const registryArtifact = await hre.artifacts.readArtifact("IdentityRegistry");
+  assert.equal(await client.getCode({ address: identity.address }), registryArtifact.deployedBytecode);
+  assert.equal(await market.read.currencyCodeHash(), keccak256(currencyArtifact.deployedBytecode as Hex));
+  assert.equal(await identity.read.permanentlyExcluded([market.address]), true, "Mercado excluído do registro.");
+  assert.equal(await identity.read.isVerified([market.address]), false, "Mercado sem credencial.");
 
   for (const [token, policy] of [[share, params.sharePolicy], [brl, params.brlPolicy], [eur, params.eurPolicy]] as const) {
     assert(isAddressEqual(await token.read.identity(), identity.address), "Registro de identidade divergente.");
@@ -35,8 +44,14 @@ export async function checkDeployment({ contracts, params, deployer, client }: A
     for (const key of ["maxBalance", "allowedGroups", "lockupSeconds"] as const) {
       assert.equal(actual[key], policy[key], `${token.address}: ${key}`);
     }
+    const encoded = encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "uint64" }],
+      [policy.maxBalance, policy.allowedGroups, policy.lockupSeconds]);
+    assert.equal(await token.read.policyHash(), keccak256(encoded), `${token.address}: compromisso da política.`);
+    assert.equal(await token.read.balanceOf([market.address]), 0n, `${token.address}: saldo do mercado.`);
+    assert.deepEqual(await token.read.canIssue([market.address, 1n]), [false, 3], `${token.address}: emissão ao mercado.`);
   }
   for (const [token, code] of [[brl, "BRL"], [eur, "EUR"]] as const) {
+    assert.equal(await client.getCode({ address: token.address }), currencyArtifact.deployedBytecode, `${code}: bytecode.`);
     assert(isAddressEqual(await token.read.reserveOracle(), oracle.address), `${code}: oráculo divergente.`);
     assert.equal(await token.read.currencyCode(), stringToHex(code));
     assert.equal(await token.read.decimals(), 2);
@@ -55,6 +70,7 @@ export async function checkDeployment({ contracts, params, deployer, client }: A
   assert.equal(await market.read.isListed([brl.address]), false);
   assert.equal(await market.read.isListed([share.address]), false);
   assert.equal(await market.read.paused(), false);
-  console.log("Check OK | 6 contratos | papéis separados, deployer removido, políticas v1, oráculo EIP-712 v1 e mercado BRL/EUR.");
+  const adminIsContract = !!(await client.getCode({ address: params.admin }));
+  console.log(`Check OK | 6 contratos | raiz presente (${adminIsContract ? "contrato" : "EOA"}), hierarquia e papéis conferidos, deployer removido, políticas v1, oráculo EIP-712 v1 e mercado BRL/EUR sem credencial e sem saldo.`);
 }
 

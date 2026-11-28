@@ -4,6 +4,8 @@ methods {
     function REGISTRAR_ROLE() external returns (bytes32) envfree;
     function isVerified(address) external returns (bool);
     function eligibilityGroupOf(address) external returns (uint8) envfree;
+    function permanentlyExcluded(address) external returns (bool) envfree;
+    function credentialGeneration(address) external returns (uint128) envfree;
     function credentialOf(address) external returns (bool,uint8,uint64);
 }
 
@@ -19,8 +21,11 @@ rule credentialIssuance(env e, address wallet, uint8 group, uint64 expiry, addre
     uint8 preGroup;
     uint64 preExpiry;
     (preVerified, preGroup, preExpiry) = credentialOf(e, other);
-    bool allowed = hasRole(REGISTRAR_ROLE(), e.msg.sender) && wallet != 0 &&
-        expiry > e.block.timestamp && to_mathint(expiry) <= to_mathint(e.block.timestamp) + 63072000;
+    uint128 generation = credentialGeneration(wallet);
+    bool previouslyIssued = currentContract._credentials[wallet].active;
+    bool nextGeneration = !previouslyIssued && generation != 0;
+    bool allowed = hasRole(REGISTRAR_ROLE(), e.msg.sender) && wallet != 0 && !permanentlyExcluded(wallet) &&
+        (!nextGeneration || to_mathint(generation) < maxGeneration()) && expiry > e.block.timestamp && to_mathint(expiry) <= to_mathint(e.block.timestamp) + 63072000;
     issue@withrevert(e, wallet, group, expiry);
     bool success = !lastReverted;
     bool verified;
@@ -29,6 +34,7 @@ rule credentialIssuance(env e, address wallet, uint8 group, uint64 expiry, addre
     (verified, storedGroup, storedExpiry) = credentialOf(e, wallet);
     assert success <=> allowed;
     assert success => verified && storedGroup == group && storedExpiry == expiry;
+    assert to_mathint(credentialGeneration(wallet)) == to_mathint(generation) + (success && nextGeneration ? 1 : 0);
     bool otherVerified;
     uint8 otherGroup;
     uint64 otherExpiry;
@@ -44,14 +50,20 @@ rule credentialRevocation(env e, address wallet, address other) {
     uint64 otherExpiry = currentContract._credentials[other].expiresAt;
     require e.msg.value == 0;
     bool role = hasRole(REGISTRAR_ROLE(), e.msg.sender);
+    bool excluded = permanentlyExcluded(wallet);
+    uint128 generation = credentialGeneration(wallet);
+    uint128 otherGeneration = credentialGeneration(other);
     revoke@withrevert(e, wallet);
     bool success = !lastReverted;
     bool verified;
     uint8 group;
     uint64 expiry;
     (verified, group, expiry) = credentialOf(e, wallet);
-    assert success <=> role;
-    assert success => !verified && group == 0 && expiry == 0 && !currentContract._credentials[wallet].active;
+    assert success <=> role && (excluded || to_mathint(generation) < maxGeneration());
+    assert to_mathint(credentialGeneration(wallet)) == to_mathint(generation) + (success && !excluded ? 1 : 0);
+    assert credentialGeneration(other) == otherGeneration;
+    assert success => !verified;
+    assert success && !excluded => group == 0 && expiry == 0 && !currentContract._credentials[wallet].active;
     assert currentContract._credentials[other].active == otherActive &&
         currentContract._credentials[other].eligibilityGroup == otherGroup &&
         currentContract._credentials[other].expiresAt == otherExpiry;
@@ -99,4 +111,15 @@ rule issuedCredentialRemainsValid(env issued, env checked, address wallet, uint8
     require issued.block.timestamp <= checked.block.timestamp && checked.block.timestamp < expiry;
     issue(issued, wallet, group, expiry);
     assert isVerified(checked, wallet);
+}
+
+definition maxGeneration() returns mathint = 340282366920938463463374607431768211455;
+
+invariant excludedWalletNeverVerified(env e, address wallet)
+    permanentlyExcluded(wallet) => !isVerified(e, wallet);
+
+rule exclusionCannotBeReversed(method f, env e, calldataarg args, address wallet) {
+    require permanentlyExcluded(wallet);
+    f@withrevert(e, args);
+    assert permanentlyExcluded(wallet) && !isVerified(e, wallet);
 }

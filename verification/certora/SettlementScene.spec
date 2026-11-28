@@ -1,8 +1,16 @@
+import "AccessControl.spec";
+
 using FaultAsset as asset;
 using FaultPayment as payment;
 using SettlementTrace as observer;
 
 methods {
+    function isListed(address) external returns (bool) envfree;
+    function MARKET_ADMIN_ROLE() external returns (bytes32) envfree;
+    function currencyCodeHash() external returns (bytes32) envfree;
+    function observer.canonicalCurrencyCodeHash() external returns (bytes32) envfree;
+    function observer.runtimeCodeHash(address) external returns (bytes32) envfree;
+    function proposalCommitments(address) external returns (SecondaryMarket.ProposalCommitments);
     function feeRecipient() external returns (address) envfree;
     function paymentToken() external returns (address) envfree;
     function getOffer(uint256) external returns (SecondaryMarket.Offer,SecondaryMarket.Status);
@@ -22,6 +30,7 @@ methods {
     function asset.approve(address,uint256) external returns (bool);
     function payment.approve(address,uint256) external returns (bool);
     function _.policyVersion() external => DISPATCHER(false);
+    function _.policyHash() external => DISPATCHER(false);
     function _.canTransferFrom(address,address,address,uint256) external => DISPATCHER(false);
     function _.balanceOf(address) external => DISPATCHER(false);
     function _.transferFrom(address,address,uint256) external => DISPATCHER(false);
@@ -75,7 +84,9 @@ function openFundedOrder(env admin, env seller, env buyer, uint64 expiry, FaultA
     require seller.block.timestamp == buyer.block.timestamp;
     require seller.msg.sender != 0 && buyer.msg.sender != 0 && seller.msg.sender != buyer.msg.sender;
     require paymentToken() == payment;
-    setAssetListed(admin, asset, true);
+    // Fault-injection prestate for execution/rollback only. Production
+    // admission is covered below and excludes this fixture.
+    require isListed(asset);
     setFeeBps(admin, 200);
     unpause(admin);
     asset.fund(admin, seller.msg.sender, 100);
@@ -85,7 +96,8 @@ function openFundedOrder(env admin, env seller, env buyer, uint64 expiry, FaultA
     payment.approve(buyer, currentContract, 102);
     uint256 oid = postOffer(seller, asset, 100, 100, expiry);
     bytes32 commitment = offerHash(buyer, oid);
-    return submitProposal(buyer, oid, commitment, 100, 2, expiry);
+    SecondaryMarket.ProposalCommitments terms = proposalCommitments(buyer, asset);
+    return submitProposal(buyer, oid, commitment, 100, 2, expiry, terms);
 }
 
 rule lateFailureRollsBack(env admin, env seller, env buyer, uint64 expiry, uint8 failAt,
@@ -151,17 +163,15 @@ rule rejectsHonestNoDelivery(env admin, env seller, env buyer, uint64 expiry) {
     satisfy control && lastReverted;
 }
 
-// contraexemplo esperado (SEC-1, ate FIX-1): o saldo reportado muda,
-// o saldo independente do fixture fica intacto e o pagamento e efetivo.
-rule contraexemploSEC1ReportedBalance(env admin, env seller, env buyer, uint64 expiry) {
-    uint256 pid = openFundedOrder(admin, seller, buyer, expiry, FaultAsset.Mode.ReportOnly);
-    payment.configure(admin, 0);
-    uint256 assetBefore = asset.actualBalance(buyer.msg.sender);
-    uint256 paymentBefore = payment.actualBalance(seller.msg.sender);
-    bytes32 expected = termsHash(seller, pid);
-    acceptProposal@withrevert(seller, pid, expected);
-    bool success = !lastReverted;
-    assert success => to_mathint(asset.actualBalance(buyer.msg.sender)) == to_mathint(assetBefore) + 100;
-    satisfy success && asset.actualBalance(buyer.msg.sender) == assetBefore &&
-        to_mathint(payment.actualBalance(seller.msg.sender)) == to_mathint(paymentBefore) + 100;
+// SEC-1: mesmo com autorização de listagem e interface compatível,
+// a implementação do fixture não pode entrar pela API de produção.
+rule rejectsNonconformingAssetAtAdmission(env admin) {
+    require admin.msg.value == 0 && hasRole(MARKET_ADMIN_ROLE(), admin.msg.sender);
+    require currencyCodeHash() == observer.canonicalCurrencyCodeHash();
+    require observer.runtimeCodeHash(asset) != observer.canonicalCurrencyCodeHash();
+    require !isListed(asset);
+    setAssetListed@withrevert(admin, asset, true);
+    bool rejected = lastReverted;
+    assert rejected && !isListed(asset);
+    satisfy rejected;
 }

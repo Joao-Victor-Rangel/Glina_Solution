@@ -19,7 +19,8 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 ///      cobre k (L + q); nao ha botao administrativo que ignore o lastro.
 contract TokenizedCurrency is CompliantToken {
     /// @notice Codigo ISO 4217 da moeda representada (ex.: "EUR").
-    bytes3 public immutable currencyCode;
+    // Gravado so no construtor para manter o runtime identico entre moedas.
+    bytes3 public currencyCode;
 
     /// @notice Escala de k_c: 10000 pontos-base = 1,0.
     uint256 public constant COVERAGE_SCALE = CoverageMath.BPS;

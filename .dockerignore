@@ -1,3 +1,4 @@
+# Contexto na raiz para a imagem apps/api/Dockerfile.
 **
 !apps/
 apps/**

@@ -58,6 +58,12 @@ def test_lista_explicita_libera_apenas_as_origens(monkeypatch):
         assert "access-control-allow-origin" not in resposta.headers
 
 
+def test_origens_canonicas_com_ip_e_porta(monkeypatch):
+    cliente = _cliente(monkeypatch, "http://127.0.0.1:3100, http://[::1]:3100, https://localhost")
+    for origem in ("http://127.0.0.1:3100", "http://[::1]:3100", "https://localhost"):
+        assert _preflight(cliente, origem).headers["access-control-allow-origin"] == origem
+
+
 @pytest.mark.parametrize("origens", [
     "*",
     "https://*.vercel.app",
@@ -66,6 +72,20 @@ def test_lista_explicita_libera_apenas_as_origens(monkeypatch):
     "https://glina.vercel.app/",
     "https://glina.vercel.app/app",
     "https://glina.vercel.app?x=1",
+    "https://glina.vercel.app?",
+    "https://glina.vercel.app#",
+    "https://glina.vercel.app#fragmento",
+    "https://glina.vercel.app:abc",
+    "https://glina.vercel.app:65536",
+    "https://glina.vercel.app:",
+    "https://glina.vercel.app:443",
+    "https://glina.vercel.app:03100",
+    "https://Glina.vercel.app",
+    "https://gli na.vercel.app",
+    "https://gli\tna.vercel.app",
+    "http://127.1",
+    "http://[0:0:0:0:0:0:0:1]:3100",
+    "http://[::1",
     "https://usuario@glina.vercel.app",
     "https://glina.vercel.app,*",
 ])

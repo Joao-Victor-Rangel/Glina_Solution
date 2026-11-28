@@ -19,8 +19,8 @@ Copie `.env.example` para `.env.local` para configurar os contratos. O Next incl
 
 | Variável | Valor esperado |
 | --- | --- |
-| `NEXT_PUBLIC_CHAIN_ID` | Identificador decimal da rede de teste. O padrão é Sepolia, `11155111`. |
-| `NEXT_PUBLIC_EXPLORER_URL` | URL HTTPS opcional de um explorador com caminhos `/address/` e `/tx/`. A Sepolia tem um explorador padrão. |
+| `NEXT_PUBLIC_CHAIN_ID` | Vazio ou `11155111` (Sepolia). |
+| `NEXT_PUBLIC_EXPLORER_URL` | Vazio ou `https://sepolia.etherscan.io`, com barra final opcional. |
 | `NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS` | Registro de credenciais. |
 | `NEXT_PUBLIC_RESTRICTED_SHARE_ADDRESS` | Contrato de cotas. |
 | `NEXT_PUBLIC_EUR_ADDRESS`, `NEXT_PUBLIC_USD_ADDRESS`, `NEXT_PUBLIC_GBP_ADDRESS` | Um contrato `TokenizedCurrency` por moeda estrangeira. |
@@ -28,7 +28,7 @@ Copie `.env.example` para `.env.local` para configurar os contratos. O Next incl
 | `NEXT_PUBLIC_RESERVE_ORACLE_ADDRESS` | Oráculo para auditoria e consulta do histórico. Para a posição vigente a tela lê o oráculo ligado a cada moeda. |
 | `NEXT_PUBLIC_SECONDARY_MARKET_ADDRESS` | Contrato do mercado secundário. |
 
-Use a MetaMask na rede configurada. A aplicação usa o provedor injetado para leitura e cada carteira assina suas próprias operações. Configure os endereços do mesmo deployment. Em configuração parcial, os ativos e módulos disponíveis são consultados e a tela informa quando falta um endereço. No mercado, comprador e vendedor autorizam o contrato a mover o pagamento e a moeda negociada, respectivamente.
+Use a MetaMask em Sepolia. A aplicação só libera o provedor injetado nessa rede com uma configuração aprovada. Cada carteira assina suas próprias operações. Em configuração parcial, os ativos e módulos disponíveis são consultados e a tela informa quando falta um endereço. No mercado, comprador e vendedor autorizam o contrato a mover o pagamento e a moeda negociada, respectivamente.
 
 As referências do mercado configurado vêm das últimas negociações nos blocos consultados. Para comparar o total com o canal direto, informe seu custo de compra e seu valor líquido de resgate para a mesma quantidade.
 
@@ -37,20 +37,24 @@ Os modos são decididos na build, pois o Next copia `NEXT_PUBLIC_*` para o JavaS
 | Modo | Configuração | Comportamento |
 | --- | --- | --- |
 | Demonstração | Todos os endereços vazios. `NEXT_PUBLIC_CHAIN_ID` e `NEXT_PUBLIC_EXPLORER_URL` podem ficar vazios. | Dados fictícios locais, aviso em cada tela, nenhuma leitura on-chain. Não exige carteira. |
-| On-chain | Endereços do mesmo deployment Sepolia, com `NEXT_PUBLIC_CHAIN_ID=11155111`. | Leitura pelo provedor da carteira (MetaMask) e assinatura pela carteira do usuário. Endereço inválido ou zero é tratado como ausente e sinalizado na tela. |
+| On-chain | Endereços da T1 conferidos em `src/data/deployment-t1.json` para a chain ID `11155111`. | A build recusa endereço inválido, zero ou divergente do contrato no manifesto. Leituras e assinaturas usam a carteira. |
 
-Nenhuma variável da web é secreta. Não coloque em `NEXT_PUBLIC_*` chaves privadas, chaves de API ou URL de RPC com chave: o valor fica legível por qualquer visitante. A build atual não lê `NEXT_PUBLIC_API_URL` nem `NEXT_PUBLIC_RPC_URL`.
+O manifesto está vazio até haver evidência de um deployment Sepolia aprovado na T1. Depois de autorizado, confira a rede, os endereços, bytecode e identidade dos contratos com o procedimento da T1, registre a evidência no release e copie para o manifesto somente os endereços confirmados, nas chaves `identity`, `share`, `eur`, `usd`, `gbp`, `brl`, `oracle` e `market` que existirem nesse deployment. Deixe vazios os ativos ausentes.
+
+`npm run build` verifica a configuração efetiva do Next antes de compilar, incluindo variáveis fornecidas pelo ambiente e por arquivos `.env*` carregados pelo Next. Só use as variáveis públicas da tabela. Mantenha `NEXT_PUBLIC_API_URL` e `NEXT_PUBLIC_RPC_URL` vazias. Qualquer valor em `NEXT_PUBLIC_*` usado pela web fica exposto ao navegador. Guarde chaves, tokens e URLs de RPC com chave fora dessa configuração.
 
 ## Publicação na Vercel
 
-`vercel.json` fixa o preset Next.js, `npm ci` e `npm run build`, e desliga deploys automáticos por push (`git.deploymentEnabled: false`). Cada publicação é manual e precisa de aprovação. Configure o projeto assim:
+`vercel.json` fixa o preset Next.js, `npm ci` e `npm run build`, e desliga deploys automáticos por push (`git.deploymentEnabled: false`). Confirme os ajustes a seguir antes do primeiro build autorizado.
 
 - **Root Directory:** `apps/web`.
 - **Include files outside the root directory in the Build Step:** manter ativado (padrão). A rota `src/app/docs/[...arquivo]/route.ts` lê `docs/reports/gas.md`, `docs/review-log.md` e `docs/privacidade-onchain.md` da raiz do repositório durante a build e gera arquivos estáticos. Sem esses arquivos, a build falha ao pré-renderizar `/docs/...` em vez de publicar páginas vazias. Por isso, publique pela integração Git ou pela CLI executada na raiz do repositório, nunca enviando só a pasta `apps/web`.
 - **Node.js:** 24.x, a mesma versão da CI.
-- **Variáveis:** `NEXT_TELEMETRY_DISABLED=1` e, no modo on-chain, as variáveis da tabela acima, em Production e Preview. Alterar uma variável exige nova build.
+- **Variáveis:** `NEXT_TELEMETRY_DISABLED=1` e, no modo on-chain, as variáveis da tabela acima, em Production e Preview. Desative a exposição automática de variáveis de sistema com prefixo `NEXT_PUBLIC_`. Alterar uma variável exige nova build.
 
-Depois da build, `node scripts/check-web-bundle.mjs` na raiz verifica se `.next` contém hex com formato de chave privada, chaves de API ou URLs de RPC com chave.
+Para um commit novo, inicie um deployment manual do SHA aprovado a partir da raiz de um checkout limpo e confira o SHA no deployment. Use **Redeploy** para reconstruir a revisão selecionada com autorização, por exemplo após uma mudança de variáveis.
+
+Depois de validar a build com as mesmas variáveis públicas do release, rode `node scripts/check-web-bundle.mjs` na raiz. A varredura procura formatos de credenciais conhecidos e complementa a conferência da configuração efetiva.
 
 ## Demonstração
 

@@ -6,9 +6,10 @@ COPY apps/api/requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
 COPY apps/api/server.py ./
-COPY apps/api/glina_api/ ./glina_api/
-COPY economics/glina_econ/ /app/economics/glina_econ/
-COPY contracts/src/ /app/contracts/src/
+COPY apps/api/glina_api/*.py ./glina_api/
+COPY economics/glina_econ/*.py /app/economics/glina_econ/
+COPY economics/glina_econ/twin/*.py /app/economics/glina_econ/twin/
+COPY contracts/src/*.sol /app/contracts/src/
 
 USER 10001:10001
 EXPOSE 8000

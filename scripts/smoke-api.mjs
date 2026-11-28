@@ -69,11 +69,32 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function assertFailure(res, status) {
+function nonEmptyText(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function assertFailure(res, status, codigo) {
   assert(res.status === status, `esperado HTTP ${status}, recebido ${res.status}`);
-  assert(typeof res.body?.detail?.codigo === "string" && typeof res.body?.detail?.mensagem === "string",
-    "corpo sem detail.codigo e detail.mensagem");
-  return `${res.status} ${res.body.detail.codigo}`;
+  assert(res.body?.detail?.codigo === codigo, `esperado detail.codigo ${codigo}`);
+  assert(nonEmptyText(res.body.detail.mensagem), "detail.mensagem ausente");
+  return `${res.status} ${codigo}`;
+}
+
+function assertExplanation(res, codigo) {
+  assert(res.status === 200, `HTTP ${res.status}`);
+  assert(res.body?.codigo === codigo, "codigo inesperado");
+  for (const field of ["titulo", "explicacao", "acao_sugerida", "quem_resolve", "severidade"]) {
+    assert(nonEmptyText(res.body[field]), `campo ${field} ausente`);
+  }
+}
+
+function assertQuote(res) {
+  assert(res.status === 200, `HTTP ${res.status}`);
+  const { linhas, resultados, avisos } = res.body ?? {};
+  assert(Array.isArray(linhas) && linhas.length > 0, "linhas vazias");
+  assert(resultados && typeof resultados === "object" && !Array.isArray(resultados) &&
+    Object.keys(resultados).length > 0, "resultados ausentes");
+  assert(Array.isArray(avisos), "avisos ausentes");
 }
 
 const checks = [
@@ -85,33 +106,24 @@ const checks = [
   }],
   ["POST /explain (motivo por nome)", async () => {
     const res = await request("POST", "/explain", { json: { reason: "RECIPIENT_NOT_APPROVED" } });
-    assert(res.status === 200, `HTTP ${res.status}`);
-    assert(res.body?.codigo === "RECIPIENT_NOT_APPROVED", "codigo inesperado");
-    for (const field of ["titulo", "explicacao", "acao_sugerida", "quem_resolve", "severidade"]) {
-      assert(typeof res.body[field] === "string" && res.body[field], `campo ${field} ausente`);
-    }
+    assertExplanation(res, "RECIPIENT_NOT_APPROVED");
     return res;
   }],
   ["POST /explain (retorno de revert)", async () => {
     const res = await request("POST", "/explain", { json: { revert_data: "0xe7792495" } });
-    assert(res.status === 200, `HTTP ${res.status}`);
-    assert(typeof res.body?.codigo === "string", "codigo ausente");
+    assertExplanation(res, "TokenPaused");
     return res;
   }],
   ["POST /quote (exemplo 6.1)", async () => {
     const res = await request("POST", "/quote", { json: { exemplo: true } });
-    assert(res.status === 200, `HTTP ${res.status}`);
-    assert(Array.isArray(res.body?.linhas) && res.body.linhas.length > 0, "linhas vazias");
-    assert(res.body.resultados && typeof res.body.resultados === "object", "resultados ausentes");
-    assert(Array.isArray(res.body.avisos), "avisos ausentes");
+    assertQuote(res);
     return res;
   }],
   ["POST /quote (entrada explicita)", async () => {
     const res = await request("POST", "/quote", { json: {
       Q: 100, x: "6", preco_compra: "6.20", preco_recompra: "5.80", delta: "0.05", P: "5.85", F: "5.85",
     } });
-    assert(res.status === 200, `HTTP ${res.status}`);
-    assert(Array.isArray(res.body?.linhas) && res.body.linhas.length > 0, "linhas vazias");
+    assertQuote(res);
     return res;
   }],
   ["GET /policies/catalogo", async () => {
@@ -123,27 +135,27 @@ const checks = [
   }],
   ["POST /explain {} -> 422", async () => {
     const res = await request("POST", "/explain", { json: {} });
-    return { ...res, note: assertFailure(res, 422) };
+    return { ...res, note: assertFailure(res, 422, "ENTRADA_INVALIDA") };
   }],
   ["POST /explain motivo desconhecido -> 422", async () => {
     const res = await request("POST", "/explain", { json: { reason: "NAO_EXISTE" } });
-    return { ...res, note: assertFailure(res, 422) };
+    return { ...res, note: assertFailure(res, 422, "MOTIVO_DESCONHECIDO") };
   }],
   ["POST /quote Q negativo -> 422", async () => {
     const res = await request("POST", "/quote", { json: { Q: -1, x: "6", s_b: "0.01", s_v: "0.01", P: "6", F: "0" } });
-    return { ...res, note: assertFailure(res, 422) };
+    return { ...res, note: assertFailure(res, 422, "ENTRADA_INVALIDA") };
   }],
   ["POST /quote JSON malformado -> 422", async () => {
     const res = await request("POST", "/quote", { json: "{\"exemplo\":" });
-    return { ...res, note: assertFailure(res, 422) };
+    return { ...res, note: assertFailure(res, 422, "ENTRADA_INVALIDA") };
   }],
   ["GET /rota-inexistente -> 404", async () => {
     const res = await request("GET", "/rota-inexistente");
-    return { ...res, note: assertFailure(res, 404) };
+    return { ...res, note: assertFailure(res, 404, "ROTA_DESCONHECIDA") };
   }],
   ["GET /explain -> 405", async () => {
     const res = await request("GET", "/explain");
-    return { ...res, note: assertFailure(res, 405) };
+    return { ...res, note: assertFailure(res, 405, "METODO_INVALIDO") };
   }],
 ];
 

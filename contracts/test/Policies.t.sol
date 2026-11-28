@@ -200,6 +200,7 @@ contract PoliciesTest is GlinaBase {
     }
 
     function test_SupplyLimit_NoPanic() public {
+        _attestReserve(eur, type(uint256).max); // lastro suficiente para o limite do supply (R10)
         vm.prank(gestor);
         eur.issue(alice, type(uint256).max);
         (bool ok, CompliantToken.Reason r) = eur.canIssue(bob, 1);

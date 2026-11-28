@@ -17,6 +17,13 @@ export const contractNames = Object.keys(contractConfig) as Contract[];
 const deploymentKeys = new Set<string>(Object.values(contractConfig).map(([, key]) => key));
 const publicVariables = new Set<string>(['NEXT_PUBLIC_CHAIN_ID', 'NEXT_PUBLIC_EXPLORER_URL',
   ...Object.values(contractConfig).map(([name]) => name)]);
+// Variáveis de sistema que a própria Vercel injeta na build (nomes exatos, não um prefixo). O
+// código da web não as lê, então o Next não as embute. Qualquer outro NEXT_PUBLIC_* continua
+// recusado. Mantenha desligada a exposição automática de variáveis de sistema no projeto.
+const vercelSystemVariables = new Set<string>(['ENV', 'URL', 'BRANCH_URL', 'PROJECT_PRODUCTION_URL', 'TARGET_ENV',
+  'PROJECT_ID', 'DEPLOYMENT_ID', 'OBSERVABILITY_CLIENT_CONFIG', 'GIT_PROVIDER', 'GIT_REPO_SLUG', 'GIT_REPO_OWNER',
+  'GIT_REPO_ID', 'GIT_COMMIT_REF', 'GIT_COMMIT_SHA', 'GIT_COMMIT_MESSAGE', 'GIT_COMMIT_AUTHOR_LOGIN',
+  'GIT_COMMIT_AUTHOR_NAME', 'GIT_PREVIOUS_SHA', 'GIT_PULL_REQUEST_ID'].map((name) => `NEXT_PUBLIC_VERCEL_${name}`));
 
 function nonZeroAddress(value: unknown): value is `0x${string}` {
   return typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/.test(value);
@@ -50,7 +57,7 @@ export function validatePublicConfig(env: Record<string, string | undefined>, ma
   }
 
   for (const name of Object.keys(env)) {
-    if (!name.startsWith('NEXT_PUBLIC_') || publicVariables.has(name)) continue;
+    if (!name.startsWith('NEXT_PUBLIC_') || publicVariables.has(name) || vercelSystemVariables.has(name)) continue;
     if ((name === 'NEXT_PUBLIC_API_URL' || name === 'NEXT_PUBLIC_RPC_URL') && !env[name]?.trim()) continue;
     errors.push(name);
   }

@@ -31,8 +31,9 @@ contract TokenizedCurrency is CompliantToken {
     ReserveOracle public reserveOracle;
     /// @notice k_c em pontos-base. Inicia em 1,0.
     uint256 public minCoverageBps = MIN_COVERAGE_BPS;
-    /// @notice Total resgatado acumulado (modulo 2^256), assinado pelo
-    ///         atestador como `redeemedMark` na fotografia da reserva.
+    /// @notice Total resgatado acumulado (monotono, aritmetica checada),
+    ///         assinado pelo atestador como `redeemedMark` na fotografia.
+    /// @dev So estouraria apos resgatar mais de 2^256 - 1 centavos no total.
     uint256 public totalRedeemed;
 
     event ReserveOracleUpdated(address indexed previous, address indexed current);
@@ -142,8 +143,6 @@ contract TokenizedCurrency is CompliantToken {
     }
 
     function _afterRedeem(address, uint256 amount) internal override {
-        unchecked {
-            totalRedeemed += amount; // modular de proposito (ver CoverageMath.effectiveReserve)
-        }
+        totalRedeemed += amount;
     }
 }

@@ -11,7 +11,7 @@ interface IReserveBacked {
     function totalSupply() external view returns (uint256);
     /// @dev Cobertura minima k_c em pontos-base (10000 = 1,0).
     function minCoverageBps() external view returns (uint256);
-    /// @dev Contador cumulativo de resgates (pode dar a volta modulo 2^256).
+    /// @dev Contador cumulativo de resgates, monotono (nunca diminui nem da a volta).
     function totalRedeemed() external view returns (uint256);
 }
 
@@ -47,18 +47,16 @@ library CoverageMath {
 
     /// @notice Reserva atestada menos o que foi resgatado on-chain depois da
     ///         fotografia do custodiante (resgate paga com a propria reserva).
-    /// @dev Diferenca modular: correta enquanto o resgatado desde a fotografia
-    ///      for < 2^256. Marca "do futuro" (bug do atestador) gera diferenca
-    ///      enorme e reserva efetiva zero: falha segura.
+    /// @dev O contador e monotono e o oraculo rejeita marca acima do contador
+    ///      na submissao, entao `redeemedNow >= redeemedMark`. Se ainda assim
+    ///      vier marca maior (defesa em profundidade), reserva efetiva zero.
     function effectiveReserve(uint256 reserve, uint256 redeemedMark, uint256 redeemedNow)
         internal
         pure
         returns (uint256)
     {
-        uint256 since;
-        unchecked {
-            since = redeemedNow - redeemedMark;
-        }
+        if (redeemedNow < redeemedMark) return 0;
+        uint256 since = redeemedNow - redeemedMark;
         return since >= reserve ? 0 : reserve - since;
     }
 }
@@ -80,6 +78,11 @@ contract ReserveOracle is AccessControl, EIP712 {
 
     /// @notice Validade maxima de uma atestacao, contada de `issuedAt`.
     uint64 public constant MAX_VALIDITY = 7 days;
+
+    /// @notice Salto maximo de sequencia entre atestacoes registradas. Permite
+    ///         lacunas (atestacao assinada e nunca publicada), mas impede que um
+    ///         erro do atestador leve a sequencia ao valor terminal e trave o token.
+    uint64 public constant MAX_SEQUENCE_GAP = 1_000;
 
     bytes32 public constant ATTESTATION_TYPEHASH = keccak256(
         "Attestation(address token,uint256 reserve,uint256 redeemedMark,uint64 sequence,uint64 issuedAt,uint64 validUntil)"
@@ -148,6 +151,8 @@ contract ReserveOracle is AccessControl, EIP712 {
     error InvalidSignature();
     error UnauthorizedAttestor(address signer);
     error StaleSequence(uint64 sequence, uint64 current);
+    error SequenceGapTooLarge(uint64 sequence, uint64 current);
+    error FutureRedeemedMark(uint256 redeemedMark, uint256 totalRedeemed);
     error FutureAttestation(uint64 issuedAt, uint256 nowTs);
     error NonMonotonicIssuedAt(uint64 issuedAt, uint64 current);
     error AttestationExpired(uint64 validUntil, uint256 nowTs);
@@ -188,7 +193,8 @@ contract ReserveOracle is AccessControl, EIP712 {
         s.sequence = r.sequence;
         s.validUntil = r.validUntil;
         s.reserve = r.reserve;
-        if (!s.attested) return s;
+        // Sem atestacao ainda: preenche supply, k e exigido; covered fica falso.
+        if (token.code.length == 0) return s;
         (s.effectiveReserve, s.supply, s.minCoverageBps, s.required, s.covered) = _coverage(token, r);
         s.covered = s.covered && s.valid;
     }
@@ -205,6 +211,8 @@ contract ReserveOracle is AccessControl, EIP712 {
 
         Record storage r = _records[a.token];
         if (a.sequence <= r.sequence) revert StaleSequence(a.sequence, r.sequence);
+        if (a.sequence - r.sequence > MAX_SEQUENCE_GAP) revert SequenceGapTooLarge(a.sequence, r.sequence);
+        _checkRedeemedMark(a.token, a.redeemedMark);
         if (a.issuedAt > block.timestamp) revert FutureAttestation(a.issuedAt, block.timestamp);
         if (a.issuedAt < r.issuedAt) revert NonMonotonicIssuedAt(a.issuedAt, r.issuedAt);
         if (a.validUntil <= block.timestamp) revert AttestationExpired(a.validUntil, block.timestamp);
@@ -240,6 +248,17 @@ contract ReserveOracle is AccessControl, EIP712 {
     }
 
     // ------------------------------------------------------------- internos
+
+    /// @dev A fotografia nao pode citar resgates que ainda nao aconteceram.
+    ///      Como o contador e monotono, uma marca aceita nunca fica "a frente".
+    ///      Token sem contador: so marca zero.
+    function _checkRedeemedMark(address token, uint256 mark) private view {
+        uint256 current;
+        try IReserveBacked(token).totalRedeemed() returns (uint256 t) {
+            current = t;
+        } catch {}
+        if (mark > current) revert FutureRedeemedMark(mark, current);
+    }
 
     /// @dev Le supply, k e contador de resgates do token. Se o token nao expoe
     ///      k ou o contador, usa k = 1,0 e nenhum resgate posterior.

@@ -8,7 +8,14 @@ import {GlinaBase} from "./Base.t.sol";
 import {CompliantToken} from "../src/CompliantToken.sol";
 import {IdentityRegistry} from "../src/IdentityRegistry.sol";
 import {TokenizedCurrency} from "../src/TokenizedCurrency.sol";
-import {ReserveOracle} from "../src/ReserveOracle.sol";
+import {ReserveOracle, CoverageMath} from "../src/ReserveOracle.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+
+contract CoverageMathHarness {
+    function requiredReserve(uint256 kBps, uint256 liability) external pure returns (uint256, bool) {
+        return CoverageMath.requiredReserve(kBps, liability);
+    }
+}
 
 /// @dev Cenario de lastro: moeda `usd` (2 casas) ligada ao oraculo do GlinaBase.
 abstract contract ReserveBase is GlinaBase {
@@ -224,6 +231,16 @@ contract ReserveTest is ReserveBase {
         vm.prank(gestor);
         gbp.setReserveOracle(oracle); // oraculo sem atestacao para gbp
         _assertIssueReason(gbp, 1, CompliantToken.Reason.RESERVE_STALE);
+        // Codex R10-3: as duas visoes concordam antes da primeira atestacao.
+        ReserveOracle.CoverageStatus memory cs = oracle.coverageOf(address(gbp));
+        TokenizedCurrency.ReserveStatus memory rs = gbp.reserveStatus();
+        assertFalse(cs.attested);
+        assertFalse(cs.covered);
+        assertFalse(rs.covered);
+        assertEq(cs.minCoverageBps, 10_000);
+        assertEq(cs.minCoverageBps, rs.minCoverageBps);
+        assertEq(cs.supply, rs.supply);
+        assertEq(cs.effectiveReserve, rs.effectiveReserve);
         vm.prank(gestor);
         vm.expectRevert(abi.encodeWithSelector(TokenizedCurrency.ReserveStale.selector, 0, block.timestamp));
         gbp.issue(alice, 1);
@@ -264,12 +281,126 @@ contract ReserveTest is ReserveBase {
         assertEq(usd.reserveStatus().effectiveReserve, 90_000_00);
     }
 
-    function test_FutureRedeemedMark_FailsSafe() public {
-        ReserveOracle.Attestation memory a = _nextAttestation(usd, R_100K);
-        a.redeemedMark = 1; // atestador com bug: marca a frente do contador
-        oracle.submit(a, _signAttestation(attestorKey, a));
-        assertEq(usd.reserveStatus().effectiveReserve, 0);
+    /// Codex R10-1: marca futura era aceita e "destravava" quando o contador a alcancava.
+    function test_RevertWhen_FutureRedeemedMark_EvenAfterCounterCatchesUp() public {
+        _attestReserve(usd, 100);
+        _issueUsd(alice, 100);
+        ReserveOracle.Attestation memory a = _nextAttestation(usd, 100);
+        a.redeemedMark = 10; // atestador com bug: marca a frente do contador (0)
+        bytes memory sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.FutureRedeemedMark.selector, 10, 0));
+        oracle.submit(a, sig);
+
+        // O contador alcanca a marca; a reserva vigente (100, marca 0) desconta o resgate.
+        vm.prank(gestor);
+        usd.redeem(alice, 10);
+        assertEq(usd.reserveStatus().effectiveReserve, 90);
         _assertIssueReason(usd, 1, CompliantToken.Reason.INSUFFICIENT_COVERAGE);
+        // Fotografia coerente (marca = contador) e aceita; marca acima continua rejeitada.
+        a = _nextAttestation(usd, 90);
+        assertEq(a.redeemedMark, 10);
+        oracle.submit(a, _signAttestation(attestorKey, a));
+        a = _nextAttestation(usd, 90);
+        a.redeemedMark = 11;
+        sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.FutureRedeemedMark.selector, 11, 10));
+        oracle.submit(a, sig);
+        _assertIssueReason(usd, 1, CompliantToken.Reason.INSUFFICIENT_COVERAGE);
+    }
+
+    /// Codex R10-1: fronteira de uint256 sem aritmetica modular.
+    function test_RevertWhen_FutureMarkWithMaxReserve() public {
+        ReserveOracle.Attestation memory a = _nextAttestation(usd, type(uint256).max);
+        a.redeemedMark = 2;
+        bytes memory sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.FutureRedeemedMark.selector, 2, 0));
+        oracle.submit(a, sig);
+    }
+
+    /// Codex R10-2: sequencia terminal travava a moeda no oraculo.
+    function test_RevertWhen_SequenceGapTooLarge() public {
+        uint64 gap = oracle.MAX_SEQUENCE_GAP();
+        ReserveOracle.Attestation memory a = _nextAttestation(usd, R_100K);
+        a.sequence = type(uint64).max;
+        bytes memory sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.SequenceGapTooLarge.selector, type(uint64).max, 0));
+        oracle.submit(a, sig);
+
+        a.sequence = gap + 1;
+        sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.SequenceGapTooLarge.selector, gap + 1, 0));
+        oracle.submit(a, sig);
+
+        a.sequence = gap; // fronteira aceita (lacuna de atestacoes nao publicadas)
+        oracle.submit(a, _signAttestation(attestorKey, a));
+        _attestReserve(usd, R_100K); // e a seguinte continua possivel
+        assertEq(oracle.reserveOf(address(usd)).sequence, gap + 1);
+    }
+
+    /// Codex R10-4: cada campo assinado, alterado isoladamente, invalida a assinatura.
+    function test_RevertWhen_AnySignedFieldMutated() public {
+        for (uint256 i; i < 5; i++) {
+            ReserveOracle.Attestation memory a = _nextAttestation(usd, R_100K);
+            a.issuedAt -= 10;
+            (uint8 v, bytes32 r, bytes32 s) = vm.sign(attestorKey, oracle.hashAttestation(a));
+            if (i == 0) a.token = address(eur);
+            if (i == 1) a.reserve += 1;
+            if (i == 2) a.sequence += 1;
+            if (i == 3) a.issuedAt += 1;
+            if (i == 4) a.validUntil -= 1;
+            address rec = ecrecover(oracle.hashAttestation(a), v, r, s);
+            assertTrue(rec != attestor);
+            vm.expectRevert(abi.encodeWithSelector(ReserveOracle.UnauthorizedAttestor.selector, rec));
+            oracle.submit(a, abi.encodePacked(r, s, v));
+        }
+        // Marca: mutacao para baixo com contador > 0.
+        _attestReserve(usd, R_100K);
+        _issueUsd(alice, 10);
+        vm.prank(gestor);
+        usd.redeem(alice, 5);
+        ReserveOracle.Attestation memory m = _nextAttestation(usd, R_100K);
+        (uint8 v2, bytes32 r2, bytes32 s2) = vm.sign(attestorKey, oracle.hashAttestation(m));
+        m.redeemedMark = 4;
+        address rec2 = ecrecover(oracle.hashAttestation(m), v2, r2, s2);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.UnauthorizedAttestor.selector, rec2));
+        oracle.submit(m, abi.encodePacked(r2, s2, v2));
+    }
+
+    /// Codex R10-4: fronteiras de 512 bits com R = 2^256 - 1 e k = 1,0001.
+    function test_CoverageMath_512BitBoundaries() public {
+        CoverageMathHarness h = new CoverageMathHarness();
+        uint256 max = type(uint256).max;
+        uint256 k = 10_001;
+        uint256 cap = Math.mulDiv(max, 10_000, k); // floor(R * 10000 / k)
+
+        (uint256 req, bool fits) = h.requiredReserve(k, cap);
+        assertTrue(fits);
+        assertLe(req, max);
+        (req, fits) = h.requiredReserve(k, cap + 1);
+        assertFalse(fits, "cap + 1 nao cabe");
+        assertEq(req, max);
+        (req, fits) = h.requiredReserve(k, cap + 2);
+        assertFalse(fits, "cap + 2 nao cabe");
+        (req, fits) = h.requiredReserve(30_000, max);
+        assertFalse(fits, "quociente fora da faixa");
+        (req, fits) = h.requiredReserve(10_000, max);
+        assertTrue(fits);
+        assertEq(req, max);
+
+        // Mesmo vetor pelo token: canIssue, execucao e maxIssuable concordam.
+        vm.prank(gestor);
+        usd.setMinCoverage(k);
+        _attestReserve(usd, max);
+        assertEq(usd.reserveStatus().maxIssuable, cap);
+        _assertIssueReason(usd, cap + 1, CompliantToken.Reason.INSUFFICIENT_COVERAGE);
+        vm.prank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(TokenizedCurrency.InsufficientCoverage.selector, max, max));
+        usd.issue(alice, cap + 1);
+        _assertIssueReason(usd, cap, CompliantToken.Reason.OK);
+        _issueUsd(alice, cap);
+        assertEq(usd.reserveStatus().maxIssuable, 0);
+        _assertIssueReason(usd, 1, CompliantToken.Reason.INSUFFICIENT_COVERAGE);
+        _assertIssueReason(usd, 2, CompliantToken.Reason.INSUFFICIENT_COVERAGE);
     }
 
     // ----------------------------------------------- assinatura e replay
@@ -659,6 +790,10 @@ contract ReserveHandler is Test {
     uint256 public ghost_violations; // sucesso que o modelo proibia
     uint256 public ghost_wrongRejections; // rejeicao que o modelo permitia
     uint256 public ghost_coverageBreaches; // emissao que deixou R_ef < k * supply
+    // Cobertura do proprio handler: quais desfechos a campanha atingiu.
+    uint256 public ghost_rejectedDeficit;
+    uint256 public ghost_rejectedStale;
+    uint256 public ghost_heldSnapshots;
 
     constructor(
         TokenizedCurrency token_,
@@ -686,8 +821,8 @@ contract ReserveHandler is Test {
     }
 
     function attest(uint256 reserve, uint256 ttl) external {
-        reserve = bound(reserve, 0, 2_000_000_00);
-        ttl = bound(ttl, 1, oracle.MAX_VALIDITY());
+        reserve = _bound(reserve, 0, 2_000_000_00);
+        ttl = _bound(ttl, 1, oracle.MAX_VALIDITY());
         ReserveOracle.Attestation memory a = ReserveOracle.Attestation({
             token: address(token),
             reserve: reserve,
@@ -704,11 +839,40 @@ contract ReserveHandler is Test {
         ghost_validUntil = a.validUntil;
     }
 
+    /// Fotografia retida: o custodiante le a marca, ha um resgate antes da
+    /// publicacao, e so entao a atestacao e submetida. O resgate deve ser descontado.
+    function attestHeld(uint256 reserve, uint256 ttl, uint256 fromSeed, uint256 redeemAmt) external {
+        reserve = _bound(reserve, 0, 2_000_000_00);
+        ttl = _bound(ttl, 1, oracle.MAX_VALIDITY());
+        ReserveOracle.Attestation memory a = ReserveOracle.Attestation({
+            token: address(token),
+            reserve: reserve,
+            redeemedMark: ghost_redeemed,
+            sequence: ghost_seq + 1,
+            issuedAt: uint64(block.timestamp),
+            validUntil: uint64(block.timestamp + ttl)
+        });
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, oracle.hashAttestation(a));
+        address from = actors[fromSeed % actors.length];
+        redeemAmt = _bound(redeemAmt, 0, token.balanceOf(from));
+        vm.prank(gestor);
+        token.redeem(from, redeemAmt);
+        ghost_supply -= redeemAmt;
+        ghost_redeemed += redeemAmt;
+        oracle.submit(a, abi.encodePacked(r, s, v));
+        ghost_seq = a.sequence;
+        ghost_reserve = reserve;
+        ghost_mark = a.redeemedMark; // marca da fotografia, nao a atual
+        ghost_validUntil = a.validUntil;
+        ghost_heldSnapshots++;
+    }
+
     function issue(uint256 toSeed, uint256 amount) external {
         address to = actors[toSeed % actors.length];
-        amount = bound(amount, 1, 50_000_00);
-        bool expectedOk =
-            block.timestamp < ghost_validUntil && _ghostEff() * 10_000 >= ghost_k * (ghost_supply + amount);
+        amount = _bound(amount, 1, 50_000_00);
+        bool valid = block.timestamp < ghost_validUntil;
+        bool covered = _ghostEff() * 10_000 >= ghost_k * (ghost_supply + amount);
+        bool expectedOk = valid && covered;
         vm.prank(gestor);
         try token.issue(to, amount) {
             ghost_supply += amount;
@@ -717,12 +881,14 @@ contract ReserveHandler is Test {
             if (_ghostEff() * 10_000 < ghost_k * token.totalSupply()) ghost_coverageBreaches++;
         } catch {
             if (expectedOk) ghost_wrongRejections++;
+            else if (!valid) ghost_rejectedStale++;
+            else ghost_rejectedDeficit++;
         }
     }
 
     function redeem(uint256 fromSeed, uint256 amount) external {
         address from = actors[fromSeed % actors.length];
-        amount = bound(amount, 0, token.balanceOf(from));
+        amount = _bound(amount, 0, token.balanceOf(from));
         vm.prank(gestor);
         token.redeem(from, amount);
         ghost_supply -= amount;
@@ -732,20 +898,20 @@ contract ReserveHandler is Test {
     function transfer(uint256 fromSeed, uint256 toSeed, uint256 amount) external {
         address from = actors[fromSeed % actors.length];
         address to = actors[toSeed % actors.length];
-        amount = bound(amount, 0, token.balanceOf(from));
+        amount = _bound(amount, 0, token.balanceOf(from));
         vm.prank(from);
         token.transfer(to, amount); // nunca bloqueada pelo lastro
     }
 
     function setK(uint256 k) external {
-        k = bound(k, 10_000, 30_000);
+        k = _bound(k, 10_000, 30_000);
         vm.prank(gestor);
         token.setMinCoverage(k);
         ghost_k = k;
     }
 
     function warp(uint256 dt) external {
-        dt = bound(dt, 0, 2 days);
+        dt = _bound(dt, 0, 2 days);
         vm.warp(block.timestamp + dt);
     }
 }
@@ -764,6 +930,27 @@ contract ReserveInvariantTest is ReserveBase {
         // O handler age como gestor via prank; os papeis ficam com o gestor.
         handler = new ReserveHandler(usd, oracle, attestorKey, gestor, actors, a.sequence, a.reserve, a.validUntil);
         targetContract(address(handler));
+    }
+
+    /// Codex R10-4: sequencia dirigida pelo proprio handler mostra que ele
+    /// alcanca os quatro desfechos (aceita, rejeitada por deficit, rejeitada por
+    /// validade, fotografia retida) sem divergir do modelo.
+    function test_HandlerReachesAllOutcomes() public {
+        handler.issue(0, 1_000_00);
+        handler.attest(0, 1 days); // deficit
+        handler.issue(1, 1);
+        handler.attestHeld(5_000_000_00, 1 days, 0, 500_00); // fotografia retida + resgate
+        handler.issue(2, 1_000_00);
+        handler.warp(1 days); // vence sem transacao intermediaria
+        handler.issue(0, 1);
+        assertEq(handler.ghost_issues(), 2);
+        assertEq(handler.ghost_rejectedDeficit(), 1);
+        assertEq(handler.ghost_rejectedStale(), 1);
+        assertEq(handler.ghost_heldSnapshots(), 1);
+        assertEq(handler.ghost_violations(), 0);
+        assertEq(handler.ghost_wrongRejections(), 0);
+        assertEq(handler.ghost_coverageBreaches(), 0);
+        assertEq(usd.totalSupply(), handler.ghost_supply());
     }
 
     /// Toda emissao bem-sucedida deixou R_ef * 10000 >= k * supply naquele instante.

@@ -37,7 +37,12 @@ abstract contract CompliantToken is ERC20, AccessControl {
         INVALID_ADDRESS,
         ZERO_ISSUE,
         SUPPLY_LIMIT,
-        INSUFFICIENT_ALLOWANCE
+        INSUFFICIENT_ALLOWANCE,
+        // R10 (lastro, so em TokenizedCurrency). Acrescentados no fim: os
+        // codigos anteriores nao mudam.
+        RESERVE_NOT_CONFIGURED,
+        RESERVE_STALE,
+        INSUFFICIENT_COVERAGE
     }
 
     struct Policy {
@@ -142,10 +147,12 @@ abstract contract CompliantToken is ERC20, AccessControl {
         if (ok && allowance(from, spender) < amount) return (false, Reason.INSUFFICIENT_ALLOWANCE);
     }
 
-    /// @notice Pre-validacao de emissao.
+    /// @notice Pre-validacao de emissao: guardas comuns e, depois, as da
+    ///         extensao (`_issueCheck`, ex.: lastro), na mesma ordem da execucao.
     function canIssue(address to, uint256 amount) external view returns (bool ok, Reason reason) {
         if (to == address(0)) return (false, Reason.INVALID_ADDRESS);
         reason = _check(address(0), to, amount);
+        if (reason == Reason.OK) reason = _issueCheck(to, amount);
         ok = reason == Reason.OK;
     }
 
@@ -240,8 +247,18 @@ abstract contract CompliantToken is ERC20, AccessControl {
         }
     }
 
-    /// @dev Hook para extensoes (ex.: lastro em TokenizedCurrency).
+    /// @dev Motivo estruturado das guardas da extensao para emissao. Chamado
+    ///      so depois de `_check` dar OK (supply + amount nao estoura).
+    function _issueCheck(address, uint256) internal view virtual returns (Reason) {
+        return Reason.OK;
+    }
+
+    /// @dev Hook para extensoes (ex.: lastro em TokenizedCurrency). Executado
+    ///      antes de alterar o supply: `totalSupply()` ainda e o passivo L.
     function _beforeIssue(address to, uint256 amount) internal view virtual {}
+
+    /// @dev Hook apos resgate (ex.: contador de resgates para o lastro).
+    function _afterRedeem(address from, uint256 amount) internal virtual {}
 
     /// @dev Ponto unico de movimentacao: transfer, transferFrom, _mint e _burn.
     function _update(address from, address to, uint256 amount) internal override {
@@ -251,6 +268,7 @@ abstract contract CompliantToken is ERC20, AccessControl {
             Lock storage lk = _locks[from];
             uint256 bal = balanceOf(from);
             if (lk.amount > bal) lk.amount = bal;
+            _afterRedeem(from, amount);
             emit Redeemed(from, amount, msg.sender);
             return;
         }

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 570" width="980" height="570" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img" aria-label="Fronteira (Π + V, U) na grade do contrato">
+<title>Fronteira (Π + V, U) na grade do contrato</title>
+<rect width="100%" height="100%" fill="#fcfcfb"/>
+<text x="24" y="28" font-size="15" font-weight="600" fill="#0b0b0b">Fronteira (Π + V, U) na grade do contrato</text>
+<text x="24" y="558" font-size="11" fill="#52514e">Dados 100% sintéticos. Médias nas sementes de avaliação; faixas = IC 95% (t pareado).</text>
+<text x="110" y="66" font-size="13" font-weight="600" fill="#0b0b0b">Δ(Π + V) contra ΔU, por cenário de V</text>
+<line x1="110" x2="870" y1="470.0" y2="470.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="474.0" font-size="11" text-anchor="end" fill="#52514e">-4.000</text>
+<line x1="110" x2="870" y1="395.7" y2="395.7" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="399.7" font-size="11" text-anchor="end" fill="#52514e">-2.000</text>
+<line x1="110" x2="870" y1="321.4" y2="321.4" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="325.4" font-size="11" text-anchor="end" fill="#52514e">0</text>
+<line x1="110" x2="870" y1="247.1" y2="247.1" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="251.1" font-size="11" text-anchor="end" fill="#52514e">2.000</text>
+<line x1="110" x2="870" y1="172.8" y2="172.8" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="176.8" font-size="11" text-anchor="end" fill="#52514e">4.000</text>
+<line x1="110" x2="870" y1="98.5" y2="98.5" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="102.5" font-size="11" text-anchor="end" fill="#52514e">6.000</text>
+<text x="146.4" y="486" font-size="11" text-anchor="middle" fill="#52514e">0</text>
+<text x="328.5" y="486" font-size="11" text-anchor="middle" fill="#52514e">1.000</text>
+<text x="510.6" y="486" font-size="11" text-anchor="middle" fill="#52514e">2.000</text>
+<text x="692.8" y="486" font-size="11" text-anchor="middle" fill="#52514e">3.000</text>
+<text x="490.0" y="502" font-size="11" text-anchor="middle" fill="#52514e">Δ utilidade dos usuários vs A (BRL-eq.)</text>
+<text x="110" y="82" font-size="11" fill="#52514e">Δ(Π + V) vs A (BRL)</text>
+<line x1="110" x2="870" y1="321.4" y2="321.4" stroke="#52514e" stroke-width="1"/>
+<text x="868" y="316.4" font-size="11" text-anchor="end" fill="#52514e">Π de A</text>
+<circle cx="146.4" cy="321.4" r="4.5" fill="#52514e" stroke="#fcfcfb" stroke-width="2"><title>A: só primário</title></circle>
+<text x="154.4" y="315.4" font-size="11" fill="#0b0b0b">A</text>
+<polyline points="752.2,414.2 748.9,413.6 746.4,413.2 741.3,412.2 736.2,411.3 730.5,410.4 725.3,409.4 720.4,408.6 715.0,407.7 708.9,406.8 703.8,405.8 698.9,404.9 693.1,404.0 688.2,403.1 683.1,402.2 677.7,401.3 671.4,400.3 666.0,399.4 660.3,398.6 655.3,397.6 649.2,396.7 646.7,396.3 644.6,395.9 644.0,395.8" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="752.2" cy="414.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 0 bps: ΔU 3.326, Δ(Π+V) -2.498 (não dominado)</title></circle>
+<circle cx="748.9" cy="413.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 5 bps: ΔU 3.308, Δ(Π+V) -2.482 (não dominado)</title></circle>
+<circle cx="746.4" cy="413.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 10 bps: ΔU 3.294, Δ(Π+V) -2.470 (não dominado)</title></circle>
+<circle cx="741.3" cy="412.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 20 bps: ΔU 3.266, Δ(Π+V) -2.444 (não dominado)</title></circle>
+<circle cx="736.2" cy="411.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 30 bps: ΔU 3.238, Δ(Π+V) -2.421 (não dominado)</title></circle>
+<circle cx="730.5" cy="410.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 40 bps: ΔU 3.207, Δ(Π+V) -2.395 (não dominado)</title></circle>
+<circle cx="725.3" cy="409.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 50 bps: ΔU 3.178, Δ(Π+V) -2.370 (não dominado)</title></circle>
+<circle cx="720.4" cy="408.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 60 bps: ΔU 3.151, Δ(Π+V) -2.347 (não dominado)</title></circle>
+<circle cx="715.0" cy="407.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 70 bps: ΔU 3.122, Δ(Π+V) -2.323 (não dominado)</title></circle>
+<circle cx="708.9" cy="406.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 80 bps: ΔU 3.089, Δ(Π+V) -2.298 (não dominado)</title></circle>
+<circle cx="703.8" cy="405.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 90 bps: ΔU 3.061, Δ(Π+V) -2.273 (não dominado)</title></circle>
+<circle cx="698.9" cy="404.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 100 bps: ΔU 3.034, Δ(Π+V) -2.248 (não dominado)</title></circle>
+<circle cx="693.1" cy="404.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 110 bps: ΔU 3.002, Δ(Π+V) -2.222 (não dominado)</title></circle>
+<circle cx="688.2" cy="403.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 120 bps: ΔU 2.975, Δ(Π+V) -2.199 (não dominado)</title></circle>
+<circle cx="683.1" cy="402.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 130 bps: ΔU 2.947, Δ(Π+V) -2.176 (não dominado)</title></circle>
+<circle cx="677.7" cy="401.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 140 bps: ΔU 2.917, Δ(Π+V) -2.152 (não dominado)</title></circle>
+<circle cx="671.4" cy="400.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 150 bps: ΔU 2.882, Δ(Π+V) -2.125 (não dominado)</title></circle>
+<circle cx="666.0" cy="399.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 160 bps: ΔU 2.853, Δ(Π+V) -2.100 (não dominado)</title></circle>
+<circle cx="660.3" cy="398.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 170 bps: ΔU 2.821, Δ(Π+V) -2.077 (não dominado)</title></circle>
+<circle cx="655.3" cy="397.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 180 bps: ΔU 2.794, Δ(Π+V) -2.052 (não dominado)</title></circle>
+<circle cx="649.2" cy="396.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 190 bps: ΔU 2.760, Δ(Π+V) -2.028 (não dominado)</title></circle>
+<circle cx="646.7" cy="396.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 195 bps: ΔU 2.747, Δ(Π+V) -2.017 (não dominado)</title></circle>
+<circle cx="644.6" cy="395.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 199 bps: ΔU 2.735, Δ(Π+V) -2.005 (não dominado)</title></circle>
+<circle cx="644.0" cy="395.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>V0_nulo, 200 bps: ΔU 2.732, Δ(Π+V) -2.004 (não dominado)</title></circle>
+<text x="761.2" y="418.2" font-size="11" fill="#0b0b0b">V0_nulo · 0 bps</text>
+<text x="635.0" y="399.8" font-size="11" text-anchor="end" fill="#0b0b0b">200 bps</text>
+<polyline points="752.2,366.7 748.9,366.3 746.4,365.8 741.3,365.1 736.2,364.6 730.5,364.1 725.3,363.1 720.4,362.5 715.0,362.0 708.9,361.5 703.8,360.9 698.9,360.1 693.1,359.6 688.2,359.1 683.1,358.5 677.7,358.1 671.4,357.4 666.0,356.7 660.3,356.2 655.3,355.5 649.2,355.0 646.7,354.8 644.6,354.4 644.0,354.2" fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="752.2" cy="366.7" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 0 bps: ΔU 3.326, Δ(Π+V) -1.219 (não dominado)</title></circle>
+<circle cx="748.9" cy="366.3" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 5 bps: ΔU 3.308, Δ(Π+V) -1.210 (não dominado)</title></circle>
+<circle cx="746.4" cy="365.8" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 10 bps: ΔU 3.294, Δ(Π+V) -1.196 (não dominado)</title></circle>
+<circle cx="741.3" cy="365.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 20 bps: ΔU 3.266, Δ(Π+V) -1.178 (não dominado)</title></circle>
+<circle cx="736.2" cy="364.6" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 30 bps: ΔU 3.238, Δ(Π+V) -1.163 (não dominado)</title></circle>
+<circle cx="730.5" cy="364.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 40 bps: ΔU 3.207, Δ(Π+V) -1.148 (não dominado)</title></circle>
+<circle cx="725.3" cy="363.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 50 bps: ΔU 3.178, Δ(Π+V) -1.124 (não dominado)</title></circle>
+<circle cx="720.4" cy="362.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 60 bps: ΔU 3.151, Δ(Π+V) -1.108 (não dominado)</title></circle>
+<circle cx="715.0" cy="362.0" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 70 bps: ΔU 3.122, Δ(Π+V) -1.094 (não dominado)</title></circle>
+<circle cx="708.9" cy="361.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 80 bps: ΔU 3.089, Δ(Π+V) -1.079 (não dominado)</title></circle>
+<circle cx="703.8" cy="360.9" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 90 bps: ΔU 3.061, Δ(Π+V) -1.063 (não dominado)</title></circle>
+<circle cx="698.9" cy="360.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 100 bps: ΔU 3.034, Δ(Π+V) -1.043 (não dominado)</title></circle>
+<circle cx="693.1" cy="359.6" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 110 bps: ΔU 3.002, Δ(Π+V) -1.028 (não dominado)</title></circle>
+<circle cx="688.2" cy="359.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 120 bps: ΔU 2.975, Δ(Π+V) -1.016 (não dominado)</title></circle>
+<circle cx="683.1" cy="358.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 130 bps: ΔU 2.947, Δ(Π+V) -1.000 (não dominado)</title></circle>
+<circle cx="677.7" cy="358.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 140 bps: ΔU 2.917, Δ(Π+V) -989 (não dominado)</title></circle>
+<circle cx="671.4" cy="357.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 150 bps: ΔU 2.882, Δ(Π+V) -970 (não dominado)</title></circle>
+<circle cx="666.0" cy="356.7" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 160 bps: ΔU 2.853, Δ(Π+V) -950 (não dominado)</title></circle>
+<circle cx="660.3" cy="356.2" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 170 bps: ΔU 2.821, Δ(Π+V) -938 (não dominado)</title></circle>
+<circle cx="655.3" cy="355.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 180 bps: ΔU 2.794, Δ(Π+V) -919 (não dominado)</title></circle>
+<circle cx="649.2" cy="355.0" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 190 bps: ΔU 2.760, Δ(Π+V) -906 (não dominado)</title></circle>
+<circle cx="646.7" cy="354.8" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 195 bps: ΔU 2.747, Δ(Π+V) -898 (não dominado)</title></circle>
+<circle cx="644.6" cy="354.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 199 bps: ΔU 2.735, Δ(Π+V) -888 (não dominado)</title></circle>
+<circle cx="644.0" cy="354.2" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>V2_moderado, 200 bps: ΔU 2.732, Δ(Π+V) -882 (não dominado)</title></circle>
+<text x="761.2" y="370.7" font-size="11" fill="#0b0b0b">V2_moderado · 0 bps</text>
+<text x="635.0" y="358.2" font-size="11" text-anchor="end" fill="#0b0b0b">200 bps</text>
+<polyline points="752.2,108.7 748.9,109.3 746.4,108.4 741.3,108.6 736.2,108.9 730.5,109.9 725.3,108.8 720.4,109.0 715.0,109.7 708.9,110.2 703.8,110.8 698.9,110.5 693.1,111.3 688.2,112.0 683.1,112.2 677.7,113.3 671.4,113.4 666.0,113.6 660.3,114.3 655.3,114.2 649.2,114.9 646.7,115.3 644.6,115.0 644.0,114.6" fill="none" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="752.2" cy="108.7" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 0 bps: ΔU 3.326, Δ(Π+V) 5.726 (não dominado)</title></circle>
+<circle cx="748.9" cy="109.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 5 bps: ΔU 3.308, Δ(Π+V) 5.709 (dominado)</title></circle>
+<circle cx="746.4" cy="108.4" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 10 bps: ΔU 3.294, Δ(Π+V) 5.734 (não dominado)</title></circle>
+<circle cx="741.3" cy="108.6" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 20 bps: ΔU 3.266, Δ(Π+V) 5.728 (dominado)</title></circle>
+<circle cx="736.2" cy="108.9" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 30 bps: ΔU 3.238, Δ(Π+V) 5.718 (dominado)</title></circle>
+<circle cx="730.5" cy="109.9" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 40 bps: ΔU 3.207, Δ(Π+V) 5.693 (dominado)</title></circle>
+<circle cx="725.3" cy="108.8" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 50 bps: ΔU 3.178, Δ(Π+V) 5.722 (dominado)</title></circle>
+<circle cx="720.4" cy="109.0" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 60 bps: ΔU 3.151, Δ(Π+V) 5.717 (dominado)</title></circle>
+<circle cx="715.0" cy="109.7" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 70 bps: ΔU 3.122, Δ(Π+V) 5.697 (dominado)</title></circle>
+<circle cx="708.9" cy="110.2" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 80 bps: ΔU 3.089, Δ(Π+V) 5.684 (dominado)</title></circle>
+<circle cx="703.8" cy="110.8" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 90 bps: ΔU 3.061, Δ(Π+V) 5.668 (dominado)</title></circle>
+<circle cx="698.9" cy="110.5" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 100 bps: ΔU 3.034, Δ(Π+V) 5.677 (dominado)</title></circle>
+<circle cx="693.1" cy="111.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 110 bps: ΔU 3.002, Δ(Π+V) 5.653 (dominado)</title></circle>
+<circle cx="688.2" cy="112.0" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 120 bps: ΔU 2.975, Δ(Π+V) 5.635 (dominado)</title></circle>
+<circle cx="683.1" cy="112.2" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 130 bps: ΔU 2.947, Δ(Π+V) 5.630 (dominado)</title></circle>
+<circle cx="677.7" cy="113.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 140 bps: ΔU 2.917, Δ(Π+V) 5.602 (dominado)</title></circle>
+<circle cx="671.4" cy="113.4" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 150 bps: ΔU 2.882, Δ(Π+V) 5.597 (dominado)</title></circle>
+<circle cx="666.0" cy="113.6" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 160 bps: ΔU 2.853, Δ(Π+V) 5.593 (dominado)</title></circle>
+<circle cx="660.3" cy="114.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 170 bps: ΔU 2.821, Δ(Π+V) 5.574 (dominado)</title></circle>
+<circle cx="655.3" cy="114.2" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 180 bps: ΔU 2.794, Δ(Π+V) 5.576 (dominado)</title></circle>
+<circle cx="649.2" cy="114.9" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 190 bps: ΔU 2.760, Δ(Π+V) 5.558 (dominado)</title></circle>
+<circle cx="646.7" cy="115.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 195 bps: ΔU 2.747, Δ(Π+V) 5.548 (dominado)</title></circle>
+<circle cx="644.6" cy="115.0" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 199 bps: ΔU 2.735, Δ(Π+V) 5.555 (dominado)</title></circle>
+<circle cx="644.0" cy="114.6" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>V4_otimista, 200 bps: ΔU 2.732, Δ(Π+V) 5.567 (dominado)</title></circle>
+<text x="761.2" y="112.7" font-size="11" fill="#0b0b0b">V4_otimista · 0 bps</text>
+<text x="635.0" y="118.6" font-size="11" text-anchor="end" fill="#0b0b0b">200 bps</text>
+<rect x="110" y="518" width="12" height="12" rx="3" fill="#2a78d6"/><text x="128" y="528" font-size="12" fill="#0b0b0b">V0_nulo</text>
+<rect x="300" y="518" width="12" height="12" rx="3" fill="#eb6834"/><text x="318" y="528" font-size="12" fill="#0b0b0b">V2_moderado</text>
+<rect x="490" y="518" width="12" height="12" rx="3" fill="#1baf7a"/><text x="508" y="528" font-size="12" fill="#0b0b0b">V4_otimista</text>
+<text x="680" y="528" font-size="11" fill="#52514e">V é hipotético (ver relatório)</text>
+</svg>

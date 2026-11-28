@@ -1,0 +1,3 @@
+# Resultados versionados do experimento v2 (dados 100% sinteticos). A regra da raiz ignora
+# economics/twin/out/* exceto default/; esta excecao inclui o v2.
+!/twin/out/v2/

@@ -1,0 +1,1891 @@
+{
+ "aviso": "Dados 100% sintéticos. Nenhum número vem da Glina ou de clientes reais. V (valor futuro de clientes) é hipotético.",
+ "versao": "v2",
+ "comando": "cd economics && .venv\\Scripts\\python -m glina_econ.twin.v2 --config twin/config_v2.json --out twin/out/v2",
+ "n_calibracao": 32,
+ "n_avaliacao": 64,
+ "teto_contrato_bps": 200,
+ "D": "T200",
+ "B": "T100",
+ "politicas": [
+  {
+   "id": "A",
+   "rotulo": "A: só canal primário",
+   "tarifa_bps": null,
+   "executavel_no_contrato": true,
+   "metricas": {
+    "margem_liquida_brl": {
+     "media": 2926.9,
+     "ic95": [
+      2846.4,
+      3007.4
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "utilidade_usuarios_brl": {
+     "media": 4100.5,
+     "ic95": [
+      3990.34,
+      4210.66
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "volume_p2p_eur": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "novos_clientes": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "novos_atendidos": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "taxa_preenchimento": {
+     "media": 1.0,
+     "ic95": [
+      1.0,
+      1.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "espera_media_periodos": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "receita_tarifa_brl": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "receita_primaria_brl": {
+     "media": 3223.83,
+     "ic95": [
+      3139.15,
+      3308.5
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "custos_variaveis_brl": {
+     "media": 296.93,
+     "ic95": [
+      291.36,
+      302.5
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "T100",
+   "rotulo": "100 bps (1.00%) no contrato = B",
+   "tarifa_bps": 100,
+   "executavel_no_contrato": true,
+   "metricas": {
+    "margem_liquida_brl": {
+     "media": 678.89,
+     "ic95": [
+      653.51,
+      704.27
+     ],
+     "dif_vs_A": -2248.01,
+     "dif_vs_A_ic95": [
+      -2327.01,
+      -2169.02
+     ]
+    },
+    "utilidade_usuarios_brl": {
+     "media": 7134.07,
+     "ic95": [
+      6956.34,
+      7311.79
+     ],
+     "dif_vs_A": 3033.57,
+     "dif_vs_A_ic95": [
+      2947.27,
+      3119.87
+     ]
+    },
+    "volume_p2p_eur": {
+     "media": 4318.59,
+     "ic95": [
+      4189.0,
+      4448.19
+     ],
+     "dif_vs_A": 4318.59,
+     "dif_vs_A_ic95": [
+      4189.0,
+      4448.19
+     ]
+    },
+    "novos_clientes": {
+     "media": 48.97,
+     "ic95": [
+      47.23,
+      50.71
+     ],
+     "dif_vs_A": 48.97,
+     "dif_vs_A_ic95": [
+      47.23,
+      50.71
+     ]
+    },
+    "novos_atendidos": {
+     "media": 37.14,
+     "ic95": [
+      35.61,
+      38.67
+     ],
+     "dif_vs_A": 37.14,
+     "dif_vs_A_ic95": [
+      35.61,
+      38.67
+     ]
+    },
+    "taxa_preenchimento": {
+     "media": 0.95,
+     "ic95": [
+      0.95,
+      0.96
+     ],
+     "dif_vs_A": -0.05,
+     "dif_vs_A_ic95": [
+      -0.05,
+      -0.04
+     ]
+    },
+    "espera_media_periodos": {
+     "media": 0.43,
+     "ic95": [
+      0.42,
+      0.45
+     ],
+     "dif_vs_A": 0.43,
+     "dif_vs_A_ic95": [
+      0.42,
+      0.45
+     ]
+    },
+    "receita_tarifa_brl": {
+     "media": 251.09,
+     "ic95": [
+      243.39,
+      258.78
+     ],
+     "dif_vs_A": 251.09,
+     "dif_vs_A_ic95": [
+      243.39,
+      258.78
+     ]
+    },
+    "receita_primaria_brl": {
+     "media": 575.54,
+     "ic95": [
+      546.89,
+      604.19
+     ],
+     "dif_vs_A": -2648.29,
+     "dif_vs_A_ic95": [
+      -2738.03,
+      -2558.54
+     ]
+    },
+    "custos_variaveis_brl": {
+     "media": 147.74,
+     "ic95": [
+      144.63,
+      150.85
+     ],
+     "dif_vs_A": -149.19,
+     "dif_vs_A_ic95": [
+      -153.47,
+      -144.91
+     ]
+    }
+   },
+   "breakeven_por_atendido_brl": {
+    "valor": 60.53,
+    "ic95": [
+     57.46,
+     63.65
+    ]
+   }
+  },
+  {
+   "id": "T200",
+   "rotulo": "200 bps (2.00%) no contrato = D",
+   "tarifa_bps": 200,
+   "executavel_no_contrato": true,
+   "metricas": {
+    "margem_liquida_brl": {
+     "media": 923.35,
+     "ic95": [
+      898.36,
+      948.34
+     ],
+     "dif_vs_A": -2003.55,
+     "dif_vs_A_ic95": [
+      -2075.53,
+      -1931.57
+     ]
+    },
+    "utilidade_usuarios_brl": {
+     "media": 6832.74,
+     "ic95": [
+      6659.49,
+      7005.98
+     ],
+     "dif_vs_A": 2732.24,
+     "dif_vs_A_ic95": [
+      2652.63,
+      2811.85
+     ]
+    },
+    "volume_p2p_eur": {
+     "media": 4275.0,
+     "ic95": [
+      4145.28,
+      4404.72
+     ],
+     "dif_vs_A": 4275.0,
+     "dif_vs_A_ic95": [
+      4145.28,
+      4404.72
+     ]
+    },
+    "novos_clientes": {
+     "media": 44.83,
+     "ic95": [
+      43.1,
+      46.56
+     ],
+     "dif_vs_A": 44.83,
+     "dif_vs_A_ic95": [
+      43.1,
+      46.56
+     ]
+    },
+    "novos_atendidos": {
+     "media": 34.55,
+     "ic95": [
+      33.08,
+      36.01
+     ],
+     "dif_vs_A": 34.55,
+     "dif_vs_A_ic95": [
+      33.08,
+      36.01
+     ]
+    },
+    "taxa_preenchimento": {
+     "media": 0.96,
+     "ic95": [
+      0.95,
+      0.96
+     ],
+     "dif_vs_A": -0.04,
+     "dif_vs_A_ic95": [
+      -0.05,
+      -0.04
+     ]
+    },
+    "espera_media_periodos": {
+     "media": 0.43,
+     "ic95": [
+      0.41,
+      0.45
+     ],
+     "dif_vs_A": 0.43,
+     "dif_vs_A_ic95": [
+      0.41,
+      0.45
+     ]
+    },
+    "receita_tarifa_brl": {
+     "media": 494.11,
+     "ic95": [
+      478.78,
+      509.43
+     ],
+     "dif_vs_A": 494.11,
+     "dif_vs_A_ic95": [
+      478.78,
+      509.43
+     ]
+    },
+    "receita_primaria_brl": {
+     "media": 574.92,
+     "ic95": [
+      546.59,
+      603.25
+     ],
+     "dif_vs_A": -2648.91,
+     "dif_vs_A_ic95": [
+      -2739.05,
+      -2558.77
+     ]
+    },
+    "custos_variaveis_brl": {
+     "media": 145.68,
+     "ic95": [
+      142.6,
+      148.75
+     ],
+     "dif_vs_A": -151.25,
+     "dif_vs_A_ic95": [
+      -155.42,
+      -147.09
+     ]
+    }
+   },
+   "breakeven_por_atendido_brl": {
+    "valor": 58.0,
+    "ic95": [
+     54.97,
+     61.06
+    ]
+   }
+  },
+  {
+   "id": "C_hist",
+   "rotulo": "C histórico: R09 a 12% (não executável)",
+   "tarifa_bps": null,
+   "executavel_no_contrato": false,
+   "metricas": {
+    "margem_liquida_brl": {
+     "media": 2926.9,
+     "ic95": [
+      2846.4,
+      3007.4
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "utilidade_usuarios_brl": {
+     "media": 4100.5,
+     "ic95": [
+      3990.34,
+      4210.66
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "volume_p2p_eur": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "novos_clientes": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "novos_atendidos": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "taxa_preenchimento": {
+     "media": 1.0,
+     "ic95": [
+      1.0,
+      1.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "espera_media_periodos": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "receita_tarifa_brl": {
+     "media": 0.0,
+     "ic95": [
+      0.0,
+      0.0
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "receita_primaria_brl": {
+     "media": 3223.83,
+     "ic95": [
+      3139.15,
+      3308.5
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    },
+    "custos_variaveis_brl": {
+     "media": 296.93,
+     "ic95": [
+      291.36,
+      302.5
+     ],
+     "dif_vs_A": 0.0,
+     "dif_vs_A_ic95": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "breakeven_por_atendido_brl": {
+    "valor": null,
+    "ic95": [
+     null,
+     null
+    ]
+   },
+   "nota": "Contrafactual histórico do R09. setFeeBps(1200) reverte com FeeTooHigh (teto de 200 bps); não é política implantável."
+  },
+  {
+   "id": "B_r09",
+   "rotulo": "B na regra R09 (100 bps sobre o nocional de referência)",
+   "tarifa_bps": null,
+   "executavel_no_contrato": false,
+   "metricas": {
+    "margem_liquida_brl": {
+     "media": 684.79,
+     "ic95": [
+      658.94,
+      710.65
+     ],
+     "dif_vs_A": -2242.11,
+     "dif_vs_A_ic95": [
+      -2320.94,
+      -2163.28
+     ]
+    },
+    "utilidade_usuarios_brl": {
+     "media": 7129.99,
+     "ic95": [
+      6952.41,
+      7307.56
+     ],
+     "dif_vs_A": 3029.49,
+     "dif_vs_A_ic95": [
+      2943.06,
+      3115.91
+     ]
+    },
+    "volume_p2p_eur": {
+     "media": 4322.81,
+     "ic95": [
+      4192.94,
+      4452.69
+     ],
+     "dif_vs_A": 4322.81,
+     "dif_vs_A_ic95": [
+      4192.94,
+      4452.69
+     ]
+    },
+    "novos_clientes": {
+     "media": 48.97,
+     "ic95": [
+      47.23,
+      50.71
+     ],
+     "dif_vs_A": 48.97,
+     "dif_vs_A_ic95": [
+      47.23,
+      50.71
+     ]
+    },
+    "novos_atendidos": {
+     "media": 37.14,
+     "ic95": [
+      35.62,
+      38.66
+     ],
+     "dif_vs_A": 37.14,
+     "dif_vs_A_ic95": [
+      35.62,
+      38.66
+     ]
+    },
+    "taxa_preenchimento": {
+     "media": 0.95,
+     "ic95": [
+      0.95,
+      0.96
+     ],
+     "dif_vs_A": -0.05,
+     "dif_vs_A_ic95": [
+      -0.05,
+      -0.04
+     ]
+    },
+    "espera_media_periodos": {
+     "media": 0.43,
+     "ic95": [
+      0.42,
+      0.45
+     ],
+     "dif_vs_A": 0.43,
+     "dif_vs_A_ic95": [
+      0.42,
+      0.45
+     ]
+    },
+    "receita_tarifa_brl": {
+     "media": 258.64,
+     "ic95": [
+      250.69,
+      266.59
+     ],
+     "dif_vs_A": 258.64,
+     "dif_vs_A_ic95": [
+      250.69,
+      266.59
+     ]
+    },
+    "receita_primaria_brl": {
+     "media": 573.82,
+     "ic95": [
+      544.44,
+      603.2
+     ],
+     "dif_vs_A": -2650.01,
+     "dif_vs_A_ic95": [
+      -2739.84,
+      -2560.17
+     ]
+    },
+    "custos_variaveis_brl": {
+     "media": 147.67,
+     "ic95": [
+      144.53,
+      150.81
+     ],
+     "dif_vs_A": -149.26,
+     "dif_vs_A_ic95": [
+      -153.52,
+      -145.01
+     ]
+    }
+   },
+   "breakeven_por_atendido_brl": {
+    "valor": 60.37,
+    "ic95": [
+     57.37,
+     63.47
+    ]
+   },
+   "nota": "Regra de tarifa do R09 (base e arredondamento diferentes do contrato)."
+  }
+ ],
+ "grade": [
+  {
+   "id": "T000",
+   "tarifa_bps": 0,
+   "margem_liquida_brl": -2497.92,
+   "utilidade_usuarios_brl": 3326.25,
+   "volume_p2p_eur": 4355.0
+  },
+  {
+   "id": "T005",
+   "tarifa_bps": 5,
+   "margem_liquida_brl": -2481.86,
+   "utilidade_usuarios_brl": 3307.82,
+   "volume_p2p_eur": 4346.56
+  },
+  {
+   "id": "T010",
+   "tarifa_bps": 10,
+   "margem_liquida_brl": -2469.94,
+   "utilidade_usuarios_brl": 3294.41,
+   "volume_p2p_eur": 4349.38
+  },
+  {
+   "id": "T020",
+   "tarifa_bps": 20,
+   "margem_liquida_brl": -2444.05,
+   "utilidade_usuarios_brl": 3266.3,
+   "volume_p2p_eur": 4345.16
+  },
+  {
+   "id": "T030",
+   "tarifa_bps": 30,
+   "margem_liquida_brl": -2421.27,
+   "utilidade_usuarios_brl": 3238.08,
+   "volume_p2p_eur": 4344.06
+  },
+  {
+   "id": "T040",
+   "tarifa_bps": 40,
+   "margem_liquida_brl": -2394.78,
+   "utilidade_usuarios_brl": 3206.83,
+   "volume_p2p_eur": 4336.72
+  },
+  {
+   "id": "T050",
+   "tarifa_bps": 50,
+   "margem_liquida_brl": -2370.17,
+   "utilidade_usuarios_brl": 3178.32,
+   "volume_p2p_eur": 4337.34
+  },
+  {
+   "id": "T060",
+   "tarifa_bps": 60,
+   "margem_liquida_brl": -2347.04,
+   "utilidade_usuarios_brl": 3151.36,
+   "volume_p2p_eur": 4335.47
+  },
+  {
+   "id": "T070",
+   "tarifa_bps": 70,
+   "margem_liquida_brl": -2322.53,
+   "utilidade_usuarios_brl": 3121.88,
+   "volume_p2p_eur": 4333.59
+  },
+  {
+   "id": "T080",
+   "tarifa_bps": 80,
+   "margem_liquida_brl": -2298.31,
+   "utilidade_usuarios_brl": 3088.69,
+   "volume_p2p_eur": 4329.53
+  },
+  {
+   "id": "T090",
+   "tarifa_bps": 90,
+   "margem_liquida_brl": -2272.51,
+   "utilidade_usuarios_brl": 3060.51,
+   "volume_p2p_eur": 4320.78
+  },
+  {
+   "id": "T100",
+   "tarifa_bps": 100,
+   "margem_liquida_brl": -2248.01,
+   "utilidade_usuarios_brl": 3033.57,
+   "volume_p2p_eur": 4318.59
+  },
+  {
+   "id": "T110",
+   "tarifa_bps": 110,
+   "margem_liquida_brl": -2222.45,
+   "utilidade_usuarios_brl": 3001.55,
+   "volume_p2p_eur": 4313.44
+  },
+  {
+   "id": "T120",
+   "tarifa_bps": 120,
+   "margem_liquida_brl": -2199.4,
+   "utilidade_usuarios_brl": 2975.0,
+   "volume_p2p_eur": 4312.34
+  },
+  {
+   "id": "T130",
+   "tarifa_bps": 130,
+   "margem_liquida_brl": -2176.1,
+   "utilidade_usuarios_brl": 2946.6,
+   "volume_p2p_eur": 4310.0
+  },
+  {
+   "id": "T140",
+   "tarifa_bps": 140,
+   "margem_liquida_brl": -2151.81,
+   "utilidade_usuarios_brl": 2916.97,
+   "volume_p2p_eur": 4305.62
+  },
+  {
+   "id": "T150",
+   "tarifa_bps": 150,
+   "margem_liquida_brl": -2125.33,
+   "utilidade_usuarios_brl": 2882.46,
+   "volume_p2p_eur": 4296.88
+  },
+  {
+   "id": "T160",
+   "tarifa_bps": 160,
+   "margem_liquida_brl": -2099.85,
+   "utilidade_usuarios_brl": 2853.01,
+   "volume_p2p_eur": 4293.12
+  },
+  {
+   "id": "T170",
+   "tarifa_bps": 170,
+   "margem_liquida_brl": -2076.96,
+   "utilidade_usuarios_brl": 2821.47,
+   "volume_p2p_eur": 4291.25
+  },
+  {
+   "id": "T180",
+   "tarifa_bps": 180,
+   "margem_liquida_brl": -2052.13,
+   "utilidade_usuarios_brl": 2794.02,
+   "volume_p2p_eur": 4285.16
+  },
+  {
+   "id": "T190",
+   "tarifa_bps": 190,
+   "margem_liquida_brl": -2028.04,
+   "utilidade_usuarios_brl": 2760.46,
+   "volume_p2p_eur": 4279.69
+  },
+  {
+   "id": "T195",
+   "tarifa_bps": 195,
+   "margem_liquida_brl": -2016.6,
+   "utilidade_usuarios_brl": 2746.7,
+   "volume_p2p_eur": 4278.91
+  },
+  {
+   "id": "T199",
+   "tarifa_bps": 199,
+   "margem_liquida_brl": -2005.09,
+   "utilidade_usuarios_brl": 2735.18,
+   "volume_p2p_eur": 4276.56
+  },
+  {
+   "id": "T200",
+   "tarifa_bps": 200,
+   "margem_liquida_brl": -2003.55,
+   "utilidade_usuarios_brl": 2732.24,
+   "volume_p2p_eur": 4275.0
+  }
+ ],
+ "cenarios_valor": [
+  {
+   "nome": "V0_nulo",
+   "descricao": "Sem valor futuro: só a margem do ciclo observado",
+   "valor_ciclo_novo": 0.0,
+   "retencao_novo": 0.0,
+   "desconto_ciclo": 0.0,
+   "horizonte_ciclos": 0,
+   "valor_ciclo_base": 0.0,
+   "retencao_base": 0.0,
+   "retencao_base_extra": 0.0,
+   "pareto_eur_avaliacao": [
+    "A",
+    "T000",
+    "T005",
+    "T010",
+    "T020",
+    "T030",
+    "T040",
+    "T050",
+    "T060",
+    "T070",
+    "T080",
+    "T090",
+    "T100",
+    "T110",
+    "T120",
+    "T130",
+    "T140",
+    "T150",
+    "T160",
+    "T170",
+    "T180",
+    "T190",
+    "T195",
+    "T199",
+    "T200"
+   ]
+  },
+  {
+   "nome": "V1_conservador",
+   "descricao": "Novo cliente vale R$ 5 por ciclo mantido, retenção 50%",
+   "valor_ciclo_novo": 5.0,
+   "retencao_novo": 0.5,
+   "desconto_ciclo": 0.02,
+   "horizonte_ciclos": 12,
+   "valor_ciclo_base": 0.0,
+   "retencao_base": 0.0,
+   "retencao_base_extra": 0.0,
+   "pareto_eur_avaliacao": [
+    "A",
+    "T000",
+    "T005",
+    "T010",
+    "T020",
+    "T030",
+    "T040",
+    "T050",
+    "T060",
+    "T070",
+    "T080",
+    "T090",
+    "T100",
+    "T110",
+    "T120",
+    "T130",
+    "T140",
+    "T150",
+    "T160",
+    "T170",
+    "T180",
+    "T190",
+    "T195",
+    "T199",
+    "T200"
+   ]
+  },
+  {
+   "nome": "V2_moderado",
+   "descricao": "Novo cliente vale R$ 15 por ciclo mantido, retenção 70%",
+   "valor_ciclo_novo": 15.0,
+   "retencao_novo": 0.7,
+   "desconto_ciclo": 0.02,
+   "horizonte_ciclos": 12,
+   "valor_ciclo_base": 0.0,
+   "retencao_base": 0.0,
+   "retencao_base_extra": 0.0,
+   "pareto_eur_avaliacao": [
+    "A",
+    "T000",
+    "T005",
+    "T010",
+    "T020",
+    "T030",
+    "T040",
+    "T050",
+    "T060",
+    "T070",
+    "T080",
+    "T090",
+    "T100",
+    "T110",
+    "T120",
+    "T130",
+    "T140",
+    "T150",
+    "T160",
+    "T170",
+    "T180",
+    "T190",
+    "T195",
+    "T199",
+    "T200"
+   ]
+  },
+  {
+   "nome": "V3_aquisicao_retencao",
+   "descricao": "V2 mais 5 p.p. de retenção para clientes de base que usaram P2P (R$ 10 por ciclo)",
+   "valor_ciclo_novo": 15.0,
+   "retencao_novo": 0.7,
+   "desconto_ciclo": 0.02,
+   "horizonte_ciclos": 12,
+   "valor_ciclo_base": 10.0,
+   "retencao_base": 0.7,
+   "retencao_base_extra": 0.05,
+   "pareto_eur_avaliacao": [
+    "A",
+    "T000",
+    "T005",
+    "T010",
+    "T020",
+    "T030",
+    "T040",
+    "T050",
+    "T060",
+    "T070",
+    "T080",
+    "T090",
+    "T100",
+    "T110",
+    "T120",
+    "T130",
+    "T140",
+    "T150",
+    "T160",
+    "T170",
+    "T180",
+    "T190",
+    "T195",
+    "T199",
+    "T200"
+   ]
+  },
+  {
+   "nome": "V4_otimista",
+   "descricao": "Novo cliente vale R$ 30 por ciclo, retenção 85%, mais 10 p.p. de retenção da base (R$ 15 por ciclo)",
+   "valor_ciclo_novo": 30.0,
+   "retencao_novo": 0.85,
+   "desconto_ciclo": 0.02,
+   "horizonte_ciclos": 12,
+   "valor_ciclo_base": 15.0,
+   "retencao_base": 0.7,
+   "retencao_base_extra": 0.1,
+   "pareto_eur_avaliacao": [
+    "T000",
+    "T010"
+   ]
+  }
+ ],
+ "epsilon": [
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.5,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.5,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V0_nulo",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.5,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.5,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.5,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V1_conservador",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.5,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -1218.5,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -1218.5,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.1,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.25,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V2_moderado",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -1218.5,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.1,
+   "status": "viavel",
+   "politica": "T070",
+   "tarifa_bps": 70,
+   "dif_u_vs_A_ava": 3121.88,
+   "dif_pi_mais_v_vs_A_ava": -246.1,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.25,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -371.89,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -371.89,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.1,
+   "status": "viavel",
+   "politica": "T070",
+   "tarifa_bps": 70,
+   "dif_u_vs_A_ava": 3121.88,
+   "dif_pi_mais_v_vs_A_ava": -246.1,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.25,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -371.89,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -371.89,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.0,
+   "status": "inviavel_na_grade",
+   "politica": null,
+   "tarifa_bps": null
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.1,
+   "status": "viavel",
+   "politica": "T070",
+   "tarifa_bps": 70,
+   "dif_u_vs_A_ava": 3121.88,
+   "dif_pi_mais_v_vs_A_ava": -246.1,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.25,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -371.89,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V3_aquisicao_retencao",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": -371.89,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.0,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.1,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.25,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.0,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.1,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.25,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.0,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.1,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.25,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  },
+  {
+   "cenario_valor": "V4_otimista",
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.5,
+   "status": "viavel",
+   "politica": "T000",
+   "tarifa_bps": 0,
+   "dif_u_vs_A_ava": 3326.25,
+   "dif_pi_mais_v_vs_A_ava": 5725.93,
+   "restricoes_valem_na_avaliacao": true
+  }
+ ],
+ "condicoes_piloto": [
+  {
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.0,
+   "pi_min_cal_brl": 2945.36,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 59.34,
+   "c_novo_minimo_rho_0.5": 61.73,
+   "c_novo_minimo_rho_0.7": 27.43,
+   "c_novo_minimo_rho_0.85": 13.37
+  },
+  {
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.1,
+   "pi_min_cal_brl": 2650.83,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 50.73,
+   "c_novo_minimo_rho_0.5": 52.77,
+   "c_novo_minimo_rho_0.7": 23.45,
+   "c_novo_minimo_rho_0.85": 11.43
+  },
+  {
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.25,
+   "pi_min_cal_brl": 2209.02,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 37.8,
+   "c_novo_minimo_rho_0.5": 39.32,
+   "c_novo_minimo_rho_0.7": 17.47,
+   "c_novo_minimo_rho_0.85": 8.52
+  },
+  {
+   "q_min_eur": 500,
+   "tolerancia_margem": 0.5,
+   "pi_min_cal_brl": 1472.68,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 16.27,
+   "c_novo_minimo_rho_0.5": 16.92,
+   "c_novo_minimo_rho_0.7": 7.52,
+   "c_novo_minimo_rho_0.85": 3.66
+  },
+  {
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.0,
+   "pi_min_cal_brl": 2945.36,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 59.34,
+   "c_novo_minimo_rho_0.5": 61.73,
+   "c_novo_minimo_rho_0.7": 27.43,
+   "c_novo_minimo_rho_0.85": 13.37
+  },
+  {
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.1,
+   "pi_min_cal_brl": 2650.83,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 50.73,
+   "c_novo_minimo_rho_0.5": 52.77,
+   "c_novo_minimo_rho_0.7": 23.45,
+   "c_novo_minimo_rho_0.85": 11.43
+  },
+  {
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.25,
+   "pi_min_cal_brl": 2209.02,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 37.8,
+   "c_novo_minimo_rho_0.5": 39.32,
+   "c_novo_minimo_rho_0.7": 17.47,
+   "c_novo_minimo_rho_0.85": 8.52
+  },
+  {
+   "q_min_eur": 1000,
+   "tolerancia_margem": 0.5,
+   "pi_min_cal_brl": 1472.68,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 16.27,
+   "c_novo_minimo_rho_0.5": 16.92,
+   "c_novo_minimo_rho_0.7": 7.52,
+   "c_novo_minimo_rho_0.85": 3.66
+  },
+  {
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.0,
+   "pi_min_cal_brl": 2945.36,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 59.34,
+   "c_novo_minimo_rho_0.5": 61.73,
+   "c_novo_minimo_rho_0.7": 27.43,
+   "c_novo_minimo_rho_0.85": 13.37
+  },
+  {
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.1,
+   "pi_min_cal_brl": 2650.83,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 50.73,
+   "c_novo_minimo_rho_0.5": 52.77,
+   "c_novo_minimo_rho_0.7": 23.45,
+   "c_novo_minimo_rho_0.85": 11.43
+  },
+  {
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.25,
+   "pi_min_cal_brl": 2209.02,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 37.8,
+   "c_novo_minimo_rho_0.5": 39.32,
+   "c_novo_minimo_rho_0.7": 17.47,
+   "c_novo_minimo_rho_0.85": 8.52
+  },
+  {
+   "q_min_eur": 2000,
+   "tolerancia_margem": 0.5,
+   "pi_min_cal_brl": 1472.68,
+   "politica": "T200",
+   "tarifa_bps": 200,
+   "vp_minimo_por_novo_atendido_brl": 16.27,
+   "c_novo_minimo_rho_0.5": 16.92,
+   "c_novo_minimo_rho_0.7": 7.52,
+   "c_novo_minimo_rho_0.85": 3.66
+  }
+ ],
+ "sensibilidade_D_central": [
+  {
+   "parametro": "spread_compra",
+   "valor": 0.02,
+   "dif_margem": -1788.66,
+   "dif_margem_ic95_inf": -1872.16,
+   "dif_margem_ic95_sup": -1705.16,
+   "dif_utilidade": 2331.11,
+   "volume_p2p_eur": 4229.06
+  },
+  {
+   "parametro": "spread_compra",
+   "valor": 0.05,
+   "dif_margem": -2238.45,
+   "dif_margem_ic95_inf": -2355.8,
+   "dif_margem_ic95_sup": -2121.1,
+   "dif_utilidade": 3257.32,
+   "volume_p2p_eur": 4361.25
+  },
+  {
+   "parametro": "spread_venda",
+   "valor": 0.02,
+   "dif_margem": -1687.85,
+   "dif_margem_ic95_inf": -1773.11,
+   "dif_margem_ic95_sup": -1602.58,
+   "dif_utilidade": 2345.58,
+   "volume_p2p_eur": 4231.56
+  },
+  {
+   "parametro": "spread_venda",
+   "valor": 0.05,
+   "dif_margem": -2410.39,
+   "dif_margem_ic95_inf": -2527.14,
+   "dif_margem_ic95_sup": -2293.63,
+   "dif_utilidade": 3233.0,
+   "volume_p2p_eur": 4358.44
+  },
+  {
+   "parametro": "penalidade",
+   "valor": 0.0,
+   "dif_margem": -763.12,
+   "dif_margem_ic95_inf": -806.65,
+   "dif_margem_ic95_sup": -719.59,
+   "dif_utilidade": 1367.62,
+   "volume_p2p_eur": 4139.06
+  },
+  {
+   "parametro": "penalidade",
+   "valor": 0.1,
+   "dif_margem": -3286.26,
+   "dif_margem_ic95_inf": -3442.1,
+   "dif_margem_ic95_sup": -3130.42,
+   "dif_utilidade": 4140.47,
+   "volume_p2p_eur": 4377.19
+  },
+  {
+   "parametro": "custo_primario_brl",
+   "valor": 0.5,
+   "dif_margem": -2152.25,
+   "dif_margem_ic95_inf": -2256.53,
+   "dif_margem_ic95_sup": -2047.98,
+   "dif_utilidade": 2752.37,
+   "volume_p2p_eur": 4308.44
+  },
+  {
+   "parametro": "custo_primario_brl",
+   "valor": 3.0,
+   "dif_margem": -1781.63,
+   "dif_margem_ic95_inf": -1875.94,
+   "dif_margem_ic95_sup": -1687.31,
+   "dif_utilidade": 2752.37,
+   "volume_p2p_eur": 4308.44
+  },
+  {
+   "parametro": "custo_p2p_brl",
+   "valor": 0.25,
+   "dif_margem": -1958.2,
+   "dif_margem_ic95_inf": -2057.29,
+   "dif_margem_ic95_sup": -1859.12,
+   "dif_utilidade": 2752.37,
+   "volume_p2p_eur": 4308.44
+  },
+  {
+   "parametro": "custo_p2p_brl",
+   "valor": 2.0,
+   "dif_margem": -2118.49,
+   "dif_margem_ic95_inf": -2221.51,
+   "dif_margem_ic95_sup": -2015.48,
+   "dif_utilidade": 2752.37,
+   "volume_p2p_eur": 4308.44
+  },
+  {
+   "parametro": "elasticidade",
+   "valor": 0.0,
+   "dif_margem": -1976.36,
+   "dif_margem_ic95_inf": -2073.08,
+   "dif_margem_ic95_sup": -1879.64,
+   "dif_utilidade": 2130.59,
+   "volume_p2p_eur": 3628.12
+  },
+  {
+   "parametro": "elasticidade",
+   "valor": 48.0,
+   "dif_margem": -1961.02,
+   "dif_margem_ic95_inf": -2062.83,
+   "dif_margem_ic95_sup": -1859.21,
+   "dif_utilidade": 2956.59,
+   "volume_p2p_eur": 4453.44
+  },
+  {
+   "parametro": "volatilidade",
+   "valor": 0.0,
+   "dif_margem": -2021.71,
+   "dif_margem_ic95_inf": -2118.41,
+   "dif_margem_ic95_sup": -1925.01,
+   "dif_utilidade": 2761.76,
+   "volume_p2p_eur": 4310.0
+  },
+  {
+   "parametro": "volatilidade",
+   "valor": 0.025,
+   "dif_margem": -1996.24,
+   "dif_margem_ic95_inf": -2105.66,
+   "dif_margem_ic95_sup": -1886.81,
+   "dif_utilidade": 2759.87,
+   "volume_p2p_eur": 4306.88
+  },
+  {
+   "parametro": "taxa_chegada",
+   "valor": 0.5,
+   "dif_margem": -924.44,
+   "dif_margem_ic95_inf": -1001.43,
+   "dif_margem_ic95_sup": -847.46,
+   "dif_utilidade": 1277.16,
+   "volume_p2p_eur": 1986.88
+  },
+  {
+   "parametro": "taxa_chegada",
+   "valor": 1.5,
+   "dif_margem": -3158.47,
+   "dif_margem_ic95_inf": -3276.11,
+   "dif_margem_ic95_sup": -3040.84,
+   "dif_utilidade": 4281.31,
+   "volume_p2p_eur": 6755.31
+  },
+  {
+   "parametro": "chegada_venda",
+   "valor": 2.5,
+   "dif_margem": -990.27,
+   "dif_margem_ic95_inf": -1087.39,
+   "dif_margem_ic95_sup": -893.15,
+   "dif_utilidade": 1639.29,
+   "volume_p2p_eur": 2354.06
+  },
+  {
+   "parametro": "chegada_venda",
+   "valor": 7.5,
+   "dif_margem": -2765.25,
+   "dif_margem_ic95_inf": -2865.73,
+   "dif_margem_ic95_sup": -2664.77,
+   "dif_utilidade": 3574.52,
+   "volume_p2p_eur": 5677.5
+  },
+  {
+   "parametro": "peso_vendedor",
+   "valor": 0.25,
+   "dif_margem": -2015.02,
+   "dif_margem_ic95_inf": -2115.69,
+   "dif_margem_ic95_sup": -1914.35,
+   "dif_utilidade": 2763.39,
+   "volume_p2p_eur": 4308.44
+  },
+  {
+   "parametro": "peso_vendedor",
+   "valor": 0.75,
+   "dif_margem": -1993.09,
+   "dif_margem_ic95_inf": -2092.82,
+   "dif_margem_ic95_sup": -1893.36,
+   "dif_utilidade": 2741.46,
+   "volume_p2p_eur": 4308.44
+  }
+ ]
+}

@@ -48,3 +48,14 @@ Resultado apos correcoes (R01-1): `npx hardhat test solidity` → 41 passing (un
 - Divergencias para decisao humana: ganho estrito vs. `U_i >= d_i` da SPEC 6.3; duas convencoes de atribuicao do desagio (mesmo liquido, componentes diferentes).
 - Fica para R09: escolha da tarifa (`select_fee`) e simulador.
 - Verificacao pelo Claude principal: `economics\.venv\Scripts\python -m pytest` rodado de novo no worktree → 129 passed.
+
+## Rodada Codex-build-1 (R05, R08, R09) — 28/11/2026
+
+Papeis invertidos: o Codex CLI 0.172.0 implementou (`codex exec -s workspace-write`, sem rede, sem commit) a partir de `docs/codex-tasks/build-rXX.md`; o Claude revisou e reexecutou tudo antes de commitar.
+
+- R08 gas (`feat/r08-gas`): sem mudanca em `contracts/src`. Metodologia por `gasleft()` em volta de CALL, baseline ERC20 OZ puro. Revisao: medicao justa (estado preparado fora do intervalo, contratos distintos, temperatura de acesso explicada). Reexecucao: 176 passing; `npm run gas` regenera o relatorio. Maior sobrecusto: emissao da moeda com lastro para carteira zerada (+84.169 gas, +258,56%).
+- R05 explicacoes e API (`feat/r05-explain-api`): catalogo completo, privacidade respeitada (explicacoes sobre a contraparte nao expoem prazo, grupo nem motivo dela). Reexecucao: 60 passed.
+- R09 Digital Twin (`feat/r09-twin`): reexecucao 142 passed; a rodada padrao (145 s) reproduziu os 5 CSV byte a byte.
+  - Resultado (sintetico): a tarifa que maximiza a margem na calibracao (12%, teto da grade) elimina o P2P e C reproduz A; B (1%) perde R$ 2.377 de margem por trajetoria e ganha R$ 3.130 de utilidade dos usuarios.
+  - Pontos de revisao para decisao humana: (1) o objetivo de C e so a margem da instituicao no horizonte simulado, sem valor de vida do cliente novo, o que favorece suprimir o P2P; (2) a grade para em 12%, que e a solucao de canto; (3) uma variante de C com objetivo de bem-estar ou restricao de volume minimo P2P mudaria a conclusao. Nada foi forcado a favor de C.
+- Observacao de ambiente: o sandbox do Codex deixou `%TEMP%\pytest-of-<usuario>` com ACL restrita; rodar pytest com `--basetemp` proprio evita o erro de permissao (nao e defeito do codigo).

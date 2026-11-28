@@ -32,6 +32,26 @@ Use a MetaMask na rede configurada. A aplicação usa o provedor injetado para l
 
 As referências do mercado configurado vêm das últimas negociações nos blocos consultados. Para comparar o total com o canal direto, informe seu custo de compra e seu valor líquido de resgate para a mesma quantidade.
 
+Os modos são decididos na build, pois o Next copia `NEXT_PUBLIC_*` para o JavaScript do navegador.
+
+| Modo | Configuração | Comportamento |
+| --- | --- | --- |
+| Demonstração | Todos os endereços vazios. `NEXT_PUBLIC_CHAIN_ID` e `NEXT_PUBLIC_EXPLORER_URL` podem ficar vazios. | Dados fictícios locais, aviso em cada tela, nenhuma leitura on-chain. Não exige carteira. |
+| On-chain | Endereços do mesmo deployment Sepolia, com `NEXT_PUBLIC_CHAIN_ID=11155111`. | Leitura pelo provedor da carteira (MetaMask) e assinatura pela carteira do usuário. Endereço inválido ou zero é tratado como ausente e sinalizado na tela. |
+
+Nenhuma variável da web é secreta. Não coloque em `NEXT_PUBLIC_*` chaves privadas, chaves de API ou URL de RPC com chave: o valor fica legível por qualquer visitante. A build atual não lê `NEXT_PUBLIC_API_URL` nem `NEXT_PUBLIC_RPC_URL`.
+
+## Publicação na Vercel
+
+`vercel.json` fixa o preset Next.js, `npm ci` e `npm run build`, e desliga deploys automáticos por push (`git.deploymentEnabled: false`). Cada publicação é manual e precisa de aprovação. Configure o projeto assim:
+
+- **Root Directory:** `apps/web`.
+- **Include files outside the root directory in the Build Step:** manter ativado (padrão). A rota `src/app/docs/[...arquivo]/route.ts` lê `docs/reports/gas.md`, `docs/review-log.md` e `docs/privacidade-onchain.md` da raiz do repositório durante a build e gera arquivos estáticos. Sem esses arquivos, a build falha ao pré-renderizar `/docs/...` em vez de publicar páginas vazias. Por isso, publique pela integração Git ou pela CLI executada na raiz do repositório, nunca enviando só a pasta `apps/web`.
+- **Node.js:** 24.x, a mesma versão da CI.
+- **Variáveis:** `NEXT_TELEMETRY_DISABLED=1` e, no modo on-chain, as variáveis da tabela acima, em Production e Preview. Alterar uma variável exige nova build.
+
+Depois da build, `node scripts/check-web-bundle.mjs` na raiz verifica se `.next` contém hex com formato de chave privada, chaves de API ou URLs de RPC com chave.
+
 ## Demonstração
 
 Com todos os endereços vazios, o aviso **Demonstracao (dados ficticios)** aparece em cada tela. O modo usa dados locais de teste e reinicia o estado das operações ao recarregar ou sair da tela.

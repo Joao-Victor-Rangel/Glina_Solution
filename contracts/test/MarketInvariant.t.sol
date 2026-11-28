@@ -20,6 +20,7 @@ contract MarketHandler is Test {
     uint256 public ghost_doubleSettlements;
     uint256 public ghost_settlements;
     uint256 public ghost_settleWhileClosed; // liquidou com oferta/proposta nao aberta
+    uint256 public ghost_wrongDeltas; // liquidou com saldo diferente do modelo
 
     constructor(SecondaryMarket m, TokenizedCurrency e, TokenizedCurrency b, address[] memory a) {
         market = m;
@@ -66,9 +67,21 @@ contract MarketHandler is Test {
         bool wasOpen = market.offerStatus(p.offerId) == SecondaryMarket.Status.Open
             && market.proposalStatus(pid) == SecondaryMarket.Status.Open;
         bytes32 h = market.termsHash(pid);
+        // Deltas esperados calculados pelo modelo (formula documentada, sem
+        // ler `quote` do contrato).
+        uint256 gross = (uint256(o.quantity) * p.price + 99) / 100;
+        uint256 fee = (gross * market.feeBps() + 9_999) / 10_000;
+        uint256[4] memory before = [
+            eur.balanceOf(p.buyer), brl.balanceOf(o.seller), brl.balanceOf(p.buyer), brl.balanceOf(p.feeRecipient)
+        ];
         vm.prank(caller);
         try market.acceptProposal(pid, h) {
             ghost_settlements++;
+            if (
+                eur.balanceOf(p.buyer) != before[0] + o.quantity || brl.balanceOf(o.seller) != before[1] + gross
+                    || brl.balanceOf(p.buyer) != before[2] - gross - fee
+                    || brl.balanceOf(p.feeRecipient) != before[3] + fee
+            ) ghost_wrongDeltas++;
             if (ghost_offerSettlements[p.offerId]++ != 0) ghost_doubleSettlements++;
             if (ghost_proposalSettlements[pid]++ != 0) ghost_doubleSettlements++;
             if (!wasOpen) ghost_settleWhileClosed++;
@@ -78,15 +91,19 @@ contract MarketHandler is Test {
     function cancelOffer(uint256 callerSeed, uint256 offerSeed) external {
         uint256 n = market.offerCount();
         if (n == 0) return;
+        uint256 offerId = bound(offerSeed, 1, n);
+        bytes32 h = market.offerHash(offerId);
         vm.prank(_actor(callerSeed));
-        try market.cancelOffer(bound(offerSeed, 1, n)) {} catch {}
+        try market.cancelOffer(offerId, h) {} catch {}
     }
 
     function cancelProposal(uint256 callerSeed, uint256 proposalSeed) external {
         uint256 n = market.proposalCount();
         if (n == 0) return;
+        uint256 pid = bound(proposalSeed, 1, n);
+        bytes32 h = market.termsHash(pid);
         vm.prank(_actor(callerSeed));
-        try market.cancelProposal(bound(proposalSeed, 1, n)) {} catch {}
+        try market.cancelProposal(pid, h) {} catch {}
     }
 
     function warp(uint32 dt) external {
@@ -120,6 +137,11 @@ contract MarketInvariantTest is MarketBase {
     function invariant_NoDoubleSettlement() public view {
         assertEq(handler.ghost_doubleSettlements(), 0);
         assertEq(handler.ghost_settleWhileClosed(), 0);
+    }
+
+    /// Cada liquidacao bem-sucedida moveu exatamente os valores do modelo.
+    function invariant_SettlementDeltasMatchModel() public view {
+        assertEq(handler.ghost_wrongDeltas(), 0);
     }
 
     /// O handler consegue liquidar (a invariante nao fica verde por

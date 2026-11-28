@@ -7,6 +7,8 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {CompliantToken} from "./CompliantToken.sol";
+import {TokenizedCurrency} from "./TokenizedCurrency.sol";
+import {IdentityRegistry} from "./IdentityRegistry.sol";
 
 /// @title SecondaryMarket
 /// @notice Mercado secundario P2P entre uma moeda tokenizada (USD/EUR/GBP) e
@@ -22,7 +24,13 @@ import {CompliantToken} from "./CompliantToken.sol";
 ///   1. ativo: vendedor -> comprador (`quantity`)
 ///   2. pagamento: comprador -> vendedor (`gross`, em BRL)
 ///   3. tarifa: comprador -> destinatario da tarifa (`fee`, em BRL)
-/// Qualquer perna que falhe reverte a transacao inteira.
+/// Qualquer perna que falhe reverte a transacao inteira. Cada perna confere o
+/// delta real de saldo de quem envia e de quem recebe (`LegNotDelivered`).
+///
+/// A proposta congela, no envio: o destinatario da tarifa vigente e as
+/// versoes de politica do ativo e do BRL. Todos entram no `termsHash`. Se a
+/// politica de qualquer token mudar antes do aceite, a proposta deixa de ser
+/// liquidavel (`PolicyVersionChanged`); o destinatario da tarifa nao muda.
 ///
 /// Unidades e arredondamento (aritmetica inteira):
 ///   - `quantity` em unidades minimas do ativo (centavos, 2 casas).
@@ -31,27 +39,28 @@ import {CompliantToken} from "./CompliantToken.sol";
 ///   - `gross` = ceil(quantity * price / 10^decimals(ativo)). Arredonda para
 ///     cima, a favor do vendedor: o preco efetivo nunca fica abaixo do preco
 ///     proposto (e portanto nunca abaixo do minimo pedido pelo vendedor).
-///   - `fee` = ceil(gross * feeBps / 10_000). Arredonda para cima, a favor
-///     do destinatario: dividir uma operacao em pedacos nao zera a tarifa.
-///     O comprador e protegido por `maxFee`: a tarifa cobrada nunca excede o
-///     teto que ele assinou na proposta.
+///   - `fee` = ceil(gross * feeBps / 10_000), com a taxa vigente no aceite.
+///     Arredonda para cima, a favor do destinatario: dividir uma operacao em
+///     pedacos nao zera a tarifa. O comprador e protegido por `maxFee`: a
+///     tarifa cobrada nunca excede o teto que ele fixou na proposta.
 ///
 /// Estado: oferta e proposta guardam Open/Cancelled/Executed. "Expired" e
 /// derivado (Open com prazo vencido, `block.timestamp >= expiry`, a mesma
-/// fronteira do IdentityRegistry). "Void" vale para proposta cujo oferta foi
-/// executada com outra proposta, cancelada ou expirou. Sem dado pessoal: so
-/// enderecos, valores e prazos.
+/// fronteira do IdentityRegistry). "Void" vale para proposta aberta cuja
+/// oferta foi executada com outra proposta, cancelada ou expirou. Sem dado
+/// pessoal: so enderecos, valores e prazos.
 contract SecondaryMarket is AccessControl, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     bytes32 public constant FEE_ADMIN_ROLE = keccak256("FEE_ADMIN_ROLE");
     bytes32 public constant MARKET_ADMIN_ROLE = keccak256("MARKET_ADMIN_ROLE");
 
-    /// @notice Teto rigido da tarifa: 2,00%.
+    /// @notice Teto rigido da taxa nominal: 2,00%.
     uint16 public constant MAX_FEE_BPS = 200;
     uint256 public constant BPS = 10_000;
     /// @notice Prazo maximo de oferta e proposta a partir da publicacao.
     uint64 public constant MAX_TTL = 90 days;
+    bytes3 public constant PAYMENT_CODE = "BRL";
 
     enum Status {
         None,
@@ -62,7 +71,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         Void
     }
 
-    /// @notice Perna da liquidacao que foi rejeitada pelo token.
+    /// @notice Perna da liquidacao.
     enum Leg {
         NONE,
         ASSET,
@@ -86,6 +95,9 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         uint256 offerId;
         uint128 price;
         uint128 maxFee;
+        address feeRecipient; // congelado no envio
+        uint32 assetPolicyVersion; // congelada no envio
+        uint32 paymentPolicyVersion; // congelada no envio
     }
 
     /// @dev Valores de uma liquidacao, montados e validados antes das pernas.
@@ -102,7 +114,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     }
 
     /// @notice BRL ficticio usado como meio de pagamento.
-    CompliantToken public immutable paymentToken;
+    TokenizedCurrency public immutable paymentToken;
 
     uint16 public feeBps;
     address public feeRecipient;
@@ -133,6 +145,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         uint256 maxFee,
         uint64 expiry,
         uint256 gross,
+        address feeRecipient,
         bytes32 termsHash
     );
     event ProposalCancelled(uint256 indexed proposalId, address indexed buyer);
@@ -155,6 +168,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     event MarketUnpaused(address indexed by);
 
     error InvalidAddress();
+    error InvalidPaymentToken(address token);
     error InvalidAsset(address asset);
     error AssetNotListed(address asset);
     error MarketIsPaused();
@@ -170,27 +184,31 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     error NotSeller(uint256 offerId);
     error NotBuyer(uint256 proposalId);
     error SelfTrade();
+    error FeeRecipientIsParty();
     error PriceBelowAsk(uint256 price, uint256 askPrice);
     error OfferTermsMismatch(bytes32 expected, bytes32 provided);
     error ProposalTermsMismatch(bytes32 expected, bytes32 provided);
     error FeeAboveMax(uint256 fee, uint256 maxFee);
+    error PolicyVersionChanged(address token, uint32 committed, uint32 current);
     /// @notice Pre-validacao de uma perna falhou. `reason` e o codigo do
     ///         proprio token, para a interface explicar em portugues.
     error SettlementBlocked(Leg leg, CompliantToken.Reason reason);
+    /// @notice O token reportou sucesso sem mover exatamente o valor.
+    error LegNotDelivered(Leg leg);
 
-    constructor(CompliantToken paymentToken_, address admin, address feeRecipient_, uint16 feeBps_) {
-        if (address(paymentToken_) == address(0) || admin == address(0) || feeRecipient_ == address(0)) {
-            revert InvalidAddress();
+    constructor(TokenizedCurrency paymentToken_, address admin, address feeRecipient_, uint16 feeBps_) {
+        if (address(paymentToken_) == address(0) || admin == address(0)) revert InvalidAddress();
+        if (address(paymentToken_).code.length == 0 || paymentToken_.currencyCode() != PAYMENT_CODE) {
+            revert InvalidPaymentToken(address(paymentToken_));
         }
         if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh(feeBps_, MAX_FEE_BPS);
         paymentToken = paymentToken_;
         feeBps = feeBps_;
-        feeRecipient = feeRecipient_;
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(FEE_ADMIN_ROLE, admin);
         _grantRole(MARKET_ADMIN_ROLE, admin);
         emit FeeUpdated(0, feeBps_);
-        emit FeeRecipientUpdated(address(0), feeRecipient_);
+        _setFeeRecipient(feeRecipient_);
     }
 
     // ------------------------------------------------------------ governanca
@@ -201,19 +219,19 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         feeBps = newBps;
     }
 
+    /// @notice Vale para propostas enviadas daqui em diante; as pendentes
+    ///         mantem o destinatario congelado.
     function setFeeRecipient(address newRecipient) external onlyRole(FEE_ADMIN_ROLE) {
-        if (newRecipient == address(0)) revert InvalidAddress();
-        emit FeeRecipientUpdated(feeRecipient, newRecipient);
-        feeRecipient = newRecipient;
+        _setFeeRecipient(newRecipient);
     }
 
-    /// @notice Lista (ou retira) uma moeda tokenizada negociavel. So tokens
-    ///         conhecidos: o mercado chama `transferFrom` neles durante a
-    ///         liquidacao, entao token arbitrario nao entra.
+    /// @notice Lista (ou retira) uma moeda tokenizada negociavel. So entra
+    ///         `TokenizedCurrency` do projeto: com codigo, mesmo registro de
+    ///         identidade do BRL, codigo de moeda nao vazio e diferente de BRL.
+    ///         A lista continua sendo uma fronteira de confianca do admin; a
+    ///         liquidacao ainda confere os deltas de saldo de cada perna.
     function setAssetListed(CompliantToken asset, bool listed) external onlyRole(MARKET_ADMIN_ROLE) {
-        if (address(asset) == address(0) || address(asset) == address(paymentToken)) {
-            revert InvalidAsset(address(asset));
-        }
+        if (listed) _checkListable(asset);
         isListed[address(asset)] = listed;
         emit AssetListed(address(asset), listed);
     }
@@ -244,7 +262,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         if (quantity == 0) revert ZeroQuantity();
         if (askPrice == 0) revert ZeroPrice();
         _checkExpiry(expiry);
-        // Garante que qualquer proposta >= ask cabe nos limites de valor.
+        // Garante que a oferta pelo preco pedido cabe nos limites de valor.
         _gross(asset, quantity, askPrice);
 
         offerId = ++offerCount;
@@ -259,12 +277,16 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         emit OfferPosted(offerId, msg.sender, address(asset), quantity, askPrice, expiry, offerHash(offerId));
     }
 
-    function cancelOffer(uint256 offerId) external nonReentrant {
+    /// @notice Cancela a oferta. `expectedOfferHash` impede cancelar outra
+    ///         oferta do mesmo vendedor que herdou o id numa reorganizacao.
+    function cancelOffer(uint256 offerId, bytes32 expectedOfferHash) external nonReentrant {
         Offer storage o = _offers[offerId];
         if (o.seller == address(0)) revert UnknownOffer(offerId);
         if (o.seller != msg.sender) revert NotSeller(offerId);
         Status s = offerStatus(offerId);
         if (s != Status.Open) revert OfferNotOpen(offerId, s);
+        bytes32 h = offerHash(offerId);
+        if (h != expectedOfferHash) revert OfferTermsMismatch(h, expectedOfferHash);
         o.status = Status.Cancelled;
         emit OfferCancelled(offerId, msg.sender);
     }
@@ -289,6 +311,10 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         bytes32 h = offerHash(offerId);
         if (h != expectedOfferHash) revert OfferTermsMismatch(h, expectedOfferHash);
         if (msg.sender == o.seller) revert SelfTrade();
+        address recipient = feeRecipient;
+        // Partes distintas: as tres pernas creditam carteiras diferentes, entao
+        // a pre-validacao perna a perna coincide com a execucao.
+        if (recipient == msg.sender || recipient == o.seller) revert FeeRecipientIsParty();
         if (price < o.askPrice) revert PriceBelowAsk(price, o.askPrice);
         _checkExpiry(expiry);
         uint256 gross = _gross(o.asset, o.quantity, price);
@@ -300,17 +326,26 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
             status: Status.Open,
             offerId: offerId,
             price: price,
-            maxFee: maxFee
+            maxFee: maxFee,
+            feeRecipient: recipient,
+            assetPolicyVersion: o.asset.policyVersion(),
+            paymentPolicyVersion: paymentToken.policyVersion()
         });
-        emit ProposalSubmitted(proposalId, offerId, msg.sender, price, maxFee, expiry, gross, termsHash(proposalId));
+        emit ProposalSubmitted(
+            proposalId, offerId, msg.sender, price, maxFee, expiry, gross, recipient, termsHash(proposalId)
+        );
     }
 
-    function cancelProposal(uint256 proposalId) external nonReentrant {
+    /// @notice Cancela a proposta. `expectedTermsHash` impede cancelar outra
+    ///         proposta do mesmo comprador que herdou o id numa reorganizacao.
+    function cancelProposal(uint256 proposalId, bytes32 expectedTermsHash) external nonReentrant {
         Proposal storage p = _proposals[proposalId];
         if (p.buyer == address(0)) revert UnknownProposal(proposalId);
         if (p.buyer != msg.sender) revert NotBuyer(proposalId);
         Status s = proposalStatus(proposalId);
         if (s != Status.Open) revert ProposalNotOpen(proposalId, s);
+        bytes32 h = termsHash(proposalId);
+        if (h != expectedTermsHash) revert ProposalTermsMismatch(h, expectedTermsHash);
         p.status = Status.Cancelled;
         emit ProposalCancelled(proposalId, msg.sender);
     }
@@ -344,9 +379,9 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         );
 
         // Interacoes: cada token revalida as guardas e e a autoridade final.
-        IERC20(address(st.asset)).safeTransferFrom(st.seller, st.buyer, st.quantity);
-        IERC20(address(paymentToken)).safeTransferFrom(st.buyer, st.seller, st.gross);
-        if (st.fee != 0) IERC20(address(paymentToken)).safeTransferFrom(st.buyer, st.recipient, st.fee);
+        _move(IERC20(address(st.asset)), st.seller, st.buyer, st.quantity, Leg.ASSET);
+        _move(IERC20(address(paymentToken)), st.buyer, st.seller, st.gross, Leg.PAYMENT);
+        if (st.fee != 0) _move(IERC20(address(paymentToken)), st.buyer, st.recipient, st.fee, Leg.FEE);
     }
 
     // --------------------------------------------------------------- views
@@ -368,6 +403,8 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         return s;
     }
 
+    /// @dev Prazo proprio tem precedencia sobre Void: uma proposta pode
+    ///      aparecer Void e, depois do proprio prazo, Expired.
     function proposalStatus(uint256 proposalId) public view returns (Status) {
         Proposal storage p = _proposals[proposalId];
         Status s = p.status;
@@ -377,7 +414,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         return Status.Open;
     }
 
-    /// @notice Hash dos termos imutaveis de uma oferta.
+    /// @notice Hash dos termos imutaveis de uma oferta (dominio: chainId e mercado).
     function offerHash(uint256 offerId) public view returns (bytes32) {
         Offer storage o = _offers[offerId];
         return keccak256(
@@ -388,10 +425,22 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     /// @notice Hash dos termos completos (oferta + proposta) que o vendedor aceita.
     function termsHash(uint256 proposalId) public view returns (bytes32) {
         Proposal storage p = _proposals[proposalId];
-        return keccak256(abi.encode(offerHash(p.offerId), proposalId, p.buyer, p.price, p.maxFee, p.expiry));
+        return keccak256(
+            abi.encode(
+                offerHash(p.offerId),
+                proposalId,
+                p.buyer,
+                p.price,
+                p.maxFee,
+                p.expiry,
+                p.feeRecipient,
+                p.assetPolicyVersion,
+                p.paymentPolicyVersion
+            )
+        );
     }
 
-    /// @notice Valores que a liquidacao cobraria agora (tarifa vigente).
+    /// @notice Valores que a liquidacao cobraria agora (taxa vigente).
     function quote(uint256 proposalId) public view returns (uint256 gross, uint256 fee) {
         Proposal storage p = _proposals[proposalId];
         if (p.buyer == address(0)) revert UnknownProposal(proposalId);
@@ -402,7 +451,8 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
 
     /// @notice Pre-validacao das tres pernas com a mesma funcao usada no
     ///         aceite. Nao cobre estado da ordem (ver `offerStatus` e
-    ///         `proposalStatus`) nem tarifa acima de `maxFee`.
+    ///         `proposalStatus`), pausa, listagem, versao de politica nem
+    ///         tarifa acima de `maxFee`; para isso, simular `acceptProposal`.
     function previewSettlement(uint256 proposalId)
         external
         view
@@ -411,14 +461,35 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         (gross, fee) = quote(proposalId);
         Proposal storage p = _proposals[proposalId];
         Offer storage o = _offers[p.offerId];
-        (leg, reason) = _checkLegs(o.asset, o.seller, p.buyer, o.quantity, gross, fee, feeRecipient);
+        (leg, reason) = _checkLegs(o.asset, o.seller, p.buyer, o.quantity, gross, fee, p.feeRecipient);
         ok = leg == Leg.NONE;
     }
 
     // ------------------------------------------------------------ internos
 
+    function _setFeeRecipient(address newRecipient) internal {
+        if (newRecipient == address(0) || newRecipient == address(this)) revert InvalidAddress();
+        emit FeeRecipientUpdated(feeRecipient, newRecipient);
+        feeRecipient = newRecipient;
+    }
+
+    function _checkListable(CompliantToken asset) internal view {
+        address a = address(asset);
+        if (a == address(0) || a == address(paymentToken) || a.code.length == 0) revert InvalidAsset(a);
+        try TokenizedCurrency(a).currencyCode() returns (bytes3 code) {
+            if (code == bytes3(0) || code == PAYMENT_CODE) revert InvalidAsset(a);
+        } catch {
+            revert InvalidAsset(a);
+        }
+        try asset.identity() returns (IdentityRegistry reg) {
+            if (address(reg) != address(paymentToken.identity())) revert InvalidAsset(a);
+        } catch {
+            revert InvalidAsset(a);
+        }
+    }
+
     /// @dev Checagens de estado do aceite (pausa, autoria, status, prazo,
-    ///      termos, listagem e tarifa maxima).
+    ///      termos, listagem, versao de politica e tarifa maxima).
     function _validateAccept(uint256 proposalId, bytes32 expectedTermsHash)
         internal
         view
@@ -440,6 +511,9 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
 
         st.asset = o.asset;
         if (!isListed[address(st.asset)]) revert AssetNotListed(address(st.asset));
+        _checkVersion(st.asset, p.assetPolicyVersion);
+        _checkVersion(paymentToken, p.paymentPolicyVersion);
+
         st.seller = o.seller;
         st.buyer = p.buyer;
         st.quantity = o.quantity;
@@ -447,7 +521,12 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         st.gross = _gross(st.asset, st.quantity, st.price);
         st.fee = _fee(st.gross);
         if (st.fee > p.maxFee) revert FeeAboveMax(st.fee, p.maxFee);
-        st.recipient = feeRecipient;
+        st.recipient = p.feeRecipient;
+    }
+
+    function _checkVersion(CompliantToken token, uint32 committed) internal view {
+        uint32 current = token.policyVersion();
+        if (current != committed) revert PolicyVersionChanged(address(token), committed, current);
     }
 
     function _checkExpiry(uint64 expiry) internal view {
@@ -466,9 +545,22 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         return Math.mulDiv(gross, feeBps, BPS, Math.Rounding.Ceil);
     }
 
+    /// @dev Uma perna: `transferFrom` e conferencia do delta real nas duas
+    ///      pontas (`from != to` e garantido pelas regras de proposta).
+    function _move(IERC20 token, address from, address to, uint256 amount, Leg leg) internal {
+        uint256 fromBefore = token.balanceOf(from);
+        uint256 toBefore = token.balanceOf(to);
+        token.safeTransferFrom(from, to, amount);
+        if (token.balanceOf(to) != toBefore + amount || fromBefore - token.balanceOf(from) != amount) {
+            revert LegNotDelivered(leg);
+        }
+    }
+
     /// @dev Pergunta a cada token se a perna passaria agora, com o mercado
     ///      como operador. A cobranca total em BRL (gross + fee) e checada em
-    ///      conjunto: saldo, carencia e allowance do comprador.
+    ///      conjunto: saldo, carencia e allowance do comprador. Como vendedor,
+    ///      comprador e destinatario sao distintos, nenhuma perna credita a
+    ///      mesma carteira que outra, e a checagem isolada do teto e exata.
     function _checkLegs(
         CompliantToken asset,
         address seller,

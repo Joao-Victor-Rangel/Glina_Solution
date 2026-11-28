@@ -93,6 +93,32 @@ abstract contract MarketBase is GlinaBase {
         market.acceptProposal(pid, h);
     }
 
+    function _cancelOffer(address seller, uint256 offerId) internal {
+        bytes32 h = market.offerHash(offerId);
+        vm.prank(seller);
+        market.cancelOffer(offerId, h);
+    }
+
+    function _cancelProposal(address buyer, uint256 pid) internal {
+        bytes32 h = market.termsHash(pid);
+        vm.prank(buyer);
+        market.cancelProposal(pid, h);
+    }
+
+    function _expectCancelOfferRevert(address who, uint256 offerId, bytes memory err) internal {
+        bytes32 h = market.offerHash(offerId);
+        vm.prank(who);
+        vm.expectRevert(err);
+        market.cancelOffer(offerId, h);
+    }
+
+    function _expectCancelProposalRevert(address who, uint256 pid, bytes memory err) internal {
+        bytes32 h = market.termsHash(pid);
+        vm.prank(who);
+        vm.expectRevert(err);
+        market.cancelProposal(pid, h);
+    }
+
     function _blocked(SecondaryMarket.Leg leg, CompliantToken.Reason reason) internal pure returns (bytes memory) {
         return abi.encodeWithSelector(SecondaryMarket.SettlementBlocked.selector, leg, reason);
     }

@@ -1,5 +1,8 @@
 node_modules/
 out/
+!/economics/twin/out/
+/economics/twin/out/*
+!/economics/twin/out/default/
 cache/
 .env
 .env.*

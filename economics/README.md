@@ -242,3 +242,21 @@ há empates entre fluxos individuais; os totais por comprador/vendedor são os v
   `U_i ≥ d_i`. É uma escolha de política que altera a contagem de acordos no R09.
 * Pesos de barganha são hipóteses (poder de negociação), não estimativas.
 * Sem dados reais: resultados condicionais ao modelo sintético.
+
+## Digital Twin (R09)
+
+O simulador usa dados 100% sintéticos para comparar o canal primário (A), P2P com tarifa
+fixa (B) e P2P com tarifa escolhida para maximizar a margem da instituição (C). Os braços
+usam as mesmas chegadas e cotações em cada semente. O ajuste de C usa sementes próprias.
+
+A partir de `economics/` no PowerShell:
+
+```powershell
+.venv\Scripts\python -m glina_econ.twin --config twin/config_default.json --out twin/out/default
+```
+
+O diretório de saída contém a configuração resolvida, a grade de calibração, métricas por
+braço e semente, diferenças pareadas com IC de 95%, sensibilidade e estresses. O câmbio do
+primário segue o R04, as ofertas P2P são inteiras e os saldos de BRL e EUR são conferidos a
+cada período. Veja o [relatório do experimento](../research/twin-resultados.md) e o
+[registro da implementação](../docs/reviews/build-r09.md).

@@ -1,0 +1,5 @@
+Implementei o Digital Twin R09 com dados 100% sintéticos, calibração separada da avaliação, comparação pareada e verificação de conservação de BRL e EUR a cada período. A configuração padrão rodou em **112,90 s** e gerou os CSVs de avaliação, sensibilidade e estresse. [Resultados](<C:/Users/Joao Victor/.openclaw/glina-r09/research/twin-resultados.md>)
+
+A tarifa calibrada de **12%** inviabilizou os acordos P2P no cenário central, e C reproduziu A. Com penalidade de **10%**, C voltou a negociar e perdeu **R$ 988,63** de margem média frente a A.
+
+**Pytest: 142 testes passaram em 19,98 s**, incluindo os 129 do R04. Para executar a suíte, apontei temporariamente a venv para um Python 3.12 local e restaurei a configuração original ao final. [Registro da implementação e saída completa](<C:/Users/Joao Victor/.openclaw/glina-r09/docs/reviews/build-r09.md>)

@@ -3,10 +3,10 @@ import { mkdir, open, readFile, rename, unlink, writeFile } from "node:fs/promis
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { encodeEventTopics, isAddressEqual, type Address, type Hash } from "viem";
+import { encodeEventTopics, getAddress, isAddressEqual, type Address, type Hash } from "viem";
 import { checkDeployment } from "./lib/check-deployment.ts";
 import { deploymentContext } from "./lib/deployment.ts";
-import { localAccounts, requiredAddress, roleNames } from "./lib/deployment-parameters.ts";
+import { isLocalAccount, localAccounts, requiredAddress, roleNames } from "./lib/deployment-parameters.ts";
 
 const remote = process.argv.includes("--confirm-sepolia");
 const stage = process.argv.find((arg) => arg.startsWith("--stage="))?.slice(8) ?? "all";
@@ -41,8 +41,9 @@ async function runSmoke(context: Awaited<ReturnType<typeof deploymentContext>>) 
   const blocked = remote ? requiredAddress(process.env.SMOKE_BLOCKED_RECIPIENT, "SMOKE_BLOCKED_RECIPIENT") : localAccounts[11];
   const actors = [sender, recipient, blocked];
   const privileged = [deployer, ...roleNames.map((role) => params[role])];
-  assert.equal(new Set(actors).size, actors.length, "Use três carteiras fictícias distintas.");
-  assert(!actors.some((wallet) => privileged.includes(wallet) || (remote && localAccounts.includes(wallet))),
+  assert.equal(new Set(actors.map((wallet) => getAddress(wallet))).size, actors.length, "Use três carteiras fictícias distintas.");
+  assert(!actors.some((wallet) => privileged.some((address) => isAddressEqual(address, wallet)) ||
+    (remote && isLocalAccount(wallet))),
     "Use carteiras dedicadas à demonstração.");
   const signerFor = async (address: Address) => {
     const signer = (await connection.viem.getWalletClients()).find(({ account }) => isAddressEqual(account.address, address));
@@ -55,7 +56,10 @@ async function runSmoke(context: Awaited<ReturnType<typeof deploymentContext>>) 
   if (remote) {
     try {
       evidence = JSON.parse(await readFile(destination, "utf8"));
-      assert.deepEqual(evidence.scope, scope, "Arquive o JSON anterior antes de usar outra configuração.");
+      const saved = evidence.scope as typeof scope;
+      assert.deepEqual({ ...saved, identity: getAddress(saved.identity), share: getAddress(saved.share),
+        sender: getAddress(saved.sender), recipient: getAddress(saved.recipient), blocked: getAddress(saved.blocked) },
+      scope, "Arquive o JSON anterior antes de usar outra configuração.");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }

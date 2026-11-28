@@ -33,6 +33,8 @@ npm run gas
 npx hardhat ignition deploy ignition/modules/GlinaNexus.ts
 node scripts/check-deploy.ts
 node scripts/smoke-sepolia.ts   # padrão: rede local em processo
+node scripts/demo-market.ts     # mercado + lastro (--asset=EUR|USD|GBP), rede local
+node scripts/manifest.ts        # manifesto do deployment conferido
 
 # Economia e Digital Twin
 cd ../economics

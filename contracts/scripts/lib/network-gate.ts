@@ -37,7 +37,7 @@ async function approveTransaction(method: string, payload: unknown) {
 
 function assertExternalConfirmation(connection: NetworkConnection) {
   if (connection.networkConfig.type !== "http") return;
-  if (!["sepolia", "sepoliaRead", "sepoliaSmoke"].includes(connection.networkName) ||
+  if (!["sepolia", "sepoliaRead", "sepoliaSmoke", "sepoliaDemo"].includes(connection.networkName) ||
       process.env.CONFIRM_DEPLOY !== "yes") {
     throw new Error("RPC HTTP bloqueado. Sepolia exige CONFIRM_DEPLOY=yes.");
   }
@@ -48,6 +48,7 @@ function assertExternalConfirmation(connection: NetworkConnection) {
   for (const name of [
     "SEPOLIA_PRIVATE_KEY", "SEPOLIA_REGISTRAR_PRIVATE_KEY",
     "SEPOLIA_ISSUER_PRIVATE_KEY", "SEPOLIA_SMOKE_SENDER_PRIVATE_KEY",
+    "SEPOLIA_ATTESTOR_PRIVATE_KEY", "SEPOLIA_DEMO_SELLER_PRIVATE_KEY", "SEPOLIA_DEMO_BUYER_PRIVATE_KEY",
   ]) {
     if (process.env[name] !== undefined) throw new Error(`Use o keystore Hardhat para ${name}.`);
   }

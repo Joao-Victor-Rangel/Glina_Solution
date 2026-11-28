@@ -36,6 +36,17 @@ export default defineConfig({
         configVariable("SEPOLIA_SMOKE_SENDER_PRIVATE_KEY"),
       ],
     },
+    // scripts/demo-market.ts: mercado e lastro com carteiras fictícias dedicadas.
+    sepoliaDemo: {
+      ...sepolia,
+      accounts: [
+        configVariable("SEPOLIA_REGISTRAR_PRIVATE_KEY"),
+        configVariable("SEPOLIA_ISSUER_PRIVATE_KEY"),
+        configVariable("SEPOLIA_ATTESTOR_PRIVATE_KEY"),
+        configVariable("SEPOLIA_DEMO_SELLER_PRIVATE_KEY"),
+        configVariable("SEPOLIA_DEMO_BUYER_PRIVATE_KEY"),
+      ],
+    },
   },
   verify: { etherscan: { apiKey: configVariable("ETHERSCAN_API_KEY") } },
   solidity: {

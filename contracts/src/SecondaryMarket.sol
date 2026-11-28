@@ -27,10 +27,9 @@ import {IdentityRegistry} from "./IdentityRegistry.sol";
 /// Qualquer perna que falhe reverte a transacao inteira. Cada perna confere o
 /// delta real de saldo de quem envia e de quem recebe (`LegNotDelivered`).
 ///
-/// A proposta congela, no envio: o destinatario da tarifa vigente e as
-/// versoes de politica do ativo e do BRL. Todos entram no `termsHash`. Se a
-/// politica de qualquer token mudar antes do aceite, a proposta deixa de ser
-/// liquidavel (`PolicyVersionChanged`); o destinatario da tarifa nao muda.
+/// A proposta exige a tesouraria e os compromissos de politica (versao e
+/// hash) vistos pelo comprador. Todos entram no `termsHash`. O aceite
+/// revalida as politicas e usa a tesouraria congelada.
 ///
 /// Unidades e arredondamento (aritmetica inteira):
 ///   - `quantity` em unidades minimas do ativo (centavos, 2 casas).
@@ -42,7 +41,8 @@ import {IdentityRegistry} from "./IdentityRegistry.sol";
 ///   - `fee` = ceil(gross * feeBps / 10_000), com a taxa vigente no aceite.
 ///     Arredonda para cima, a favor do destinatario: dividir uma operacao em
 ///     pedacos nao zera a tarifa. O comprador e protegido por `maxFee`: a
-///     tarifa cobrada nunca excede o teto que ele fixou na proposta.
+///     tarifa cobrada nunca excede o teto que ele fixou na proposta. A
+///     proposta e o aceite tambem respeitam o teto efetivo de 2% do bruto.
 ///
 /// Estado: oferta e proposta guardam Open/Cancelled/Executed. "Expired" e
 /// derivado (Open com prazo vencido, `block.timestamp >= expiry`, a mesma
@@ -55,7 +55,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     bytes32 public constant FEE_ADMIN_ROLE = keccak256("FEE_ADMIN_ROLE");
     bytes32 public constant MARKET_ADMIN_ROLE = keccak256("MARKET_ADMIN_ROLE");
 
-    /// @notice Teto rigido da taxa nominal: 2,00%.
+    /// @notice Teto rigido nominal e efetivo: 2,00%.
     uint16 public constant MAX_FEE_BPS = 200;
     uint256 public constant BPS = 10_000;
     /// @notice Prazo maximo de oferta e proposta a partir da publicacao.
@@ -98,6 +98,16 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         address feeRecipient; // congelado no envio
         uint32 assetPolicyVersion; // congelada no envio
         uint32 paymentPolicyVersion; // congelada no envio
+        bytes32 assetPolicyHash;
+        bytes32 paymentPolicyHash;
+    }
+
+    struct ProposalCommitments {
+        address feeRecipient;
+        uint32 assetPolicyVersion;
+        uint32 paymentPolicyVersion;
+        bytes32 assetPolicyHash;
+        bytes32 paymentPolicyHash;
     }
 
     /// @dev Valores de uma liquidacao, montados e validados antes das pernas.
@@ -115,6 +125,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
 
     /// @notice BRL ficticio usado como meio de pagamento.
     TokenizedCurrency public immutable paymentToken;
+    bytes32 public immutable currencyCodeHash;
 
     uint16 public feeBps;
     address public feeRecipient;
@@ -189,7 +200,12 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     error OfferTermsMismatch(bytes32 expected, bytes32 provided);
     error ProposalTermsMismatch(bytes32 expected, bytes32 provided);
     error FeeAboveMax(uint256 fee, uint256 maxFee);
+    error EffectiveFeeTooHigh(uint256 fee, uint256 gross);
+    error FeeRecipientChanged(address committed, address current);
     error PolicyVersionChanged(address token, uint32 committed, uint32 current);
+    error PolicyHashChanged(address token, bytes32 committed, bytes32 current);
+    error MarketCredentialNotExcluded();
+    error NonzeroMarketBalance(address token);
     /// @notice Pre-validacao de uma perna falhou. `reason` e o codigo do
     ///         proprio token, para a interface explicar em portugues.
     error SettlementBlocked(Leg leg, CompliantToken.Reason reason);
@@ -198,11 +214,17 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
 
     constructor(TokenizedCurrency paymentToken_, address admin, address feeRecipient_, uint16 feeBps_) {
         if (address(paymentToken_) == address(0) || admin == address(0)) revert InvalidAddress();
-        if (address(paymentToken_).code.length == 0 || paymentToken_.currencyCode() != PAYMENT_CODE) {
+        currencyCodeHash = keccak256(type(TokenizedCurrency).runtimeCode);
+        if (address(paymentToken_).codehash != currencyCodeHash || paymentToken_.currencyCode() != PAYMENT_CODE
+            || paymentToken_.decimals() != 2) {
+            revert InvalidPaymentToken(address(paymentToken_));
+        }
+        if (address(paymentToken_.identity()).codehash != keccak256(type(IdentityRegistry).runtimeCode)) {
             revert InvalidPaymentToken(address(paymentToken_));
         }
         if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh(feeBps_, MAX_FEE_BPS);
         paymentToken = paymentToken_;
+        _checkZeroBalance(paymentToken_);
         feeBps = feeBps_;
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(FEE_ADMIN_ROLE, admin);
@@ -228,7 +250,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     /// @notice Lista (ou retira) uma moeda tokenizada negociavel. So entra
     ///         `TokenizedCurrency` do projeto: com codigo, mesmo registro de
     ///         identidade do BRL, codigo de moeda nao vazio e diferente de BRL.
-    ///         A lista continua sendo uma fronteira de confianca do admin; a
+    ///         A admissao autentica o bytecode antes de chamar o token. A
     ///         liquidacao ainda confere os deltas de saldo de cada perna.
     function setAssetListed(CompliantToken asset, bool listed) external onlyRole(MARKET_ADMIN_ROLE) {
         if (listed) _checkListable(asset);
@@ -298,11 +320,14 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     ///         contra id reatribuido em reorganizacao).
     /// @param price preco em unidades minimas de BRL por unidade inteira do ativo (>= ask)
     /// @param maxFee tarifa maxima, em unidades minimas de BRL, que o comprador aceita
-    function submitProposal(uint256 offerId, bytes32 expectedOfferHash, uint128 price, uint128 maxFee, uint64 expiry)
-        external
-        nonReentrant
-        returns (uint256 proposalId)
-    {
+    function submitProposal(
+        uint256 offerId,
+        bytes32 expectedOfferHash,
+        uint128 price,
+        uint128 maxFee,
+        uint64 expiry,
+        ProposalCommitments calldata expected
+    ) external nonReentrant returns (uint256 proposalId) {
         if (paused) revert MarketIsPaused();
         Offer storage o = _offers[offerId];
         if (o.seller == address(0)) revert UnknownOffer(offerId);
@@ -312,12 +337,16 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         if (h != expectedOfferHash) revert OfferTermsMismatch(h, expectedOfferHash);
         if (msg.sender == o.seller) revert SelfTrade();
         address recipient = feeRecipient;
+        if (recipient != expected.feeRecipient) revert FeeRecipientChanged(expected.feeRecipient, recipient);
         // Partes distintas: as tres pernas creditam carteiras diferentes, entao
         // a pre-validacao perna a perna coincide com a execucao.
         if (recipient == msg.sender || recipient == o.seller) revert FeeRecipientIsParty();
         if (price < o.askPrice) revert PriceBelowAsk(price, o.askPrice);
         _checkExpiry(expiry);
         uint256 gross = _gross(o.asset, o.quantity, price);
+        _checkEffectiveFee(gross, _fee(gross));
+        _checkPolicy(o.asset, expected.assetPolicyVersion, expected.assetPolicyHash);
+        _checkPolicy(paymentToken, expected.paymentPolicyVersion, expected.paymentPolicyHash);
 
         proposalId = ++proposalCount;
         _proposals[proposalId] = Proposal({
@@ -328,8 +357,10 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
             price: price,
             maxFee: maxFee,
             feeRecipient: recipient,
-            assetPolicyVersion: o.asset.policyVersion(),
-            paymentPolicyVersion: paymentToken.policyVersion()
+            assetPolicyVersion: expected.assetPolicyVersion,
+            paymentPolicyVersion: expected.paymentPolicyVersion,
+            assetPolicyHash: expected.assetPolicyHash,
+            paymentPolicyHash: expected.paymentPolicyHash
         });
         emit ProposalSubmitted(
             proposalId, offerId, msg.sender, price, maxFee, expiry, gross, recipient, termsHash(proposalId)
@@ -386,6 +417,13 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
 
     // --------------------------------------------------------------- views
 
+    function proposalCommitments(CompliantToken asset) external view returns (ProposalCommitments memory) {
+        if (!isListed[address(asset)]) revert AssetNotListed(address(asset));
+        return ProposalCommitments(
+            feeRecipient, asset.policyVersion(), paymentToken.policyVersion(), asset.policyHash(), paymentToken.policyHash()
+        );
+    }
+
     function getOffer(uint256 offerId) external view returns (Offer memory o, Status status) {
         o = _offers[offerId];
         status = offerStatus(offerId);
@@ -435,7 +473,9 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
                 p.expiry,
                 p.feeRecipient,
                 p.assetPolicyVersion,
-                p.paymentPolicyVersion
+                p.paymentPolicyVersion,
+                p.assetPolicyHash,
+                p.paymentPolicyHash
             )
         );
     }
@@ -452,7 +492,7 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     /// @notice Pre-validacao das tres pernas com a mesma funcao usada no
     ///         aceite. Nao cobre estado da ordem (ver `offerStatus` e
     ///         `proposalStatus`), pausa, listagem, versao de politica nem
-    ///         tarifa acima de `maxFee`; para isso, simular `acceptProposal`.
+    ///         limites de tarifa; para isso, simular `acceptProposal`.
     function previewSettlement(uint256 proposalId)
         external
         view
@@ -475,17 +515,19 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
 
     function _checkListable(CompliantToken asset) internal view {
         address a = address(asset);
-        if (a == address(0) || a == address(paymentToken) || a.code.length == 0) revert InvalidAsset(a);
-        try TokenizedCurrency(a).currencyCode() returns (bytes3 code) {
-            if (code == bytes3(0) || code == PAYMENT_CODE) revert InvalidAsset(a);
-        } catch {
+        if (a.codehash != currencyCodeHash) revert InvalidAsset(a);
+        bytes3 code = TokenizedCurrency(a).currencyCode();
+        IdentityRegistry registry = paymentToken.identity();
+        if (code == bytes3(0) || code == PAYMENT_CODE || asset.identity() != registry || asset.decimals() != 2) {
             revert InvalidAsset(a);
         }
-        try asset.identity() returns (IdentityRegistry reg) {
-            if (address(reg) != address(paymentToken.identity())) revert InvalidAsset(a);
-        } catch {
-            revert InvalidAsset(a);
-        }
+        if (!registry.permanentlyExcluded(address(this))) revert MarketCredentialNotExcluded();
+        _checkZeroBalance(paymentToken);
+        _checkZeroBalance(asset);
+    }
+
+    function _checkZeroBalance(CompliantToken token) private view {
+        if (token.balanceOf(address(this)) != 0) revert NonzeroMarketBalance(address(token));
     }
 
     /// @dev Checagens de estado do aceite (pausa, autoria, status, prazo,
@@ -511,8 +553,8 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
 
         st.asset = o.asset;
         if (!isListed[address(st.asset)]) revert AssetNotListed(address(st.asset));
-        _checkVersion(st.asset, p.assetPolicyVersion);
-        _checkVersion(paymentToken, p.paymentPolicyVersion);
+        _checkPolicy(st.asset, p.assetPolicyVersion, p.assetPolicyHash);
+        _checkPolicy(paymentToken, p.paymentPolicyVersion, p.paymentPolicyHash);
 
         st.seller = o.seller;
         st.buyer = p.buyer;
@@ -520,13 +562,16 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
         st.price = p.price;
         st.gross = _gross(st.asset, st.quantity, st.price);
         st.fee = _fee(st.gross);
+        _checkEffectiveFee(st.gross, st.fee);
         if (st.fee > p.maxFee) revert FeeAboveMax(st.fee, p.maxFee);
         st.recipient = p.feeRecipient;
     }
 
-    function _checkVersion(CompliantToken token, uint32 committed) internal view {
+    function _checkPolicy(CompliantToken token, uint32 version, bytes32 hash) internal view {
         uint32 current = token.policyVersion();
-        if (current != committed) revert PolicyVersionChanged(address(token), committed, current);
+        if (current != version) revert PolicyVersionChanged(address(token), version, current);
+        bytes32 currentHash = token.policyHash();
+        if (currentHash != hash) revert PolicyHashChanged(address(token), hash, currentHash);
     }
 
     function _checkExpiry(uint64 expiry) internal view {
@@ -543,6 +588,11 @@ contract SecondaryMarket is AccessControl, ReentrancyGuard {
     /// @dev ceil(gross * feeBps / 10_000).
     function _fee(uint256 gross) internal view returns (uint256) {
         return Math.mulDiv(gross, feeBps, BPS, Math.Rounding.Ceil);
+    }
+
+    function _checkEffectiveFee(uint256 gross, uint256 fee) private pure {
+        // Ambos cabem em uint128. Comparacao exata em centavos, sem arredondar o teto.
+        if (fee * BPS > gross * MAX_FEE_BPS) revert EffectiveFeeTooHigh(fee, gross);
     }
 
     /// @dev Uma perna: `transferFrom` e conferencia do delta real nas duas

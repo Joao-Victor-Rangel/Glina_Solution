@@ -16,6 +16,7 @@ abstract contract MarketBase is GlinaBase {
 
     TokenizedCurrency internal brl;
     SecondaryMarket internal market;
+    SecondaryMarket.ProposalCommitments internal initialCommitments;
     address internal treasury = makeAddr("tesouraria");
 
     function setUp() public virtual override {
@@ -27,7 +28,9 @@ abstract contract MarketBase is GlinaBase {
 
         vm.startPrank(gestor);
         market = new SecondaryMarket(brl, gestor, treasury, FEE_BPS);
+        id.permanentlyExclude(address(market));
         market.setAssetListed(eur, true);
+        initialCommitments = market.proposalCommitments(eur);
         eur.issue(alice, EUR_ALICE);
         vm.stopPrank();
 
@@ -73,8 +76,9 @@ abstract contract MarketBase is GlinaBase {
 
     function _propose(address buyer, uint256 offerId, uint128 price, uint128 maxFee) internal returns (uint256 pid) {
         bytes32 h = market.offerHash(offerId);
+        SecondaryMarket.ProposalCommitments memory expected = market.proposalCommitments(eur);
         vm.prank(buyer);
-        pid = market.submitProposal(offerId, h, price, maxFee, uint64(block.timestamp) + TTL);
+        pid = market.submitProposal(offerId, h, price, maxFee, uint64(block.timestamp) + TTL, expected);
     }
 
     function _approveAll(address seller, uint256 qty, address buyer, uint256 brlAmount) internal {
@@ -82,6 +86,13 @@ abstract contract MarketBase is GlinaBase {
         eur.approve(address(market), qty);
         vm.prank(buyer);
         brl.approve(address(market), brlAmount);
+    }
+
+    function _expectEffectiveFeeAtSubmit(uint256 offerId, uint128 price, uint256 fee, uint256 gross) internal {
+        bytes32 h = market.offerHash(offerId);
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.EffectiveFeeTooHigh.selector, fee, gross));
+        market.submitProposal(offerId, h, price, type(uint128).max, uint64(block.timestamp) + TTL, initialCommitments);
     }
 
     function _accept(address seller, uint256 pid) internal {

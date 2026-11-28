@@ -1,0 +1,50 @@
+name: Preparação de deploy em Sepolia
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sepolia-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    # Configure este environment com revisores obrigatórios e bloqueio de autoaprovação
+    # antes de usar a preparação opcional. A assinatura ocorre no terminal do operador.
+    environment: sepolia
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HARDHAT_DISABLE_TELEMETRY: "true"
+      NO_COLOR: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@1e60f620b9541dca1515408f960b2fe5c0870f31 # v4
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: node scripts/check-secrets.mjs
+      - run: npm ci
+        working-directory: contracts
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: url.https://github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: ssh://git@github.com/
+      - working-directory: contracts
+        run: |
+          npm run build
+          npx hardhat test solidity
+          npx hardhat ignition deploy ignition/modules/GlinaNexus.ts
+          node scripts/smoke-sepolia.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ensaio-sepolia-${{ github.sha }}
+          path: contracts/deployments/local-evidencias.json
+          retention-days: 7
+          if-no-files-found: error

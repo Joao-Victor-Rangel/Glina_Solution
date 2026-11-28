@@ -196,6 +196,13 @@ contract InvariantTest is GlinaBase {
         }
     }
 
+    function invariant_ActiveRawLockFitsBalance() public view {
+        for (uint256 i; i < actorList.length; i++) {
+            (uint256 amount, uint64 until) = share.lockOf(actorList[i]);
+            if (until > block.timestamp) assertLe(amount, share.balanceOf(actorList[i]));
+        }
+    }
+
     /// Autorizacao, jurisdicao, carencia, teto e pausa: nenhuma operacao
     /// teve sucesso que o modelo proibia.
     function invariant_NoGuardBypass() public view {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -53,8 +54,8 @@ contract HookCurrency is TokenizedCurrency {
 
 /// @dev Moeda de teste que reporta sucesso sem mover saldo.
 contract LyingCurrency is TokenizedCurrency {
-    constructor(IdentityRegistry id_, address admin, Policy memory p)
-        TokenizedCurrency("Moeda mentirosa", "gLIE", "XLI", id_, admin, p)
+    constructor(IdentityRegistry id_, address admin, Policy memory p, bytes3 code)
+        TokenizedCurrency("Moeda mentirosa", "gLIE", code, id_, admin, p)
     {}
 
     function transferFrom(address, address, uint256) public pure override returns (bool) {
@@ -69,15 +70,11 @@ contract MarketTest is MarketBase {
         return CompliantToken.Policy({maxBalance: 0, allowedGroups: (uint256(1) << GROUP_A), lockupSeconds: 0});
     }
 
-    function _listHook() internal returns (HookCurrency h) {
-        vm.startPrank(gestor);
-        h = new HookCurrency(id, gestor, _hookPolicy());
-        vm.stopPrank(); // R10: emissao de moeda exige lastro atestado
-        _connectReserve(h, BRL_RESERVE);
-        vm.startPrank(gestor);
-        h.issue(alice, 20_000);
-        market.setAssetListed(h, true);
-        vm.stopPrank();
+    /// @dev Fault injection depois da admissao, para testar as guardas internas.
+    function _injectExistingHook() internal returns (HookCurrency h) {
+        HookCurrency fixture = new HookCurrency(id, gestor, _hookPolicy());
+        vm.etch(address(eur), address(fixture).code);
+        h = HookCurrency(address(eur));
     }
 
     // ----------------------------------------------------------- fluxo valido
@@ -205,7 +202,7 @@ contract MarketTest is MarketBase {
     /// BRL: um ativo com gancho revoga a credencial da tesouraria durante a
     /// perna 1 (depois da pre-validacao). A transacao inteira reverte.
     function test_Atomic_ThirdLegFailsInToken_FirstLegsRolledBack() public {
-        HookCurrency hook = _listHook();
+        HookCurrency hook = _injectExistingHook();
         bytes32 registrar = id.REGISTRAR_ROLE();
         vm.prank(gestor);
         id.grantRole(registrar, address(hook));
@@ -222,7 +219,7 @@ contract MarketTest is MarketBase {
         assertTrue(ok, "pre-validacao passa antes do gancho");
 
         _expectAcceptRevert(alice, pid, abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, treasury));
-        assertEq(hook.balanceOf(alice), 20_000, "perna 1 desfeita");
+        assertEq(hook.balanceOf(alice), EUR_ALICE, "perna 1 desfeita");
         assertEq(hook.balanceOf(bob), 0, "perna 1 desfeita");
         assertEq(brl.balanceOf(alice), 0, "perna 2 desfeita");
         assertEq(brl.balanceOf(bob), BRL_BOB, "perna 2 desfeita");
@@ -233,45 +230,47 @@ contract MarketTest is MarketBase {
         assertEq(uint8(market.proposalStatus(pid)), uint8(SecondaryMarket.Status.Open), "status desfeito");
     }
 
-    /// Token listado que diz "sucesso" sem mover saldo: o delta e conferido.
-    function test_Atomic_LyingTokenRejected() public {
-        vm.startPrank(gestor);
-        LyingCurrency liar = new LyingCurrency(id, gestor, _hookPolicy());
-        vm.stopPrank(); // R10: emissao de moeda exige lastro atestado
-        _connectReserve(liar, BRL_RESERVE);
-        vm.startPrank(gestor);
-        liar.issue(alice, 20_000);
+    function test_Admission_LyingTokenRejectedOnBothSides() public {
+        LyingCurrency liar = new LyingCurrency(id, gestor, _hookPolicy(), "XLI");
+        vm.prank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.InvalidAsset.selector, address(liar)));
         market.setAssetListed(liar, true);
-        vm.stopPrank();
-        vm.prank(alice);
-        uint256 offerId = market.postOffer(liar, 10_000, 585, uint64(block.timestamp) + TTL);
-        uint256 pid = _propose(bob, offerId, 585, 585);
-        vm.prank(alice);
-        liar.approve(address(market), 10_000);
-        vm.prank(bob);
-        brl.approve(address(market), 59_085);
+        assertFalse(market.isListed(address(liar)));
+
+        LyingCurrency fakeBrl = new LyingCurrency(id, gestor, _hookPolicy(), "BRL");
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.InvalidPaymentToken.selector, address(fakeBrl)));
+        new SecondaryMarket(fakeBrl, gestor, treasury, FEE_BPS);
+    }
+
+    function test_Atomic_LyingTokenRejected() public {
+        (uint256 offerId, uint256 pid) = _specOrder();
+        _approveAll(alice, 10_000, bob, 59_085);
+        vm.mockCall(
+            address(eur), abi.encodeCall(IERC20.transferFrom, (alice, bob, 10_000)), abi.encode(true)
+        );
         _expectAcceptRevert(
             alice, pid, abi.encodeWithSelector(SecondaryMarket.LegNotDelivered.selector, SecondaryMarket.Leg.ASSET)
         );
-        assertEq(brl.balanceOf(bob), BRL_BOB);
-        assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Open));
+        _assertNothingMoved(offerId, pid);
     }
 
     /// O destinatario da tarifa nao pode ser parte da operacao.
     function test_FeeRecipientIsPartyRejected() public {
         vm.prank(gestor);
         market.setFeeRecipient(alice);
+        initialCommitments.feeRecipient = alice;
         uint256 offerId = _post(alice, 10_000, 585);
         bytes32 h = market.offerHash(offerId);
         vm.prank(bob);
         vm.expectRevert(SecondaryMarket.FeeRecipientIsParty.selector);
-        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL);
+        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL, initialCommitments);
 
         vm.prank(gestor);
         market.setFeeRecipient(bob);
+        initialCommitments.feeRecipient = bob;
         vm.prank(bob);
         vm.expectRevert(SecondaryMarket.FeeRecipientIsParty.selector);
-        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL);
+        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL, initialCommitments);
     }
 
     /// O mercado nunca e destinatario da tarifa (nao guarda saldo).
@@ -358,6 +357,7 @@ contract MarketTest is MarketBase {
 
         vm.startPrank(gestor);
         SecondaryMarket other = new SecondaryMarket(brl, gestor, treasury, FEE_BPS);
+        id.permanentlyExclude(address(other));
         other.setAssetListed(eur, true);
         vm.stopPrank();
         vm.prank(alice);
@@ -492,7 +492,7 @@ contract MarketTest is MarketBase {
         vm.warp(exp - 1);
         assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Open));
         vm.prank(bob);
-        uint256 pid = market.submitProposal(offerId, h, 585, 585, exp + 10);
+        uint256 pid = market.submitProposal(offerId, h, 585, 585, exp + 10, initialCommitments);
         _approveAll(alice, 10_000, bob, 59_085);
 
         vm.warp(exp); // vence exatamente no prazo
@@ -502,7 +502,7 @@ contract MarketTest is MarketBase {
         vm.expectRevert(
             abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Expired)
         );
-        market.submitProposal(offerId, h, 585, 585, exp + 10);
+        market.submitProposal(offerId, h, 585, 585, exp + 10, initialCommitments);
         _expectAcceptRevert(
             alice,
             pid,
@@ -516,7 +516,7 @@ contract MarketTest is MarketBase {
         bytes32 h = market.offerHash(offerId);
         uint64 pexp = uint64(block.timestamp) + 1 hours;
         vm.prank(bob);
-        uint256 pid = market.submitProposal(offerId, h, 585, 585, pexp);
+        uint256 pid = market.submitProposal(offerId, h, 585, 585, pexp, initialCommitments);
         _approveAll(alice, 10_000, bob, 59_085);
 
         vm.warp(pexp);
@@ -566,7 +566,7 @@ contract MarketTest is MarketBase {
         vm.expectRevert(
             abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Cancelled)
         );
-        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL);
+        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL, initialCommitments);
     }
 
     function test_CancelProposal() public {
@@ -622,7 +622,7 @@ contract MarketTest is MarketBase {
         bytes32 h = market.offerHash(offerId);
         vm.prank(alice);
         vm.expectRevert(SecondaryMarket.SelfTrade.selector);
-        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL);
+        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL, initialCommitments);
     }
 
     // --------------------------------------------------- termos amarrados
@@ -646,7 +646,7 @@ contract MarketTest is MarketBase {
         bytes32 oB = market.offerHash(offerB);
         vm.prank(bob);
         vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.OfferTermsMismatch.selector, oB, oA));
-        market.submitProposal(offerB, oA, 600, 1000, uint64(block.timestamp) + TTL);
+        market.submitProposal(offerB, oA, 600, 1000, uint64(block.timestamp) + TTL, initialCommitments);
 
         // Termos guardados nao mudam entre proposta e aceite.
         (SecondaryMarket.Offer memory o,) = market.getOffer(offerA);
@@ -665,7 +665,7 @@ contract MarketTest is MarketBase {
         bytes32 h = market.offerHash(offerId);
         vm.prank(bob);
         vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.PriceBelowAsk.selector, 584, 585));
-        market.submitProposal(offerId, h, 584, 585, uint64(block.timestamp) + TTL);
+        market.submitProposal(offerId, h, 584, 585, uint64(block.timestamp) + TTL, initialCommitments);
     }
 
     // ------------------------------------------------------------------ tarifa
@@ -712,36 +712,54 @@ contract MarketTest is MarketBase {
         assertEq(brl.balanceOf(treasury), 585);
     }
 
-    /// Arredondamento documentado: gross e fee arredondam para cima.
+    /// Ambos os valores arredondam para cima quando a tarifa efetiva cabe no teto.
     function test_Fee_AndGross_RoundUp() public {
-        // 0,01 EUR a 5,85 BRL/EUR = 0,0585 BRL -> gross 0,06 (ceil); fee 1% de 0,06 = 0,0006 -> 0,01 (ceil).
-        uint256 offerId = _post(alice, 1, 585);
+        uint256 offerId = _post(alice, 9, 585);
         uint256 pid = _propose(bob, offerId, 585, 1);
         (uint256 gross, uint256 fee) = market.quote(pid);
-        assertEq(gross, 6, "gross arredonda para cima");
+        assertEq(gross, 53, "gross arredonda para cima");
         assertEq(fee, 1, "fee arredonda para cima");
-        _approveAll(alice, 1, bob, 7);
+        _approveAll(alice, 9, bob, 54);
         _accept(alice, pid);
-        assertEq(brl.balanceOf(alice), 6);
+        assertEq(brl.balanceOf(alice), 53);
         assertEq(brl.balanceOf(treasury), 1);
-        assertEq(brl.balanceOf(bob), BRL_BOB - 7);
+        assertEq(brl.balanceOf(bob), BRL_BOB - 54);
 
-        // maxFee = 0 com tarifa positiva: barra mesmo no menor valor.
-        uint256 o2 = _post(alice, 1, 585);
+        uint256 o2 = _post(alice, 9, 585);
         uint256 p2 = _propose(bob, o2, 585, 0);
-        _approveAll(alice, 1, bob, 7);
+        _approveAll(alice, 9, bob, 54);
         _expectAcceptRevert(alice, p2, abi.encodeWithSelector(SecondaryMarket.FeeAboveMax.selector, 1, 0));
     }
 
-    /// Divisao exata nao arredonda: 1,00 EUR a 5,85 = 5,85 BRL; fee 200 bps = 0,117 -> 0,12.
     function test_Fee_ExactGross_MaxBps() public {
         vm.prank(gestor);
         market.setFeeBps(200);
+        uint256 offerId = _post(alice, 100, 600);
+        uint256 pid = _propose(bob, offerId, 600, 12);
+        (uint256 gross, uint256 fee) = market.quote(pid);
+        assertEq(gross, 600);
+        assertEq(fee, 12);
+        _approveAll(alice, 100, bob, 612);
+        _accept(alice, pid);
+        assertEq(brl.balanceOf(treasury), 12);
+    }
+
+    function test_Fee_NominalLimitWithOneCentGross() public {
+        vm.prank(gestor);
+        market.setFeeBps(200);
+        uint256 offerId = _post(alice, 1, 100);
+        _expectEffectiveFeeAtSubmit(offerId, 100, 1, 1);
+        assertEq(market.proposalCount(), 0);
+    }
+
+    function test_Fee_RoundingRaisesEffectiveRateAfterProposal() public {
         uint256 offerId = _post(alice, 100, 585);
         uint256 pid = _propose(bob, offerId, 585, 12);
-        (uint256 gross, uint256 fee) = market.quote(pid);
-        assertEq(gross, 585);
-        assertEq(fee, 12);
+        _approveAll(alice, 100, bob, 597);
+        vm.prank(gestor);
+        market.setFeeBps(200);
+        _expectAcceptRevert(alice, pid, abi.encodeWithSelector(SecondaryMarket.EffectiveFeeTooHigh.selector, 12, 585));
+        _assertNothingMoved(offerId, pid);
     }
 
     /// Tarifa zero: a perna de tarifa nao existe (destinatario nem e consultado).
@@ -759,11 +777,9 @@ contract MarketTest is MarketBase {
 
     // ----------------------------------------------------------- reentrancia
 
-    /// Moedas padrao (CompliantToken) nao tem hook de chamada externa, entao
-    /// nao ha caminho de reentrada. Mesmo com um ativo malicioso listado, o
-    /// guard barra a reentrada e a transacao inteira reverte.
+    /// Injeta o fixture depois da admissao para preservar a cobertura do guard.
     function test_Reentrancy_Blocked() public {
-        HookCurrency evil = _listHook();
+        HookCurrency evil = _injectExistingHook();
 
         vm.startPrank(alice);
         uint256 o1 = market.postOffer(evil, 10_000, 585, uint64(block.timestamp) + TTL);
@@ -789,7 +805,7 @@ contract MarketTest is MarketBase {
             vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
             market.acceptProposal(p1, t1);
         }
-        assertEq(evil.balanceOf(alice), 20_000);
+        assertEq(evil.balanceOf(alice), EUR_ALICE);
         assertEq(brl.balanceOf(bob), BRL_BOB);
         assertEq(uint8(market.offerStatus(o1)), uint8(SecondaryMarket.Status.Open));
         assertEq(uint8(market.offerStatus(o2)), uint8(SecondaryMarket.Status.Open));
@@ -815,13 +831,13 @@ contract MarketTest is MarketBase {
 
         // Recria o evento com o hash correto (checagem completa dos dados).
         vm.prank(alice);
-        uint256 offer2 = market.postOffer(eur, 1, 1, exp);
+        uint256 offer2 = market.postOffer(eur, 100, 100, exp);
         bytes32 oh2 = market.offerHash(offer2);
         assertTrue(oh2 != oh, "hash muda com os termos");
 
         vm.recordLogs();
         vm.prank(bob);
-        uint256 pid = market.submitProposal(offerId, oh, 585, 585, exp);
+        uint256 pid = market.submitProposal(offerId, oh, 585, 585, exp, initialCommitments);
         bytes32 th = market.termsHash(pid);
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1);
@@ -841,7 +857,7 @@ contract MarketTest is MarketBase {
         vm.prank(alice);
         market.acceptProposal(pid, th);
 
-        uint256 p2 = _propose(bob, offer2, 1, 1);
+        uint256 p2 = _propose(bob, offer2, 100, 1);
         bytes32 th2 = market.termsHash(p2);
         vm.expectEmit(true, true, false, false, address(market));
         emit SecondaryMarket.ProposalCancelled(p2, bob);
@@ -918,7 +934,7 @@ contract MarketTest is MarketBase {
         bytes32 oh = market.offerHash(offerId);
         vm.prank(bob);
         vm.expectRevert(SecondaryMarket.MarketIsPaused.selector);
-        market.submitProposal(offerId, oh, 585, 585, exp);
+        market.submitProposal(offerId, oh, 585, 585, exp, initialCommitments);
         _expectAcceptRevert(alice, pid, abi.encodeWithSelector(SecondaryMarket.MarketIsPaused.selector));
         vm.prank(gestor);
         market.unpause();
@@ -959,7 +975,7 @@ contract MarketTest is MarketBase {
         vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.UnknownProposal.selector, 42));
         market.cancelProposal(42, bytes32(0));
         vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.UnknownOffer.selector, 42));
-        market.submitProposal(42, bytes32(0), 1, 1, uint64(block.timestamp) + TTL);
+        market.submitProposal(42, bytes32(0), 1, 1, uint64(block.timestamp) + TTL, initialCommitments);
         vm.stopPrank();
     }
 
@@ -975,11 +991,22 @@ contract MarketTest is MarketBase {
         market.setFeeBps(bps);
 
         uint256 offerId = _post(alice, qty, price);
-        uint256 pid = _propose(bob, offerId, price, type(uint128).max);
-        (uint256 gross, uint256 fee) = market.quote(pid);
-        uint256 expectedGross = (uint256(qty) * price + 99) / 100;
-        assertEq(gross, expectedGross, "gross = ceil(q*p/100)");
-        assertEq(fee, (gross * bps + 9_999) / 10_000, "fee = ceil(gross*bps/1e4)");
+        uint256 pid;
+        uint256 gross;
+        uint256 fee;
+        {
+            uint256 expectedGross = (uint256(qty) * price + 99) / 100;
+            uint256 expectedFee = (expectedGross * bps + 9_999) / 10_000;
+            if (expectedFee * 10_000 > expectedGross * 200) {
+                _expectEffectiveFeeAtSubmit(offerId, price, expectedFee, expectedGross);
+                return;
+            }
+            pid = _propose(bob, offerId, price, type(uint128).max);
+            (gross, fee) = market.quote(pid);
+            assertEq(gross, expectedGross, "gross = ceil(q*p/100)");
+            assertEq(fee, expectedFee, "fee = ceil(gross*bps/1e4)");
+            assertLe(fee * 10_000, gross * 200);
+        }
         if (gross + fee > BRL_BOB) _issueBrl(bob, gross + fee - BRL_BOB);
         _approveAll(alice, qty, bob, gross + fee);
         uint256 bobBefore = brl.balanceOf(bob);

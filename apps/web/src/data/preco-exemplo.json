@@ -1,0 +1,187 @@
+{
+  "linhas": [
+    {
+      "chave": "Q",
+      "descricao": "Quantidade negociada (EUR)",
+      "formula": "Q",
+      "substituicao": "",
+      "valor": "100",
+      "valor_formatado": "100",
+      "unidade": "unidades"
+    },
+    {
+      "chave": "x",
+      "descricao": "Cotação de referência (BRL/EUR)",
+      "formula": "x",
+      "substituicao": "",
+      "valor": "6",
+      "valor_formatado": "R$ 6,00",
+      "unidade": "BRL/unidade"
+    },
+    {
+      "chave": "p_b",
+      "descricao": "Preço de compra direta (cotado)",
+      "formula": "p_b (informado)",
+      "substituicao": "",
+      "valor": "6.20",
+      "valor_formatado": "R$ 6,20",
+      "unidade": "BRL/unidade"
+    },
+    {
+      "chave": "s_b",
+      "descricao": "Spread de compra implícito (exibição)",
+      "formula": "s_b = p_b / x − 1",
+      "substituicao": "6,20 / 6,00 − 1",
+      "valor": "0.0333333333333333333333333333333333333333333333333",
+      "valor_formatado": "3,3333%",
+      "unidade": "fracao"
+    },
+    {
+      "chave": "p_v",
+      "descricao": "Preço de recompra (cotado)",
+      "formula": "p_v (informado)",
+      "substituicao": "",
+      "valor": "5.80",
+      "valor_formatado": "R$ 5,80",
+      "unidade": "BRL/unidade"
+    },
+    {
+      "chave": "s_v",
+      "descricao": "Spread de recompra implícito (exibição)",
+      "formula": "s_v = 1 − p_v / x",
+      "substituicao": "1 − 5,80 / 6,00",
+      "valor": "0.03333333333333333333333333333333333333333333333333",
+      "valor_formatado": "3,3333%",
+      "unidade": "fracao"
+    },
+    {
+      "chave": "delta",
+      "descricao": "Penalidade de saída antecipada (fictícia)",
+      "formula": "δ",
+      "substituicao": "",
+      "valor": "0.05",
+      "valor_formatado": "5%",
+      "unidade": "fracao"
+    },
+    {
+      "chave": "B",
+      "descricao": "Custo de compra direta (alternativa do comprador)",
+      "formula": "B = Q × x × (1 + s_b) = Q × p_b",
+      "substituicao": "100 × 6,20",
+      "valor": "620.00",
+      "valor_formatado": "R$ 620,00",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "V",
+      "descricao": "Valor líquido de resgate (alternativa do vendedor)",
+      "formula": "V = Q × x × (1 − s_v) × (1 − δ) = Q × p_v × (1 − δ)",
+      "substituicao": "100 × 5,80 × (1 − 5%)",
+      "valor": "551.00",
+      "valor_formatado": "R$ 551,00",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "P",
+      "descricao": "Preço P2P por unidade",
+      "formula": "P",
+      "substituicao": "",
+      "valor": "5.85",
+      "valor_formatado": "R$ 5,85",
+      "unidade": "BRL/unidade"
+    },
+    {
+      "chave": "F",
+      "descricao": "Taxa total cobrada do comprador",
+      "formula": "F",
+      "substituicao": "",
+      "valor": "5.85",
+      "valor_formatado": "R$ 5,85",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "QP",
+      "descricao": "Valor recebido pelo vendedor",
+      "formula": "Q × P",
+      "substituicao": "100 × 5,85",
+      "valor": "585.00",
+      "valor_formatado": "R$ 585,00",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "pago_comprador",
+      "descricao": "Total pago pelo comprador",
+      "formula": "Q × P + F",
+      "substituicao": "585,00 + 5,85",
+      "valor": "590.85",
+      "valor_formatado": "R$ 590,85",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "u_b",
+      "descricao": "Vantagem do comprador (economia frente à compra direta)",
+      "formula": "u_b = B − Q × P − F",
+      "substituicao": "620,00 − 585,00 − 5,85",
+      "valor": "29.15",
+      "valor_formatado": "R$ 29,15",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "u_v",
+      "descricao": "Vantagem do vendedor (ganho frente ao resgate)",
+      "formula": "u_v = Q × P − V",
+      "substituicao": "585,00 − 551,00",
+      "valor": "34.00",
+      "valor_formatado": "R$ 34,00",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "receita_bruta_instituicao",
+      "descricao": "Receita bruta da instituição (não é lucro)",
+      "formula": "F",
+      "substituicao": "",
+      "valor": "5.85",
+      "valor_formatado": "R$ 5,85",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "soma_vantagens",
+      "descricao": "Soma das vantagens antes de custos e contrafactual",
+      "formula": "u_b + u_v + F = B − V",
+      "substituicao": "29,15 + 34,00 + 5,85",
+      "valor": "69.00",
+      "valor_formatado": "R$ 69,00",
+      "unidade": "BRL"
+    },
+    {
+      "chave": "margem_incremental",
+      "descricao": "Margem incremental da instituição vs. cenário sem P2P",
+      "formula": "ΔM = F − C_var − M_perdida + R_novos",
+      "substituicao": "contrafactual não informado",
+      "valor": null,
+      "valor_formatado": "não calculado",
+      "unidade": "BRL"
+    }
+  ],
+  "resultados": {
+    "B": "620.00",
+    "V": "551.00",
+    "QP": "585.00",
+    "F": "5.85",
+    "pago_comprador": "590.85",
+    "recebido_vendedor": "585.00",
+    "receita_bruta_instituicao": "5.85",
+    "u_b": "29.15",
+    "u_v": "34.00",
+    "soma_vantagens": "69.00",
+    "B*": "620.00",
+    "V*": "551.00",
+    "g_b": "29.15",
+    "g_v": "34.00",
+    "margem_incremental": null,
+    "excedente_total": null
+  },
+  "avisos": [
+    "Margem incremental da instituição não calculada: informe custos variáveis, margem primária perdida e receita de novos clientes. A taxa bruta F não é lucro."
+  ]
+}

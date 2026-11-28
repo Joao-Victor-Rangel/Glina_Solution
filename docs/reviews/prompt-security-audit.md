@@ -1,0 +1,9 @@
+# Auditoria de seguranca adversarial dos contratos (Codex, somente leitura)
+
+Voce e o AUDITOR. Leia `SPEC.md` (secoes 3, 4, 5, 10.1, 13), `docs/adr/0001-single-movement-point.md`, `docs/review-log.md` (achados ja tratados: nao repita sem fato novo), todos os `contracts/src/*.sol` e os testes em `contracts/test/`.
+
+Objetivo: encontrar qualquer caminho que leve o sistema para fora do espaco admissivel Omega ou que quebre a confianca declarada, considerando o modelo de ameacas da SPEC 10.1: usuario malicioso, carteira comprometida, operador administrativo indevido, oraculo desatualizado, concorrencia/front-running de ordens, reorganizacao, falha de RPC e tokens adversariais.
+
+Verifique em especial: todo caminho de movimento (transfer, transferFrom, issue, redeem, liquidacao, aprovacoes, permit se houver) passa pelas 4 guardas; controle de acesso e separacao de papeis (quem pode conceder papeis, renuncia, admin unico, papel do proprio contrato de mercado); reentrancia e ordem checks-effects-interactions; replay e dominio EIP-712 no oraculo (chain id, contrato, nonce/sequencia, validade); arredondamentos que favorecam alguem (tarifa, cobertura, centavos); overflow, griefing e DoS (lacos, arrays crescentes, ofertas que nunca expiram, cancelamentos); front-running de propostas e aceite; estados restritos apos reduzir teto ou deficit de lastro e como sair deles; eventos suficientes para auditoria; dependencias OpenZeppelin 5.6.1 usadas corretamente; riscos de implantacao (papeis que o deployer mantem, parametros iniciais).
+
+Formato da resposta, em portugues: tabela de achados com severidade (critica/alta/media/baixa/info), contrato:linha, descricao, CONTRAEXEMPLO concreto (sequencia de chamadas com valores) e correcao sugerida; depois, propriedades que voce confirmou e como; por fim, decisoes de projeto discutiveis. Nao invente: se nao conseguir construir o contraexemplo, marque como suspeita e diga o que falta. Nao edite arquivos.

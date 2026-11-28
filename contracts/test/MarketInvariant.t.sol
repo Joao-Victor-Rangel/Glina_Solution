@@ -53,8 +53,9 @@ contract MarketHandler is Test {
         (SecondaryMarket.Offer memory o,) = market.getOffer(offerId);
         uint128 price = o.askPrice + uint128(bound(bump, 0, 50));
         bytes32 h = market.offerHash(offerId);
+        SecondaryMarket.ProposalCommitments memory expected = market.proposalCommitments(eur);
         vm.prank(_actor(buyerSeed));
-        try market.submitProposal(offerId, h, price, type(uint128).max, uint64(block.timestamp) + 1 days) {} catch {}
+        try market.submitProposal(offerId, h, price, type(uint128).max, uint64(block.timestamp) + 1 days, expected) {} catch {}
     }
 
     function accept(uint256 callerSeed, uint256 proposalSeed, bool useSeller) external {

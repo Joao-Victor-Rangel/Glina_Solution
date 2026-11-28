@@ -1,0 +1,732 @@
+{
+  "motivos": [
+    {
+      "codigo": "OK",
+      "titulo": "Verificação aprovada",
+      "explicacao": "A operação passou pelas regras consultadas neste momento.",
+      "acao_sugerida": "Confira os detalhes antes de confirmar na sua carteira.",
+      "quem_resolve": "investidor",
+      "severidade": "info",
+      "indice": 0,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "PAUSED",
+      "titulo": "Ativo temporariamente pausado",
+      "explicacao": "O ativo está com as movimentações desta operação suspensas.",
+      "acao_sugerida": "Consulte o gestor sobre a retomada.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "indice": 1,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "SENDER_NOT_APPROVED",
+      "titulo": "Envio indisponível para esta carteira",
+      "explicacao": "A carteira de envio não está habilitada para movimentar este ativo.",
+      "acao_sugerida": "Se a carteira for sua, consulte o gestor sobre a habilitação.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "indice": 2,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "RECIPIENT_NOT_APPROVED",
+      "titulo": "Recebimento indisponível",
+      "explicacao": "O destinatário não está habilitado para receber este ativo.",
+      "acao_sugerida": "Confirme com o destinatário se ele dispõe de uma carteira habilitada para receber.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "indice": 3,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "SENDER_JURISDICTION",
+      "titulo": "Envio fora das regras do ativo",
+      "explicacao": "As regras deste ativo não permitem o envio pela carteira indicada.",
+      "acao_sugerida": "Se a carteira for sua, consulte o gestor sobre os requisitos de envio.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "indice": 4,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "RECIPIENT_JURISDICTION",
+      "titulo": "Recebimento indisponível",
+      "explicacao": "O destinatário não pode receber este ativo nesta operação.",
+      "acao_sugerida": "Confirme com o destinatário se ele dispõe de uma carteira habilitada para receber.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "indice": 5,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "LOCKUP_ACTIVE",
+      "titulo": "Parte do saldo está em carência",
+      "explicacao": "A quantidade solicitada ultrapassa o saldo que já pode ser movimentado.",
+      "acao_sugerida": "Se a carteira de envio for sua, confira o saldo liberado e ajuste a quantidade ou aguarde.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "indice": 6,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "CONCENTRATION_EXCEEDED",
+      "titulo": "Limite de recebimento",
+      "explicacao": "A quantidade ultrapassaria o limite de saldo permitido para esta operação.",
+      "acao_sugerida": "Tente uma quantidade menor ou consulte as regras do ativo.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "indice": 7,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "INSUFFICIENT_BALANCE",
+      "titulo": "Saldo insuficiente para a operação",
+      "explicacao": "A quantidade solicitada excede o saldo disponível para esta operação.",
+      "acao_sugerida": "Se a carteira de envio for sua, confira o saldo e ajuste a quantidade.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "indice": 8,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "INVALID_ADDRESS",
+      "titulo": "Endereço inválido",
+      "explicacao": "Um endereço informado não pode ser usado nesta operação.",
+      "acao_sugerida": "Confira o endereço exigido para a operação.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "indice": 9,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "ZERO_ISSUE",
+      "titulo": "Quantidade de emissão zerada",
+      "explicacao": "A emissão precisa de uma quantidade maior que zero.",
+      "acao_sugerida": "Informe uma quantidade positiva.",
+      "quem_resolve": "emissor",
+      "severidade": "bloqueio",
+      "indice": 10,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "SUPPLY_LIMIT",
+      "titulo": "Limite total de emissão",
+      "explicacao": "A emissão ultrapassaria o maior total de unidades que o ativo pode registrar.",
+      "acao_sugerida": "Revise a quantidade a emitir.",
+      "quem_resolve": "emissor",
+      "severidade": "bloqueio",
+      "indice": 11,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "INSUFFICIENT_ALLOWANCE",
+      "titulo": "Permissão de movimentação insuficiente",
+      "explicacao": "A permissão para movimentar o ativo não cobre a quantidade da operação.",
+      "acao_sugerida": "Se a carteira de envio for sua, confira a permissão para o operador e o valor da operação.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "indice": 12,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "RESERVE_NOT_CONFIGURED",
+      "titulo": "Consulta de lastro indisponível",
+      "explicacao": "A emissão está bloqueada até que o ativo tenha uma fonte de informação sobre o lastro.",
+      "acao_sugerida": "Peça ao gestor que configure o serviço de consulta de lastro.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "indice": 13,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "RESERVE_STALE",
+      "titulo": "Comprovação de lastro sem validade",
+      "explicacao": "A emissão exige uma comprovação de lastro vigente.",
+      "acao_sugerida": "Peça ao custodiante que publique uma comprovação válida.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "indice": 14,
+      "assinatura": null,
+      "seletor": null
+    },
+    {
+      "codigo": "INSUFFICIENT_COVERAGE",
+      "titulo": "Lastro insuficiente para a emissão",
+      "explicacao": "A reserva disponível não cobre o total exigido após a emissão solicitada.",
+      "acao_sugerida": "Peça ao custodiante que confira a reserva antes de solicitar nova emissão.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "indice": 15,
+      "assinatura": null,
+      "seletor": null
+    }
+  ],
+  "erros": [
+    {
+      "codigo": "AmountTooLarge",
+      "titulo": "Valor da negociação acima do máximo",
+      "explicacao": "O valor total ultrapassa o maior valor que o mercado aceita em uma operação.",
+      "acao_sugerida": "Revise a quantidade ou o preço da negociação.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "AmountTooLarge()",
+      "seletor": "0x06250401"
+    },
+    {
+      "codigo": "AssetNotListed",
+      "titulo": "Ativo fora da lista do mercado",
+      "explicacao": "O ativo não está disponível para esta operação no mercado.",
+      "acao_sugerida": "Atualize a lista de ativos negociáveis ou consulte o gestor.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "AssetNotListed(address)",
+      "seletor": "0xd0957f1f"
+    },
+    {
+      "codigo": "AttestationExpired",
+      "titulo": "Comprovação vencida",
+      "explicacao": "A comprovação já perdeu a validade no momento do envio.",
+      "acao_sugerida": "Emita e envie uma nova comprovação de lastro.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "AttestationExpired(uint64,uint256)",
+      "seletor": "0x6b3df692"
+    },
+    {
+      "codigo": "ConcentrationExceeded",
+      "titulo": "Limite de recebimento",
+      "explicacao": "A quantidade ultrapassaria o limite de saldo permitido para esta operação.",
+      "acao_sugerida": "Tente uma quantidade menor ou consulte as regras do ativo.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "ConcentrationExceeded(uint256,uint256)",
+      "seletor": "0xf82fc6b7"
+    },
+    {
+      "codigo": "EffectiveFeeTooHigh",
+      "titulo": "Tarifa arredondada ultrapassa 2%",
+      "explicacao": "Em centavos, a tarifa calculada ultrapassa 2% do valor bruto da negociação.",
+      "acao_sugerida": "Revise o valor da operação ou consulte a tarifa atualizada.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "EffectiveFeeTooHigh(uint256,uint256)",
+      "seletor": "0xdd7e2651"
+    },
+    {
+      "codigo": "FeeAboveMax",
+      "titulo": "Tarifa acima do limite da proposta",
+      "explicacao": "A tarifa atual ultrapassa o limite aceito na proposta.",
+      "acao_sugerida": "Confira o custo atualizado e, se houver interesse, peça uma nova proposta.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "FeeAboveMax(uint256,uint256)",
+      "seletor": "0x7b7d1b03"
+    },
+    {
+      "codigo": "FeeRecipientChanged",
+      "titulo": "Tesouraria da cotação mudou",
+      "explicacao": "O endereço que recebe a tarifa mudou desde a cotação.",
+      "acao_sugerida": "Atualize o mercado e confirme a nova tesouraria antes de enviar uma proposta.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "FeeRecipientChanged(address,address)",
+      "seletor": "0x0bc21fe5"
+    },
+    {
+      "codigo": "FeeRecipientIsParty",
+      "titulo": "Conflito no recebimento da tarifa",
+      "explicacao": "O mercado exige que a tarifa seja destinada a uma carteira distinta das partes da negociação.",
+      "acao_sugerida": "Peça ao gestor que confira a configuração de recebimento da tarifa.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "FeeRecipientIsParty()",
+      "seletor": "0xd30eac39"
+    },
+    {
+      "codigo": "FeeTooHigh",
+      "titulo": "Tarifa acima do limite do mercado",
+      "explicacao": "A configuração da tarifa ultrapassa o teto de 2% permitido pelo mercado.",
+      "acao_sugerida": "Ajuste a porcentagem da tarifa.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "FeeTooHigh(uint16,uint16)",
+      "seletor": "0x3c057d7b"
+    },
+    {
+      "codigo": "FutureAttestation",
+      "titulo": "Data da comprovação está no futuro",
+      "explicacao": "A data informada é posterior ao horário da rede no momento do envio.",
+      "acao_sugerida": "Confira a data de referência da reserva antes de assinar novamente.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "FutureAttestation(uint64,uint256)",
+      "seletor": "0x1dc58381"
+    },
+    {
+      "codigo": "FutureRedeemedMark",
+      "titulo": "Total de resgates incompatível",
+      "explicacao": "A comprovação indica mais resgates do que o ativo registrou até o momento.",
+      "acao_sugerida": "Refaça o levantamento com o total registrado no instante de referência.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "FutureRedeemedMark(uint256,uint256)",
+      "seletor": "0x8cd199cb"
+    },
+    {
+      "codigo": "InsufficientBalance",
+      "titulo": "Saldo insuficiente para a operação",
+      "explicacao": "A quantidade solicitada excede o saldo disponível para esta operação.",
+      "acao_sugerida": "Se a carteira de envio for sua, confira o saldo e ajuste a quantidade.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "InsufficientBalance(uint256,uint256)",
+      "seletor": "0xcf479181"
+    },
+    {
+      "codigo": "InsufficientCoverage",
+      "titulo": "Lastro insuficiente para a emissão",
+      "explicacao": "A reserva disponível não cobre o total exigido após a emissão solicitada.",
+      "acao_sugerida": "Peça ao custodiante que confira a reserva antes de solicitar nova emissão.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "InsufficientCoverage(uint256,uint256)",
+      "seletor": "0xce3625b3"
+    },
+    {
+      "codigo": "InvalidAddress",
+      "titulo": "Endereço inválido",
+      "explicacao": "Um endereço informado não pode ser usado nesta operação.",
+      "acao_sugerida": "Confira o endereço exigido para a operação.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidAddress()",
+      "seletor": "0xe6c4247b"
+    },
+    {
+      "codigo": "InvalidAsset",
+      "titulo": "Ativo incompatível com o mercado",
+      "explicacao": "O ativo informado não atende aos requisitos para entrar na lista do mercado.",
+      "acao_sugerida": "Confira a moeda e o registro de elegibilidade usados pelo mercado.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidAsset(address)",
+      "seletor": "0x6f79c78a"
+    },
+    {
+      "codigo": "InvalidCoverage",
+      "titulo": "Exigência de lastro fora do intervalo",
+      "explicacao": "A exigência de lastro configurada deve ficar entre 100% e 300%.",
+      "acao_sugerida": "Ajuste a porcentagem de cobertura exigida.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidCoverage(uint256)",
+      "seletor": "0x2340cc3a"
+    },
+    {
+      "codigo": "InvalidExpiry",
+      "titulo": "Prazo inválido",
+      "explicacao": "O prazo informado precisa estar no futuro e dentro do limite desta operação.",
+      "acao_sugerida": "Ajuste o prazo e confira o limite aplicável na tela da operação.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidExpiry(uint64)",
+      "seletor": "0x5e23ca68"
+    },
+    {
+      "codigo": "InvalidPaymentToken",
+      "titulo": "Moeda de pagamento inválida",
+      "explicacao": "O mercado exige o contrato de BRL fictício do projeto para o pagamento.",
+      "acao_sugerida": "Confira o contrato de BRL fictício na configuração do mercado.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidPaymentToken(address)",
+      "seletor": "0x4e34486d"
+    },
+    {
+      "codigo": "InvalidPolicy",
+      "titulo": "Regra do ativo inválida",
+      "explicacao": "A configuração exige pelo menos um grupo permitido e carência de até 730 dias.",
+      "acao_sugerida": "Revise o grupo permitido e a duração da carência.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidPolicy()",
+      "seletor": "0xd06b96b1"
+    },
+    {
+      "codigo": "InvalidSignature",
+      "titulo": "Assinatura da comprovação inválida",
+      "explicacao": "A assinatura apresentada não pôde ser lida ou verificada no formato esperado.",
+      "acao_sugerida": "Confira a rede, os dados da comprovação e a assinatura antes de reenviar.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidSignature()",
+      "seletor": "0x8baa579f"
+    },
+    {
+      "codigo": "InvalidToken",
+      "titulo": "Ativo inválido para comprovação de lastro",
+      "explicacao": "O endereço informado não aponta para um contrato de ativo.",
+      "acao_sugerida": "Confira o endereço da moeda à qual a reserva se refere.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidToken(address)",
+      "seletor": "0x961c9a4f"
+    },
+    {
+      "codigo": "InvalidWallet",
+      "titulo": "Carteira inválida",
+      "explicacao": "O registro precisa de um endereço de carteira válido.",
+      "acao_sugerida": "Confira o endereço a registrar.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "InvalidWallet()",
+      "seletor": "0x23455ba1"
+    },
+    {
+      "codigo": "JurisdictionDenied",
+      "titulo": "Operação fora das regras do ativo",
+      "explicacao": "As regras deste ativo não permitem a operação entre as carteiras indicadas.",
+      "acao_sugerida": "Consulte as regras do ativo e os requisitos para sua própria carteira.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "JurisdictionDenied(address)",
+      "seletor": "0x7f95bd68"
+    },
+    {
+      "codigo": "LegNotDelivered",
+      "titulo": "Transferência da negociação não concluída",
+      "explicacao": "O mercado não confirmou a entrega exata de um dos valores da negociação e a liquidação foi cancelada.",
+      "acao_sugerida": "Consulte o gestor para verificar o funcionamento do ativo antes de tentar novamente.",
+      "quem_resolve": "sistema",
+      "severidade": "bloqueio",
+      "assinatura": "LegNotDelivered(uint8)",
+      "seletor": "0xc6798f75"
+    },
+    {
+      "codigo": "LockupActive",
+      "titulo": "Parte do saldo está em carência",
+      "explicacao": "A quantidade solicitada ultrapassa o saldo que já pode ser movimentado.",
+      "acao_sugerida": "Se a carteira de envio for sua, confira o saldo liberado e ajuste a quantidade ou aguarde.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "LockupActive(uint256,uint256)",
+      "seletor": "0x8a215504"
+    },
+    {
+      "codigo": "MarketCredentialNotExcluded",
+      "titulo": "Mercado ainda não está reservado para liquidação",
+      "explicacao": "O endereço do mercado precisa estar excluído permanentemente do registro de elegibilidade.",
+      "acao_sugerida": "Confira a configuração do registro antes de habilitar ativos.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "MarketCredentialNotExcluded()",
+      "seletor": "0x520dee4b"
+    },
+    {
+      "codigo": "MarketIsPaused",
+      "titulo": "Mercado temporariamente pausado",
+      "explicacao": "O mercado suspendeu a publicação de ofertas, o envio de propostas e o aceite.",
+      "acao_sugerida": "Consulte o gestor sobre a retomada. O cancelamento continua disponível para ordens abertas.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "MarketIsPaused()",
+      "seletor": "0x741df939"
+    },
+    {
+      "codigo": "NonMonotonicIssuedAt",
+      "titulo": "Comprovação anterior ao último registro",
+      "explicacao": "O levantamento da reserva é anterior ao do último registro deste ativo.",
+      "acao_sugerida": "Faça um levantamento atualizado e envie uma nova comprovação.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "NonMonotonicIssuedAt(uint64,uint64)",
+      "seletor": "0x49dbdec4"
+    },
+    {
+      "codigo": "NonzeroMarketBalance",
+      "titulo": "Mercado com saldo de ativo",
+      "explicacao": "A configuração exige saldo zero do ativo no endereço do mercado.",
+      "acao_sugerida": "Concilie o saldo e verifique a configuração com o gestor antes de habilitar o ativo.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "NonzeroMarketBalance(address)",
+      "seletor": "0xbeb54bb6"
+    },
+    {
+      "codigo": "NotBuyer",
+      "titulo": "Operação reservada ao comprador",
+      "explicacao": "Somente a carteira que enviou a proposta pode realizar esta ação.",
+      "acao_sugerida": "Se a proposta for sua, confira qual carteira está conectada.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "NotBuyer(uint256)",
+      "seletor": "0x09b4c33d"
+    },
+    {
+      "codigo": "NotSeller",
+      "titulo": "Operação reservada ao vendedor",
+      "explicacao": "Somente a carteira que publicou a oferta pode realizar esta ação.",
+      "acao_sugerida": "Se a oferta for sua, confira qual carteira está conectada.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "NotSeller(uint256)",
+      "seletor": "0xa7e67778"
+    },
+    {
+      "codigo": "OfferNotOpen",
+      "titulo": "Oferta indisponível",
+      "explicacao": "A oferta não está aberta para esta operação.",
+      "acao_sugerida": "Atualize a lista para consultar ofertas abertas.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "OfferNotOpen(uint256,uint8)",
+      "seletor": "0x0d31c719"
+    },
+    {
+      "codigo": "OfferTermsMismatch",
+      "titulo": "Dados da oferta divergentes",
+      "explicacao": "A oferta registrada não corresponde aos termos usados nesta operação.",
+      "acao_sugerida": "Recarregue a oferta e revise os termos antes de confirmar.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "OfferTermsMismatch(bytes32,bytes32)",
+      "seletor": "0x778cfe40"
+    },
+    {
+      "codigo": "PolicyHashChanged",
+      "titulo": "Conteúdo da política mudou",
+      "explicacao": "Os parâmetros atuais de uma política diferem daqueles confirmados na operação.",
+      "acao_sugerida": "Atualize o mercado e confira as políticas antes de enviar uma nova proposta.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "PolicyHashChanged(address,bytes32,bytes32)",
+      "seletor": "0xe68e49f4"
+    },
+    {
+      "codigo": "PolicyVersionChanged",
+      "titulo": "Regras do ativo foram atualizadas",
+      "explicacao": "A versão atual de uma das políticas difere da versão esperada na operação.",
+      "acao_sugerida": "Confira as regras vigentes e use uma nova proposta.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "PolicyVersionChanged(address,uint32,uint32)",
+      "seletor": "0x9432f287"
+    },
+    {
+      "codigo": "PriceBelowAsk",
+      "titulo": "Preço abaixo do mínimo da oferta",
+      "explicacao": "O preço proposto ficou abaixo do mínimo aceito para esta oferta.",
+      "acao_sugerida": "Revise o preço na tela da oferta antes de fazer nova proposta.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "PriceBelowAsk(uint256,uint256)",
+      "seletor": "0xc6759bd9"
+    },
+    {
+      "codigo": "ProposalNotOpen",
+      "titulo": "Proposta indisponível",
+      "explicacao": "A proposta não está aberta para esta operação.",
+      "acao_sugerida": "Atualize a lista para consultar propostas disponíveis.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "ProposalNotOpen(uint256,uint8)",
+      "seletor": "0x52509ccc"
+    },
+    {
+      "codigo": "ProposalTermsMismatch",
+      "titulo": "Dados da proposta divergentes",
+      "explicacao": "A proposta registrada não corresponde aos termos usados nesta operação.",
+      "acao_sugerida": "Recarregue a proposta e revise os termos antes de confirmar.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "ProposalTermsMismatch(bytes32,bytes32)",
+      "seletor": "0x0c827c80"
+    },
+    {
+      "codigo": "ReserveNotConfigured",
+      "titulo": "Consulta de lastro indisponível",
+      "explicacao": "A emissão está bloqueada até que o ativo tenha uma fonte de informação sobre o lastro.",
+      "acao_sugerida": "Peça ao gestor que configure o serviço de consulta de lastro.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "ReserveNotConfigured()",
+      "seletor": "0xfe4e73a6"
+    },
+    {
+      "codigo": "ReserveStale",
+      "titulo": "Comprovação de lastro sem validade",
+      "explicacao": "A emissão exige uma comprovação de lastro vigente.",
+      "acao_sugerida": "Peça ao custodiante que publique uma comprovação válida.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "ReserveStale(uint64,uint256)",
+      "seletor": "0x492974ad"
+    },
+    {
+      "codigo": "SelfTrade",
+      "titulo": "Negociação com a mesma carteira",
+      "explicacao": "A mesma carteira não pode comprar e vender nesta negociação.",
+      "acao_sugerida": "Selecione outra oferta disponível.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "SelfTrade()",
+      "seletor": "0xd68a1e65"
+    },
+    {
+      "codigo": "SequenceGapTooLarge",
+      "titulo": "Salto excessivo na numeração",
+      "explicacao": "A numeração da comprovação está longe demais do último registro.",
+      "acao_sugerida": "Confira o último número registrado e use uma sequência dentro do limite.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "SequenceGapTooLarge(uint64,uint64)",
+      "seletor": "0x1b0d6d9e"
+    },
+    {
+      "codigo": "SettlementBlocked",
+      "titulo": "Liquidação bloqueada",
+      "explicacao": "Ao menos uma das transferências necessárias não pode ser realizada nas condições atuais.",
+      "acao_sugerida": "Confira o saldo, a habilitação e as permissões da sua própria carteira. Se persistir, consulte o gestor.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "SettlementBlocked(uint8,uint8)",
+      "seletor": "0x813f52be"
+    },
+    {
+      "codigo": "StaleSequence",
+      "titulo": "Comprovação já superada",
+      "explicacao": "A numeração informada não avança em relação ao último registro do ativo.",
+      "acao_sugerida": "Confira a última numeração registrada e prepare uma comprovação atualizada.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "StaleSequence(uint64,uint64)",
+      "seletor": "0xa2fc8fec"
+    },
+    {
+      "codigo": "SupplyLimit",
+      "titulo": "Limite total de emissão",
+      "explicacao": "A emissão ultrapassaria o maior total de unidades que o ativo pode registrar.",
+      "acao_sugerida": "Revise a quantidade a emitir.",
+      "quem_resolve": "emissor",
+      "severidade": "bloqueio",
+      "assinatura": "SupplyLimit()",
+      "seletor": "0xaca5f518"
+    },
+    {
+      "codigo": "TokenPaused",
+      "titulo": "Ativo temporariamente pausado",
+      "explicacao": "O ativo está com as movimentações desta operação suspensas.",
+      "acao_sugerida": "Consulte o gestor sobre a retomada.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "TokenPaused()",
+      "seletor": "0xe7792495"
+    },
+    {
+      "codigo": "UnauthorizedAttestor",
+      "titulo": "Assinatura sem autorização",
+      "explicacao": "A carteira que assinou a comprovação não tem permissão para atestar a reserva.",
+      "acao_sugerida": "Peça ao custodiante uma comprovação assinada por uma carteira autorizada.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "UnauthorizedAttestor(address)",
+      "seletor": "0x6c6f5750"
+    },
+    {
+      "codigo": "UnknownOffer",
+      "titulo": "Oferta não encontrada",
+      "explicacao": "O mercado não encontrou a oferta solicitada.",
+      "acao_sugerida": "Atualize a lista e escolha uma oferta disponível.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "UnknownOffer(uint256)",
+      "seletor": "0x1021ae22"
+    },
+    {
+      "codigo": "UnknownProposal",
+      "titulo": "Proposta não encontrada",
+      "explicacao": "O mercado não encontrou a proposta solicitada.",
+      "acao_sugerida": "Atualize a lista e confira a proposta selecionada.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "UnknownProposal(uint256)",
+      "seletor": "0x28e0cf5a"
+    },
+    {
+      "codigo": "ValidityTooLong",
+      "titulo": "Validade da comprovação acima do limite",
+      "explicacao": "A validade informada ultrapassa os sete dias permitidos a partir do levantamento.",
+      "acao_sugerida": "Ajuste o vencimento e assine novamente a comprovação.",
+      "quem_resolve": "custodiante",
+      "severidade": "bloqueio",
+      "assinatura": "ValidityTooLong(uint64,uint64)",
+      "seletor": "0x44c3dd82"
+    },
+    {
+      "codigo": "WalletNotApproved",
+      "titulo": "Carteira sem habilitação para a operação",
+      "explicacao": "Uma das carteiras envolvidas não está habilitada para esta operação.",
+      "acao_sugerida": "Confira a habilitação da sua própria carteira ou consulte o gestor.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "WalletNotApproved(address)",
+      "seletor": "0x46c62cd3"
+    },
+    {
+      "codigo": "WalletPermanentlyExcludedFromIdentity",
+      "titulo": "Endereço reservado sem credencial",
+      "explicacao": "O registro impede a emissão de credenciais para este endereço.",
+      "acao_sugerida": "Confira o endereço informado e use a carteira elegível da operação.",
+      "quem_resolve": "gestor",
+      "severidade": "bloqueio",
+      "assinatura": "WalletPermanentlyExcludedFromIdentity(address)",
+      "seletor": "0xa7076420"
+    },
+    {
+      "codigo": "ZeroIssue",
+      "titulo": "Quantidade de emissão zerada",
+      "explicacao": "A emissão precisa de uma quantidade maior que zero.",
+      "acao_sugerida": "Informe uma quantidade positiva.",
+      "quem_resolve": "emissor",
+      "severidade": "bloqueio",
+      "assinatura": "ZeroIssue()",
+      "seletor": "0xe66d6596"
+    },
+    {
+      "codigo": "ZeroPrice",
+      "titulo": "Preço zerado",
+      "explicacao": "A oferta precisa ter um preço maior que zero.",
+      "acao_sugerida": "Informe o preço mínimo por unidade.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "ZeroPrice()",
+      "seletor": "0x4dfba023"
+    },
+    {
+      "codigo": "ZeroQuantity",
+      "titulo": "Quantidade zerada",
+      "explicacao": "A oferta precisa ter uma quantidade maior que zero.",
+      "acao_sugerida": "Informe a quantidade que deseja vender.",
+      "quem_resolve": "investidor",
+      "severidade": "bloqueio",
+      "assinatura": "ZeroQuantity()",
+      "seletor": "0xf4f5b733"
+    }
+  ]
+}

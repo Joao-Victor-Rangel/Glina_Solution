@@ -58,4 +58,33 @@ Papeis invertidos: o Codex CLI 0.172.0 implementou (`codex exec -s workspace-wri
 - R09 Digital Twin (`feat/r09-twin`): reexecucao 142 passed; a rodada padrao (145 s) reproduziu os 5 CSV byte a byte.
   - Resultado (sintetico): a tarifa que maximiza a margem na calibracao (12%, teto da grade) elimina o P2P e C reproduz A; B (1%) perde R$ 2.377 de margem por trajetoria e ganha R$ 3.130 de utilidade dos usuarios.
   - Pontos de revisao para decisao humana: (1) o objetivo de C e so a margem da instituicao no horizonte simulado, sem valor de vida do cliente novo, o que favorece suprimir o P2P; (2) a grade para em 12%, que e a solucao de canto; (3) uma variante de C com objetivo de bem-estar ou restricao de volume minimo P2P mudaria a conclusao. Nada foi forcado a favor de C.
-- Observacao de ambiente: o sandbox do Codex deixou `%TEMP%\pytest-of-<usuario>` com ACL restrita; rodar pytest com `--basetemp` proprio evita o erro de permissao (nao e defeito do codigo).
+- Observacao de ambiente (rodada anterior): o sandbox do Codex deixou `%TEMP%\pytest-of-<usuario>` com ACL restrita; rodar pytest com `--basetemp` proprio evita o erro de permissao (nao e defeito do codigo).
+
+## Auditoria de seguranca SEC-1 (Codex, somente leitura) — 28/11/2026
+
+- Prompt: `docs/reviews/prompt-security-audit.md`; parecer: `docs/reviews/codex-security-audit.md` (commit auditado `e6bcd6e`; Codex reexecutou 176 testes).
+- Triagem do Claude (contraexemplos conferidos contra o codigo):
+
+| Sev. | Achado | Decisao | Encaminhamento |
+|---|---|---|---|
+| Alta | Mercado confia no `balanceOf` do proprio token para provar a entrega; token adversarial listado (ou BRL adversarial no construtor) falsifica os deltas | aceito (pressupoe admin listar token ruim, mas o mercado nao deve depender disso) | correcao: aceitar so tokens do projeto (lista imutavel no deploy ou codehash esperado + mesmo `IdentityRegistry`), checagem no deploy |
+| Media | Tesouraria e versoes de politica escolhidas na inclusao da proposta, nao no que o comprador viu | aceito | correcao: comprador passa tesouraria e compromissos de politica esperados no calldata de `submitProposal`; reverte se mudou |
+| Media | Recredenciar o mesmo endereco reativa allowances antigas | aceito como risco operacional | procedimento: recuperacao migra para endereco novo; avaliar "geracao de credencial" no token |
+| Media | Renuncia do ultimo admin raiz congela a rotacao de papeis | aceito como risco de governanca | deploy com multisig/transferencia em duas etapas; `check-deploy` verifica a matriz de papeis |
+| Media (suspeita) | Marca de resgate x pagamento pendente; duas moedas iguais sobre a mesma reserva | dependem do servico de atestacao | documentar o procedimento do atestador (fotografia apos liquidacao; reserva segregada por contrato) |
+| Baixa | Mesma versao de politica com parametros diferentes sob reorg | aceito | correcao: incluir hash do conteudo da politica no `termsHash` |
+| Baixa | Mercado pode receber saldo por transferencia direta se credenciado | aceito | `check-deploy` garante mercado sem credencial; opcional bloquear no token |
+| Info | Contador cumulativo de resgates no limite de uint256 | mantido | dominio de negocio limitado; documentado |
+
+- As correcoes de contrato ficam para a rodada FIX-1 (pendente), depois de integrar deploy/CI e verificacao formal (que modelam o codigo atual).
+
+## Rodadas Codex-build-2, FORMAL-1, CVL-1 e CVL-2 — 28/11/2026
+
+- R05 web (`feat/r05-web`): Codex implementou; Claude reexecutou typecheck, 47 testes vitest, `next build`, 61 testes da API e testou no navegador o bloqueio com explicacao antes da assinatura. Corrigido rotulo sem acento.
+- Infra (`feat/infra-deploy-ci`): plano de integracao, `.env.example`, Ignition, smoke R02 local (sucesso e revert minerado na chain 31337), check de papeis, CI/nightly/deploy manual, Railway. Nada implantado; Sepolia so com `--confirm-sepolia` e chaves no keystore.
+- FORMAL-1 (`feat/formal-verification`): modelo Z3 indutivo (812 checagens: provas por `unsat` da negacao, nao vacuidade e mutacoes por `sat`), perfil de fuzz `deep` (10.000 execucoes, 256x100), 180 testes Solidity. Achado baixo: tarifa minima de 1 centavo = 100% de um bruto de 1 centavo.
+- CVL-1: specs Certora dos 5 contratos; 11/11 confs compilam e tipam localmente (`--compilation_steps_only`), nada enviado a nuvem.
+- Revisao cruzada: Claude (`docs/reviews/claude-certora-review.md`, C1-C6) e sessao independente do Codex (`docs/reviews/codex-certora-crossreview.md`, 18 itens; varios altos: rollback sem falha tardia, debito de allowance, separacao de papeis, pre-estado espurio, pausa/expiracao/cancelamento sem referencia).
+- CVL-2: 18 de 24 itens incorporados, 6 parciais (dependem do Prover ou da FIX-1); 14/14 confs compilam localmente (6 cenas, 8 variantes de cobertura). A primeira sessao foi interrompida pelo filtro automatico de ciberseguranca da OpenAI; retomada com redacao neutra a partir do estado parcial.
+- Status honesto: nenhuma regra CVL foi verificada pelo Prover (acesso Certora pendente e possivel custo). Rotulo maximo: `compila-local`.
+- Integracao: conflitos em `.gitignore` e `hardhat.config.ts` resolvidos (perfis `default`/`deep`; nightly usa `--test-profile deep`). Varredura de segredos ganhou lista explicita de constantes publicas (sementes, slot ERC-7201, topico de evento).

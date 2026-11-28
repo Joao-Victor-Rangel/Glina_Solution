@@ -1,6 +1,6 @@
 # R08 — Eficiência de gas
 
-- Commit base do checkout, obtido por `git rev-parse HEAD` em tempo de execução: `5c2b967040f95ac69643fb9f8494d4d8404b3819`. Os benchmarks são executados sobre os arquivos presentes no checkout.
+- Commit base do checkout, obtido por `git rev-parse HEAD` em tempo de execução: `290ddae0037c64dd7263bd64f93c06889adc5ac8`. Os benchmarks são executados sobre os arquivos presentes no checkout.
 - Hardhat 3.23.0, OpenZeppelin Contracts 5.6.1, Node v24.18.0.
 - Solc 0.8.28+commit.7893614a, otimizador ativo, `runs = 200`, alvo EVM `cancun`. Configuração lida dos artefatos do benchmark.
 - Reprodução em `contracts/` com `npx hardhat test solidity` e `npm run gas`. O script roda a suíte inteira pelo CLI local do Hardhat e requer o compilador no cache. A saída integral dessa execução está abaixo.
@@ -21,64 +21,64 @@ O mercado reutiliza a configuração do cenário R03, com EUR/BRL sem teto e sem
 
 | Operação | Estado inicial | Gas | Baseline OZ | Diferença (gas) | Diferença (%) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| RestrictedShare.transfer | Destino zerado | 56.069 | transfer (32.942) | +23.127 | +70,21% |
-| RestrictedShare.transfer | Destino com saldo | 38.969 | transfer (15.842) | +23.127 | +145,99% |
-| RestrictedShare.transferFrom | Destino zerado | 61.827 | transferFrom (38.602) | +23.225 | +60,17% |
-| RestrictedShare.transferFrom | Destino com saldo | 44.727 | transferFrom (21.502) | +23.225 | +108,01% |
-| RestrictedShare.issue | Destino zerado | 98.037 | mint (32.553) | +65.484 | +201,16% |
-| RestrictedShare.issue | Destino com saldo | 43.777 | mint (15.453) | +28.324 | +183,29% |
-| RestrictedShare.redeem | Parcial | 25.224 | burn (15.556) | +9.668 | +62,15% |
-| RestrictedShare.redeem | Integral | 25.224 | burn (15.556) | +9.668 | +62,15% |
+| RestrictedShare.transfer | Destino zerado | 62.875 | transfer (32.942) | +29.933 | +90,87% |
+| RestrictedShare.transfer | Destino com saldo | 45.775 | transfer (15.842) | +29.933 | +188,95% |
+| RestrictedShare.transferFrom | Destino zerado | 77.421 | transferFrom (38.602) | +38.819 | +100,56% |
+| RestrictedShare.transferFrom | Destino com saldo | 60.321 | transferFrom (21.502) | +38.819 | +180,54% |
+| RestrictedShare.issue | Destino zerado | 102.451 | mint (32.553) | +69.898 | +214,72% |
+| RestrictedShare.issue | Destino com saldo | 48.191 | mint (15.453) | +32.738 | +211,86% |
+| RestrictedShare.redeem | Parcial | 25.246 | burn (15.556) | +9.690 | +62,29% |
+| RestrictedShare.redeem | Integral | 25.246 | burn (15.556) | +9.690 | +62,29% |
 | RestrictedShare.setPolicy | Atualização | 28.113 | — | — | — |
-| RestrictedShare.canTransfer | Destino zerado | 30.722 | — | — | — |
-| RestrictedShare.canTransfer | Destino com saldo | 30.722 | — | — | — |
-| RestrictedShare.canTransferFrom | Destino zerado | 33.225 | — | — | — |
-| RestrictedShare.canTransferFrom | Destino com saldo | 33.225 | — | — | — |
-| RestrictedShare.canIssue | Destino zerado | 21.641 | — | — | — |
-| RestrictedShare.canIssue | Destino com saldo | 21.641 | — | — | — |
-| TokenizedCurrency.transfer | Destino zerado | 56.090 | transfer (32.942) | +23.148 | +70,27% |
-| TokenizedCurrency.transfer | Destino com saldo | 38.990 | transfer (15.842) | +23.148 | +146,12% |
-| TokenizedCurrency.transferFrom | Destino zerado | 61.864 | transferFrom (38.603) | +23.261 | +60,26% |
-| TokenizedCurrency.transferFrom | Destino com saldo | 44.764 | transferFrom (21.503) | +23.261 | +108,18% |
-| TokenizedCurrency.issue | Destino zerado | 116.722 | mint (32.553) | +84.169 | +258,56% |
-| TokenizedCurrency.issue | Destino com saldo | 62.462 | mint (15.453) | +47.009 | +304,21% |
-| TokenizedCurrency.redeem | Parcial | 47.429 | burn (15.556) | +31.873 | +204,89% |
-| TokenizedCurrency.redeem | Integral | 47.429 | burn (15.556) | +31.873 | +204,89% |
+| RestrictedShare.canTransfer | Destino zerado | 37.506 | — | — | — |
+| RestrictedShare.canTransfer | Destino com saldo | 37.506 | — | — | — |
+| RestrictedShare.canTransferFrom | Destino zerado | 48.735 | — | — | — |
+| RestrictedShare.canTransferFrom | Destino com saldo | 48.735 | — | — | — |
+| RestrictedShare.canIssue | Destino zerado | 26.055 | — | — | — |
+| RestrictedShare.canIssue | Destino com saldo | 26.055 | — | — | — |
+| TokenizedCurrency.transfer | Destino zerado | 62.874 | transfer (32.942) | +29.932 | +90,86% |
+| TokenizedCurrency.transfer | Destino com saldo | 45.774 | transfer (15.842) | +29.932 | +188,94% |
+| TokenizedCurrency.transferFrom | Destino zerado | 77.458 | transferFrom (38.603) | +38.855 | +100,65% |
+| TokenizedCurrency.transferFrom | Destino com saldo | 60.358 | transferFrom (21.503) | +38.855 | +180,70% |
+| TokenizedCurrency.issue | Destino zerado | 121.147 | mint (32.553) | +88.594 | +272,15% |
+| TokenizedCurrency.issue | Destino com saldo | 66.887 | mint (15.453) | +51.434 | +332,84% |
+| TokenizedCurrency.redeem | Parcial | 47.451 | burn (15.556) | +31.895 | +205,03% |
+| TokenizedCurrency.redeem | Integral | 47.451 | burn (15.556) | +31.895 | +205,03% |
 | TokenizedCurrency.setPolicy | Atualização | 28.142 | — | — | — |
-| TokenizedCurrency.canTransfer | Destino zerado | 30.762 | — | — | — |
-| TokenizedCurrency.canTransfer | Destino com saldo | 30.762 | — | — | — |
-| TokenizedCurrency.canTransferFrom | Destino zerado | 33.318 | — | — | — |
-| TokenizedCurrency.canTransferFrom | Destino com saldo | 33.318 | — | — | — |
-| TokenizedCurrency.canIssue | Destino zerado | 40.068 | — | — | — |
-| TokenizedCurrency.canIssue | Destino com saldo | 40.068 | — | — | — |
+| TokenizedCurrency.canTransfer | Destino zerado | 37.546 | — | — | — |
+| TokenizedCurrency.canTransfer | Destino com saldo | 37.546 | — | — | — |
+| TokenizedCurrency.canTransferFrom | Destino zerado | 48.828 | — | — | — |
+| TokenizedCurrency.canTransferFrom | Destino com saldo | 48.828 | — | — | — |
+| TokenizedCurrency.canIssue | Destino zerado | 44.471 | — | — | — |
+| TokenizedCurrency.canIssue | Destino com saldo | 44.471 | — | — | — |
 
 ## Registro, oráculo e mercado
 
 | Operação | Estado inicial | Gas | Baseline OZ | Diferença (gas) | Diferença (%) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| IdentityRegistry.issue | Nova credencial | 30.038 | — | — | — |
-| IdentityRegistry.issue | Renovação | 12.938 | — | — | — |
-| IdentityRegistry.revoke | Credencial presente | 11.858 | — | — | — |
-| IdentityRegistry.revoke | Credencial ausente | 9.058 | — | — | — |
-| ReserveOracle.submit | Primeira atestação | 78.248 | — | — | — |
-| ReserveOracle.submit | Renovação | 44.048 | — | — | — |
-| SecondaryMarket.postOffer | Primeira oferta | 110.945 | — | — | — |
-| SecondaryMarket.postOffer | Contador existente | 93.845 | — | — | — |
-| SecondaryMarket.submitProposal | Primeira proposta | 149.364 | — | — | — |
-| SecondaryMarket.submitProposal | Contador existente | 132.264 | — | — | — |
-| Três transferFrom de moedas com guardas | Três destinos zerados | 154.958 | 3× transferFrom OZ (107.379) | +47.579 | +44,31% |
-| SecondaryMarket.acceptProposal | Três destinos zerados | 239.663 | 3× transferFrom OZ (107.379) | +132.284 | +123,19% |
-| Três transferFrom de moedas com guardas | Três destinos com saldo | 103.658 | 3× transferFrom OZ (56.079) | +47.579 | +84,84% |
-| SecondaryMarket.acceptProposal | Três destinos com saldo | 188.363 | 3× transferFrom OZ (56.079) | +132.284 | +235,89% |
+| IdentityRegistry.issue | Nova credencial | 34.717 | — | — | — |
+| IdentityRegistry.issue | Renovação | 15.402 | — | — | — |
+| IdentityRegistry.revoke | Credencial presente | 36.629 | — | — | — |
+| IdentityRegistry.revoke | Credencial ausente | 33.829 | — | — | — |
+| ReserveOracle.submit | Primeira atestação | 78.281 | — | — | — |
+| ReserveOracle.submit | Renovação | 44.081 | — | — | — |
+| SecondaryMarket.postOffer | Primeira oferta | 113.118 | — | — | — |
+| SecondaryMarket.postOffer | Contador existente | 96.018 | — | — | — |
+| SecondaryMarket.submitProposal | Primeira proposta | 212.502 | — | — | — |
+| SecondaryMarket.submitProposal | Contador existente | 195.402 | — | — | — |
+| Três transferFrom de moedas com guardas | Três destinos zerados | 185.740 | 3× transferFrom OZ (107.379) | +78.361 | +72,98% |
+| SecondaryMarket.acceptProposal | Três destinos zerados | 295.358 | 3× transferFrom OZ (107.379) | +187.979 | +175,06% |
+| Três transferFrom de moedas com guardas | Três destinos com saldo | 134.440 | 3× transferFrom OZ (56.079) | +78.361 | +139,73% |
+| SecondaryMarket.acceptProposal | Três destinos com saldo | 244.058 | 3× transferFrom OZ (56.079) | +187.979 | +335,20% |
 
 ## De onde vem o custo
 
 - **Transferências e views.** Pausa, até duas consultas ao registro por carteira (verificação/validade e grupo), máscara de grupos, saldo do remetente, leitura da trava e teto do destinatário. A delegação também lê allowance na view e a atualiza na execução.
-- **Emissão.** O delta sobre `mint` reúne o papel de emissor, elegibilidade do destinatário, folga do supply, teto, gravação da trava e evento `Issued`. No cenário com saldo, a moeda consome 18.685 gas a mais que a cota na emissão e 18.427 na view `canIssue`. O caminho adicional lê o oráculo e seus slots de reserva, confere validade e calcula cobertura usando o supply e o contador de resgates. A diferença entre os contratos também inclui despacho e código gerado.
+- **Emissão.** O delta sobre `mint` reúne o papel de emissor, elegibilidade do destinatário, folga do supply, teto, gravação da trava e evento `Issued`. No cenário com saldo, a moeda consome 18.696 gas a mais que a cota na emissão e 18.416 na view `canIssue`. O caminho adicional lê o oráculo e seus slots de reserva, confere validade e calcula cobertura usando o supply e o contador de resgates. A diferença entre os contratos também inclui despacho e código gerado.
 - **Resgate.** Papel de resgatador, ajuste da trava e evento `Redeemed`. O contador de resgates da moeda passa de zero a positivo. No resgate parcial, a moeda consome 22.205 gas a mais que a cota, incluindo diferenças de código gerado.
 - **Política e registro.** `setPolicy` checa o papel e os parâmetros, grava a política, incrementa a versão e emite evento. No registro, o papel de registrador, a validação de validade, o slot empacotado e os eventos determinam o custo. Revogar um slot preenchido e um slot já zerado são escritas diferentes.
 - **Oráculo.** A submissão inclui hash EIP-712, recuperação da assinatura, papel do atestador, validade e sequência, consultas ao token, cálculo de cobertura e gravações do registro. O cenário mede atestação válida e coberta. A renovação muda o valor da reserva e os metadados, com marca de resgates zero em ambos os casos.
-- **Mercado.** Oferta e proposta pagam pelos registros, contadores, hashes e eventos. A proposta lê versões de política. O delta de `acceptProposal` sobre OZ agrega guardas dos tokens, pré-validação, proteção de reentrância, conferência dos deltas de saldo, consumo das ordens e evento. No cenário com saldos existentes, o aceite custa 84.705 gas a mais que as três transferências isoladas das moedas com guardas. Esse é um delta líquido entre caminhos, pois a pré-validação do mercado aquece acessos usados na transferência.
+- **Mercado.** Oferta e proposta pagam pelos registros, contadores, hashes e eventos. A proposta lê versões de política. O delta de `acceptProposal` sobre OZ agrega guardas dos tokens, pré-validação, proteção de reentrância, conferência dos deltas de saldo, consumo das ordens e evento. No cenário com saldos existentes, o aceite custa 109.618 gas a mais que as três transferências isoladas das moedas com guardas. Esse é um delta líquido entre caminhos, pois a pré-validação do mercado aquece acessos usados na transferência.
 
 ## Otimização proposta
 
@@ -88,113 +88,140 @@ Esta rodada mede o código de produção em sua forma atual. Um próximo experim
 
 ```text
 $ node node_modules/hardhat/dist/src/cli.js test solidity
-No contracts to compile
+
+Compiled 6 Solidity files with solc 0.8.28 (evm target: cancun)
 
 Running Solidity tests
 
+  test/Gas.t.sol:GasRegistryOracleTest
+R08 identity.revoke.present 36629
+    ✔ test_Gas_RevokeCredential()
+R08 identity.revoke.absent 33829
+    ✔ test_Gas_RevokeAbsentCredential()
+R08 identity.issue.renew 15402
+    ✔ test_Gas_RenewCredential()
+R08 oracle.submit.renew 44081
+    ✔ test_Gas_RenewAttestation()
+R08 identity.issue.new 34717
+    ✔ test_Gas_IssueNewCredential()
+R08 oracle.submit.first 78281
+    ✔ test_Gas_FirstAttestation()
+
+  test/Gas.t.sol:GasSettlementEmptyTest
+R08 market.threeTransferFrom.empty 185740
+R08 market.threeTransferFrom.empty.oz 107379
+    ✔ test_Gas_ThreeTransferFrom()
+R08 market.acceptProposal.empty 295358
+    ✔ test_Gas_AcceptProposal()
+
+  test/Gas.t.sol:GasOrdersTest
+R08 market.submitProposal.next 195402
+    ✔ test_Gas_SubmitNextProposal()
+R08 market.submitProposal.first 212502
+    ✔ test_Gas_SubmitFirstProposal()
+R08 market.postOffer.next 96018
+    ✔ test_Gas_PostNextOffer()
+R08 market.postOffer.first 113118
+    ✔ test_Gas_PostFirstOffer()
+
   test/Gas.t.sol:GasSettlementFundedTest
-R08 market.threeTransferFrom.funded 103658
+R08 market.threeTransferFrom.funded 134440
 R08 market.threeTransferFrom.funded.oz 56079
     ✔ test_Gas_ThreeTransferFrom()
-R08 market.acceptProposal.funded 188363
+R08 market.acceptProposal.funded 244058
     ✔ test_Gas_AcceptProposal()
 
   test/Gas.t.sol:GasCurrencyTest
-R08 currency.transfer.funded 38990
+R08 currency.transfer.funded 45774
 R08 currency.transfer.funded.oz 15842
     ✔ test_Gas_TransferFunded()
-R08 currency.transferFrom.funded 44764
+R08 currency.transferFrom.funded 60358
 R08 currency.transferFrom.funded.oz 21503
     ✔ test_Gas_TransferFromFunded()
-R08 currency.transferFrom.empty 61864
+R08 currency.transferFrom.empty 77458
 R08 currency.transferFrom.empty.oz 38603
     ✔ test_Gas_TransferFromEmpty()
-R08 currency.transfer.empty 56090
+R08 currency.transfer.empty 62874
 R08 currency.transfer.empty.oz 32942
     ✔ test_Gas_TransferEmpty()
 R08 currency.setPolicy.update 28142
     ✔ test_Gas_SetPolicy()
-R08 currency.redeem.partial 47429
+R08 currency.redeem.partial 47451
 R08 currency.redeem.partial.oz 15556
     ✔ test_Gas_RedeemPartial()
-R08 currency.redeem.full 47429
+R08 currency.redeem.full 47451
 R08 currency.redeem.full.oz 15556
     ✔ test_Gas_RedeemFull()
-R08 currency.issue.funded 62462
+R08 currency.issue.funded 66887
 R08 currency.issue.funded.oz 15453
     ✔ test_Gas_IssueFunded()
-R08 currency.issue.empty 116722
+R08 currency.issue.empty 121147
 R08 currency.issue.empty.oz 32553
     ✔ test_Gas_IssueEmpty()
-R08 currency.canTransfer.funded 30762
+R08 currency.canTransfer.funded 37546
     ✔ test_Gas_CanTransferFunded()
-R08 currency.canTransferFrom.funded 33318
+R08 currency.canTransferFrom.funded 48828
     ✔ test_Gas_CanTransferFromFunded()
-R08 currency.canTransferFrom.empty 33318
+R08 currency.canTransferFrom.empty 48828
     ✔ test_Gas_CanTransferFromEmpty()
-R08 currency.canTransfer.empty 30762
+R08 currency.canTransfer.empty 37546
     ✔ test_Gas_CanTransferEmpty()
-R08 currency.canIssue.funded 40068
+R08 currency.canIssue.funded 44471
     ✔ test_Gas_CanIssueFunded()
-R08 currency.canIssue.empty 40068
+R08 currency.canIssue.empty 44471
     ✔ test_Gas_CanIssueEmpty()
 
   test/Gas.t.sol:GasShareTest
-R08 share.transfer.funded 38969
+R08 share.transfer.funded 45775
 R08 share.transfer.funded.oz 15842
     ✔ test_Gas_TransferFunded()
-R08 share.transferFrom.funded 44727
+R08 share.transferFrom.funded 60321
 R08 share.transferFrom.funded.oz 21502
     ✔ test_Gas_TransferFromFunded()
-R08 share.transferFrom.empty 61827
+R08 share.transferFrom.empty 77421
 R08 share.transferFrom.empty.oz 38602
     ✔ test_Gas_TransferFromEmpty()
-R08 share.transfer.empty 56069
+R08 share.transfer.empty 62875
 R08 share.transfer.empty.oz 32942
     ✔ test_Gas_TransferEmpty()
 R08 share.setPolicy.update 28113
     ✔ test_Gas_SetPolicy()
-R08 share.redeem.partial 25224
+R08 share.redeem.partial 25246
 R08 share.redeem.partial.oz 15556
     ✔ test_Gas_RedeemPartial()
-R08 share.redeem.full 25224
+R08 share.redeem.full 25246
 R08 share.redeem.full.oz 15556
     ✔ test_Gas_RedeemFull()
-R08 share.issue.funded 43777
+R08 share.issue.funded 48191
 R08 share.issue.funded.oz 15453
     ✔ test_Gas_IssueFunded()
-R08 share.issue.empty 98037
+R08 share.issue.empty 102451
 R08 share.issue.empty.oz 32553
     ✔ test_Gas_IssueEmpty()
-R08 share.canTransfer.funded 30722
+R08 share.canTransfer.funded 37506
     ✔ test_Gas_CanTransferFunded()
-R08 share.canTransferFrom.funded 33225
+R08 share.canTransferFrom.funded 48735
     ✔ test_Gas_CanTransferFromFunded()
-R08 share.canTransferFrom.empty 33225
+R08 share.canTransferFrom.empty 48735
     ✔ test_Gas_CanTransferFromEmpty()
-R08 share.canTransfer.empty 30722
+R08 share.canTransfer.empty 37506
     ✔ test_Gas_CanTransferEmpty()
-R08 share.canIssue.funded 21641
+R08 share.canIssue.funded 26055
     ✔ test_Gas_CanIssueFunded()
-R08 share.canIssue.empty 21641
+R08 share.canIssue.empty 26055
     ✔ test_Gas_CanIssueEmpty()
 
-  test/Gas.t.sol:GasOrdersTest
-R08 market.submitProposal.next 132264
-    ✔ test_Gas_SubmitNextProposal()
-R08 market.submitProposal.first 149364
-    ✔ test_Gas_SubmitFirstProposal()
-R08 market.postOffer.next 93845
-    ✔ test_Gas_PostNextOffer()
-R08 market.postOffer.first 110945
-    ✔ test_Gas_PostFirstOffer()
+  test/Fix1.t.sol:Fix1Test
+    ✔ test_SubmitRejectsTreasuryChangedSinceQuote()
+    ✔ test_SubmitRejectsStaleVersionForEitherToken()
+    ✔ test_SameVersionDifferentContentChangesTermsAndRejectsStaleQuote()
+    ✔ test_RecredentialInvalidatesOwnerAndSpenderAllowances()
+    ✔ test_MarketRequiresExclusionAndZeroInitialBalances()
+    ✔ test_MarketCannotBeCredentialedOrReceiveProjectTokens()
+    ✔ test_ExcludedMarketRetainsAllowanceAndAdminHandover()
 
-  test/Gas.t.sol:GasSettlementEmptyTest
-R08 market.threeTransferFrom.empty 154958
-R08 market.threeTransferFrom.empty.oz 107379
-    ✔ test_Gas_ThreeTransferFrom()
-R08 market.acceptProposal.empty 239663
-    ✔ test_Gas_AcceptProposal()
+  test/Reserve.t.sol:ReserveFuzzTest
+    ✔ testFuzz_IssuanceRespectsCoverage(uint256,uint256,uint256,uint256,uint256,uint256,uint32) (runs: 1000)
 
   test/Policies.t.sol:PoliciesTest
     ✔ test_ValidTransfer_AfterLockup()
@@ -231,24 +258,6 @@ R08 market.acceptProposal.empty 239663
     ✔ test_CapComparison_ExactAndAbove()
     ✔ test_CanTransferFrom_AllowanceExactAndInfinite()
 
-  test/Gas.t.sol:GasRegistryOracleTest
-R08 identity.revoke.present 11858
-    ✔ test_Gas_RevokeCredential()
-R08 identity.revoke.absent 9058
-    ✔ test_Gas_RevokeAbsentCredential()
-R08 identity.issue.renew 12938
-    ✔ test_Gas_RenewCredential()
-R08 oracle.submit.renew 44048
-    ✔ test_Gas_RenewAttestation()
-R08 identity.issue.new 30038
-    ✔ test_Gas_IssueNewCredential()
-R08 oracle.submit.first 78248
-    ✔ test_Gas_FirstAttestation()
-
-  test/Fuzz.t.sol:FuzzTest
-    ✔ testFuzz_CanTransferMatchesExecution(uint8,uint8,uint256,uint32) (runs: 1000)
-    ✔ testFuzz_CanTransferFromMatchesExecution(uint8,uint8,uint256,uint256,uint32) (runs: 1000)
-
   test/Reserve.t.sol:ReserveTest
     ✔ test_ZeroReserveAccepted()
     ✔ test_SpecExample_Issue5000Passes_5000_01Fails()
@@ -282,6 +291,15 @@ R08 oracle.submit.first 78248
     ✔ test_CoverageMath_512BitBoundaries()
     ✔ test_ConcurrentIssuance_SameBlock_SecondFails()
 
+  test/Invariant.t.sol:InvariantTest
+    ✔ invariant_SupplyMatchesNetIssuance() (runs: 64)
+    ✔ invariant_NoWrongRejection() (runs: 64)
+    ✔ invariant_NoGuardBypass() (runs: 64)
+    ✔ invariant_LockMatchesModel() (runs: 64)
+    ✔ invariant_Conservation() (runs: 64)
+    ✔ invariant_Concentration() (runs: 64)
+    ✔ invariant_ActiveRawLockFitsBalance() (runs: 64)
+
   test/Market.t.sol:MarketTest
     ✔ test_UnknownIds()
     ✔ test_SpecExample_HappyPath()
@@ -304,7 +322,9 @@ R08 oracle.submit.first 78248
     ✔ test_HashDomain_ChainAndInstance()
     ✔ test_Fee_ZeroSkipsFeeLeg()
     ✔ test_Fee_UpperBoundAndRole()
+    ✔ test_Fee_RoundingRaisesEffectiveRateAfterProposal()
     ✔ test_Fee_RaisedAfterProposal_MaxFeeProtects()
+    ✔ test_Fee_NominalLimitWithOneCentGross()
     ✔ test_Fee_ExactGross_MaxBps()
     ✔ test_Fee_AndGross_RoundUp()
     ✔ test_FeeRecipientIsPartyRejected()
@@ -326,18 +346,14 @@ R08 oracle.submit.first 78248
     ✔ test_Atomic_BuyerLacksBrlForFeeOnly()
     ✔ test_Atomic_BuyerAllowanceShort()
     ✔ test_AmountTooLarge()
+    ✔ test_Admission_LyingTokenRejectedOnBothSides()
     ✔ test_Admin_ListingPauseAndInputs()
     ✔ testFuzz_SettlementConservesBothTokens(uint128,uint128,uint16) (runs: 1000)
     ✔ testFuzz_SettledOfferNeverSettlesAgain(uint8,bytes32,uint8,uint32) (runs: 1000)
     ✔ testFuzz_PreviewMatchesExecution(uint256,uint256,uint256,uint8,uint256) (runs: 1000)
 
-  test/Invariant.t.sol:InvariantTest
-    ✔ invariant_SupplyMatchesNetIssuance() (runs: 64)
-    ✔ invariant_NoWrongRejection() (runs: 64)
-    ✔ invariant_NoGuardBypass() (runs: 64)
-    ✔ invariant_LockMatchesModel() (runs: 64)
-    ✔ invariant_Conservation() (runs: 64)
-    ✔ invariant_Concentration() (runs: 64)
+  test/SettlementRollback.t.sol:SettlementRollbackTest
+    ✔ testFuzz_RollbackAfterPaymentTokenFailure(uint128,uint128,bool) (runs: 1000)
 
   test/MarketInvariant.t.sol:MarketInvariantTest
 Bound result 10000
@@ -354,8 +370,9 @@ Bound result 1
     ✔ invariant_ExecutedMatchesModel() (runs: 64)
     ✔ invariant_Conservation() (runs: 64)
 
-  test/Reserve.t.sol:ReserveFuzzTest
-    ✔ testFuzz_IssuanceRespectsCoverage(uint256,uint256,uint256,uint256,uint256,uint256,uint32) (runs: 1000)
+  test/Fuzz.t.sol:FuzzTest
+    ✔ testFuzz_CanTransferMatchesExecution(uint8,uint8,uint256,uint32) (runs: 1000)
+    ✔ testFuzz_CanTransferFromMatchesExecution(uint8,uint8,uint256,uint256,uint32) (runs: 1000)
 
   test/Reserve.t.sol:ReserveInvariantTest
     ✔ test_HandlerReachesAllOutcomes()
@@ -363,8 +380,9 @@ Bound result 1
     ✔ invariant_OracleAndTokenAgree() (runs: 64)
     ✔ invariant_NoWrongRejection() (runs: 64)
     ✔ invariant_NoUncoveredIssuance() (runs: 64)
+    ✔ invariant_MultiWalletConservation() (runs: 64)
     ✔ invariant_IssuanceAlwaysCovered() (runs: 64)
 
 
-  176 passing
+  189 passing
 ```

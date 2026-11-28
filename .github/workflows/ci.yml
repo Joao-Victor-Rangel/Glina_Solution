@@ -45,6 +45,7 @@ jobs:
           GIT_CONFIG_VALUE_0: ssh://git@github.com/
       - run: npm run build
       - run: npx hardhat test solidity
+      - run: node --test test/readiness.test.ts
       - run: node scripts/check-deploy.ts
       - run: node scripts/demo-market.ts
       - run: node scripts/manifest.ts

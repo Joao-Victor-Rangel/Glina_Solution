@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { getAddress, isAddress, zeroAddress, type Address } from "viem";
+import { getAddress, isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
 
 export const roleNames = ["admin", "policyAdmin", "issuer", "redeemer", "pauser", "registrar", "attestor", "treasury"] as const;
@@ -32,10 +32,14 @@ function integer(value: unknown, min: bigint, max: bigint, name: string) {
 }
 
 export function requiredAddress(value: unknown, name: string): Address {
-  if (typeof value !== "string" || !isAddress(value) || value.toLowerCase() === zeroAddress) {
+  if (typeof value !== "string" || !isAddress(value) || isAddressEqual(value, zeroAddress)) {
     throw new Error(`Endereço ausente ou inválido: ${name}.`);
   }
   return getAddress(value);
+}
+
+export function isLocalAccount(address: Address) {
+  return localAccounts.some((account) => isAddressEqual(account, address));
 }
 
 export async function externalParameters() {
@@ -43,8 +47,8 @@ export async function externalParameters() {
   if (!path) throw new Error("Defina GLINA_DEPLOY_PARAMETERS com o JSON revisado.");
   const { GlinaNexus: source } = JSON.parse((await readFile(path, "utf8")).replace(/^\uFEFF/, ""));
   const roles = Object.fromEntries(roleNames.map((name) => [name, requiredAddress(source?.[name], name)])) as typeof demoRoles;
-  const targets = Object.values(roles);
-  if (new Set(targets).size !== targets.length || targets.some((target) => localAccounts.includes(target))) {
+  const targets = Object.values(roles).map((address) => getAddress(address));
+  if (new Set(targets).size !== targets.length || targets.some(isLocalAccount)) {
     throw new Error("Use carteiras distintas, diferentes das contas públicas de simulação.");
   }
   const uint256Max = (1n << 256n) - 1n;
@@ -65,7 +69,7 @@ export async function externalParameters() {
 }
 
 export function assertSeparateDeployer(params: typeof defaults, deployer: Address) {
-  if (roleNames.some((name) => params[name] === deployer)) {
+  if (roleNames.some((name) => isAddressEqual(params[name], deployer))) {
     throw new Error("O deployer deve ser distinto de todos os papéis e da tesouraria.");
   }
 }

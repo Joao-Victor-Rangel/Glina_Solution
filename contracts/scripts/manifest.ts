@@ -23,15 +23,17 @@ try {
   const chainId = await client.getChainId();
   if (web && chainId !== SEPOLIA_CHAIN_ID) throw new Error("Manifesto web só para a chain ID Sepolia.");
   const addresses = contractAddresses(contracts);
+  // Todas as leituras do manifesto usam o mesmo bloco.
+  const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const codehashes = Object.fromEntries(await Promise.all(Object.entries(addresses).map(async ([name, address]) => {
-    const code = await client.getCode({ address });
+    const code = await client.getCode({ address, blockNumber });
     if (!code) throw new Error(`${name}: sem bytecode em ${address}.`);
     return [name, keccak256(code)];
   })));
   const manifest = {
     chainId,
     network: remote ? "sepolia" : "local",
-    checkedAtBlock: String(await client.getBlockNumber()),
+    checkedAtBlock: String(blockNumber),
     source: gitSource(),
     deployer,
     addresses,
@@ -55,9 +57,13 @@ try {
 }
 
 function gitSource() {
+  // Arquivos que alteram o que é implantado ou conferido, relativos a contracts/.
+  const cwd = fileURLToPath(new URL("..", import.meta.url));
+  const paths = ["src", "ignition/modules", "hardhat.config.ts", "scripts", "package.json", "package-lock.json"];
   try {
-    const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-    const dirty = execFileSync("git", ["status", "--porcelain", "--", "src", "ignition"], { encoding: "utf8" }).trim() !== "";
+    const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf8" }).trim();
+    const dirty = execFileSync("git", ["status", "--porcelain", "--untracked-files=all", "--", ...paths],
+      { cwd, encoding: "utf8" }).trim() !== "";
     return { commit, dirty };
   } catch {
     return { commit: "desconhecido", dirty: true };

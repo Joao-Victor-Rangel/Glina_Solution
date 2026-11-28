@@ -35,6 +35,14 @@ Com quatro moedas o ensaio local usa **83 transações e 21.085.590 gas** (antes
 A 20 gwei seriam cerca de 0,42 SepoliaETH, dentro do saldo informado de 1,465. O preço real deve
 ser conferido no momento do deploy.
 
+## Revisão do Codex e correções
+
+O Codex revisou `67a7ab9` (`docs/reviews/review-t1-codex.md`: 2 bloqueadores para Sepolia, 5
+correções antes da entrega, 2 observações). Os hashes locais de transação citados no parecer
+foram encurtados para passar na varredura de segredos. A rodada de correção do Codex foi
+interrompida por falta de crédito; ele só tinha aplicado a normalização de endereços e o
+módulo de bytecode, e o Claude terminou as correções. Detalhes em [fix-t1.md](fix-t1.md).
+
 ## O que depende do usuário
 
 1. Criar as carteiras do deployer, dos oito papéis e das partes fictícias (smoke e demonstração)

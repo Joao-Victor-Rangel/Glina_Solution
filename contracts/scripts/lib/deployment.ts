@@ -1,5 +1,5 @@
 import hre from "hardhat";
-import { getContract, type Address } from "viem";
+import { getAddress, getContract, type Address } from "viem";
 import type { NetworkConnection } from "hardhat/types/network";
 import GlinaNexus from "../../ignition/modules/GlinaNexus.ts";
 import { defaults, externalParameters, requiredAddress } from "./deployment-parameters.ts";
@@ -62,13 +62,14 @@ export async function deploymentContext(remote: boolean, mode: keyof typeof remo
   const [bootstrap] = await connection.viem.getWalletClients();
   const deployed = await connection.ignition.deploy(GlinaNexus, { parameters: { GlinaNexus: defaults } });
   const contracts = await loadContracts(client, contractAddresses(deployed));
-  return { connection, client, params: defaults, deployer: bootstrap.account.address, contracts };
+  return { connection, client, params: defaults, deployer: getAddress(bootstrap.account.address), contracts };
 }
 
 export function contractAddresses(contracts: Record<keyof Addresses, { address: Address }>): Addresses {
   const { identity, share, brl, eur, usd, gbp, oracle, market } = contracts;
   return {
-    identity: identity.address, share: share.address, brl: brl.address, eur: eur.address,
-    usd: usd.address, gbp: gbp.address, oracle: oracle.address, market: market.address,
+    identity: getAddress(identity.address), share: getAddress(share.address), brl: getAddress(brl.address),
+    eur: getAddress(eur.address), usd: getAddress(usd.address), gbp: getAddress(gbp.address),
+    oracle: getAddress(oracle.address), market: getAddress(market.address),
   };
 }

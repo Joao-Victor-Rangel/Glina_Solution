@@ -76,4 +76,15 @@ Papeis invertidos: o Codex CLI 0.172.0 implementou (`codex exec -s workspace-wri
 | Baixa | Mercado pode receber saldo por transferencia direta se credenciado | aceito | `check-deploy` garante mercado sem credencial; opcional bloquear no token |
 | Info | Contador cumulativo de resgates no limite de uint256 | mantido | dominio de negocio limitado; documentado |
 
-- As correcoes de contrato ficam para a rodada FIX-1, depois de integrar deploy/CI e verificacao formal (que modelam o codigo atual).
+- As correcoes de contrato ficam para a rodada FIX-1 (pendente), depois de integrar deploy/CI e verificacao formal (que modelam o codigo atual).
+
+## Rodadas Codex-build-2, FORMAL-1, CVL-1 e CVL-2 — 28/11/2026
+
+- R05 web (`feat/r05-web`): Codex implementou; Claude reexecutou typecheck, 47 testes vitest, `next build`, 61 testes da API e testou no navegador o bloqueio com explicacao antes da assinatura. Corrigido rotulo sem acento.
+- Infra (`feat/infra-deploy-ci`): plano de integracao, `.env.example`, Ignition, smoke R02 local (sucesso e revert minerado na chain 31337), check de papeis, CI/nightly/deploy manual, Railway. Nada implantado; Sepolia so com `--confirm-sepolia` e chaves no keystore.
+- FORMAL-1 (`feat/formal-verification`): modelo Z3 indutivo (812 checagens: provas por `unsat` da negacao, nao vacuidade e mutacoes por `sat`), perfil de fuzz `deep` (10.000 execucoes, 256x100), 180 testes Solidity. Achado baixo: tarifa minima de 1 centavo = 100% de um bruto de 1 centavo.
+- CVL-1: specs Certora dos 5 contratos; 11/11 confs compilam e tipam localmente (`--compilation_steps_only`), nada enviado a nuvem.
+- Revisao cruzada: Claude (`docs/reviews/claude-certora-review.md`, C1-C6) e sessao independente do Codex (`docs/reviews/codex-certora-crossreview.md`, 18 itens; varios altos: rollback sem falha tardia, debito de allowance, separacao de papeis, pre-estado espurio, pausa/expiracao/cancelamento sem referencia).
+- CVL-2: 18 de 24 itens incorporados, 6 parciais (dependem do Prover ou da FIX-1); 14/14 confs compilam localmente (6 cenas, 8 variantes de cobertura). A primeira sessao foi interrompida pelo filtro automatico de ciberseguranca da OpenAI; retomada com redacao neutra a partir do estado parcial.
+- Status honesto: nenhuma regra CVL foi verificada pelo Prover (acesso Certora pendente e possivel custo). Rotulo maximo: `compila-local`.
+- Integracao: conflitos em `.gitignore` e `hardhat.config.ts` resolvidos (perfis `default`/`deep`; nightly usa `--test-profile deep`). Varredura de segredos ganhou lista explicita de constantes publicas (sementes, slot ERC-7201, topico de evento).

@@ -1826,7 +1826,7 @@
   },
   {
    "parametro": "volatilidade",
-   "valor": 0.03,
+   "valor": 0.025,
    "dif_margem": -1996.24,
    "dif_margem_ic95_inf": -2105.66,
    "dif_margem_ic95_sup": -1886.81,

@@ -4,7 +4,8 @@ Fonte: ``contracts/src/SecondaryMarket.sol`` (somente leitura).
 
 * ``gross = ceil(quantity * price / 10^decimals)``, com ``quantity`` em unidades mínimas do
   ativo (2 casas) e ``price`` em centavos de BRL por unidade inteira do ativo;
-  ``gross > 2^128 - 1`` reverte com ``AmountTooLarge``.
+  quantidade e preço entram como ``uint128``. O bruto acima de ``uint128`` reverte com
+  ``AmountTooLarge``.
 * ``fee = ceil(gross * feeBps / 10_000)``, com ``0 <= feeBps <= MAX_FEE_BPS = 200``
   (``FeeTooHigh`` no construtor e em ``setFeeBps``).
 * ``fee * 10_000 > gross * 200`` reverte com ``EffectiveFeeTooHigh`` na proposta e no aceite.
@@ -21,7 +22,9 @@ from decimal import Decimal
 BPS = 10_000
 MAX_FEE_BPS = 200
 DECIMAIS_ATIVO = 2
+ESCALA_ATIVO = 10**DECIMAIS_ATIVO
 UINT128_MAX = 2**128 - 1
+LOTE_MAXIMO = UINT128_MAX // ESCALA_ATIVO
 
 
 class ReversaoContrato(ValueError):
@@ -59,6 +62,12 @@ def _inteiro(nome, valor):
         raise ValueError(f"{nome} deve ser inteiro >= 0")
 
 
+def _uint128(nome, valor):
+    _inteiro(nome, valor)
+    if valor > UINT128_MAX:
+        raise AmountTooLarge(f"{nome} excede uint128")
+
+
 def validar_bps(fee_bps: int) -> int:
     _inteiro("fee_bps", fee_bps)
     if fee_bps > MAX_FEE_BPS:
@@ -75,7 +84,7 @@ def bps_de_fracao(fracao) -> int:
 
 
 def bruto(quantidade: int, preco: int, decimais: int = DECIMAIS_ATIVO) -> int:
-    """``_gross``: ceil(quantity * price / 10^decimals), com as reversões de ``postOffer``."""
+    """Helper aritmético ``_gross``: ceil(quantity * price / 10^decimals), com teto no bruto."""
     _inteiro("quantidade", quantidade)
     _inteiro("preco", preco)
     if quantidade == 0:
@@ -101,13 +110,15 @@ def checar_tarifa_efetiva(gross: int, fee: int) -> None:
 
 
 def executavel(gross: int, fee_bps: int) -> bool:
-    """True se um bruto positivo passa no teto efetivo com a tarifa vigente."""
-    return gross > 0 and tarifa(gross, fee_bps) * BPS <= gross * MAX_FEE_BPS
+    """True se o bruto positivo cabe em uint128 e passa no teto efetivo."""
+    return 0 < gross <= UINT128_MAX and tarifa(gross, fee_bps) * BPS <= gross * MAX_FEE_BPS
 
 
 def cotar(quantidade: int, preco: int, fee_bps: int, decimais: int = DECIMAIS_ATIVO):
-    """(gross, fee) de uma proposta, ou a reversão que o contrato emitiria."""
+    """(gross, fee) após validar entradas do ABI, bruto e tarifa de uma proposta."""
     validar_bps(fee_bps)
+    _uint128("quantidade", quantidade)
+    _uint128("preco", preco)
     g = bruto(quantidade, preco, decimais)
     f = tarifa(g, fee_bps)
     checar_tarifa_efetiva(g, f)
@@ -138,7 +149,10 @@ def teto_principal(lote: int, limite_total: int, fee_bps: int):
     if type(lote) is not int or lote <= 0:
         raise ValueError("lote deve ser inteiro positivo")
     validar_bps(fee_bps)
-    k = _maior_k(lote, limite_total, fee_bps)
+    if lote > LOTE_MAXIMO:
+        return None
+    # Com lote >= 1, o teto de bruto também limita o preço unitário k a uint128.
+    k = min(UINT128_MAX // lote, _maior_k(lote, limite_total, fee_bps))
     while k > 0 and not executavel(lote * k, fee_bps):
         k -= 1
     return lote * k if k > 0 else None

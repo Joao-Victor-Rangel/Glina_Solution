@@ -53,6 +53,16 @@ def test_intervalos_t_e_bootstrap():
     assert mo.razao_bootstrap([1, 2], [0, 0]) == (None, None, None)
 
 
+def test_bootstrap_sem_replicas_validas_preserva_razao_sem_ic():
+    assert mo.razao_bootstrap([1, 2], [0, 1], reamostras=1, semente=11) == (3.0, None, None)
+
+
+@pytest.mark.parametrize("reamostras", [0, -1, 1.5])
+def test_bootstrap_exige_numero_inteiro_positivo_de_reamostras(reamostras):
+    with pytest.raises(ValueError, match="reamostras"):
+        mo.razao_bootstrap([1, 2], [0, 1], reamostras=reamostras)
+
+
 def _mini(tmp_path, **mudancas):
     dados = json.loads(CONFIG_V2.read_text(encoding="utf-8"))
     dados["modelo"]["periodos"] = 4
@@ -84,9 +94,37 @@ def _ler(pasta, nome):
         return list(csv.DictReader(arquivo))
 
 
+def test_tolerancia_de_margem_negativa_na_calibracao_avaliacao_e_piloto(tmp_path):
+    cfg = v2.carregar(_mini(tmp_path, q_min_eur=[1], tolerancia_margem=[0, .1],
+                            cenarios_valor=[dict(nome="V0", descricao="nulo")]))
+    linhas = []
+    for conjunto, sementes, pi_a in (("calibracao", cfg.sementes_calibracao, -100),
+                                     ("avaliacao", cfg.sementes_avaliacao, -200)):
+        for pol, regra, _ in v2.politicas_centrais(cfg, conjunto == "avaliacao"):
+            for semente in sementes:
+                linha = dict.fromkeys(v2.METRICAS_NUCLEO, 0)
+                linha.update(conjunto=conjunto, politica=pol, semente=semente,
+                             margem_liquida_brl=pi_a)
+                if regra == "contrato":
+                    linha.update(margem_liquida_brl=pi_a * 1.05, utilidade_usuarios_brl=10,
+                                 volume_p2p_eur=10, novos_clientes=1, novos_atendidos=1)
+                linhas.append(linha)
+    analise = v2.analisar(cfg, linhas)
+    zero, dez = analise["epsilon"]
+    assert zero["status"] == "inviavel_na_grade"
+    assert dez["pi_min_cal_brl"] == -110 and dez["politica"] == "T000"
+    assert dez["restricoes_valem_na_avaliacao"] is True
+    piloto_zero, piloto_dez = analise["piloto"]
+    assert piloto_zero["vp_minimo_por_novo_atendido_brl"] == 5
+    assert piloto_dez["pi_min_cal_brl"] == -110
+    assert piloto_dez["vp_minimo_por_novo_atendido_brl"] == 0
+
+
 def test_cli_mini_gera_saidas_coerentes(tmp_path):
     saida = tmp_path / "out"
-    analise = v2.main(["--config", str(_mini(tmp_path)), "--out", str(saida), "--processos", "1"])
+    cfg = _mini(tmp_path, sensibilidade={"volatilidade": [.025]},
+                q_min_eur=[.125, 500, 1_000], tolerancia_margem=[0, .025, .25, .50])
+    analise = v2.main(["--config", str(cfg), "--out", str(saida), "--processos", "1"])
     for nome in ("bruto.csv", "calibracao.csv", "resumo.csv", "pareto.csv", "epsilon.csv",
                  "breakeven.csv", "contrafactual.csv", "sensibilidade.csv", "retencao.csv",
                  "condicoes_piloto.csv", "web-summary.json", "config.json",
@@ -122,6 +160,12 @@ def test_cli_mini_gera_saidas_coerentes(tmp_path):
     eps = _ler(saida, "epsilon.csv")
     assert {r["status"] for r in eps} <= {"viavel", "inviavel_na_grade"}
     assert len(eps) == 5 * 3 * 4
+    sens = next(r for r in _ler(saida, "sensibilidade.csv") if r["d_central"] == "True")
+    assert web["sensibilidade_D_central"][0]["valor"] == float(sens["valor"]) == .025
+    for secao, csv_linhas in (("epsilon", eps), ("condicoes_piloto", _ler(saida, "condicoes_piloto.csv"))):
+        for item, linha_csv in zip(web[secao], csv_linhas, strict=True):
+            assert item["q_min_eur"] == float(linha_csv["q_min_eur"])
+            assert item["tolerancia_margem"] == float(linha_csv["tolerancia_margem"])
 
 
 def test_paralelo_e_serial_dao_o_mesmo_bruto(tmp_path):

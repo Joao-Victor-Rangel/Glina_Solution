@@ -180,6 +180,25 @@ def _cotar(ordem, t, x, canais, taxa):
     return _Cotacao(direto, _centavos(nocional), reserva, _centavos(nocional * taxa))
 
 
+def _casar_em_centavos(compras, vendas, pares, cotacoes, tetos):
+    """Matching por lote na faixa em que o solver em float perde precisão ou rejeita o modelo."""
+    compras_lote, vendas_lote = defaultdict(list), defaultdict(list)
+    for b in compras:
+        compras_lote[b.quantidade].append(b.id)
+    for v in vendas:
+        vendas_lote[v.quantidade].append(v.id)
+    # Cada ordem preenche um lote inteiro. Para k negócios, os k maiores tetos e os k
+    # menores pisos maximizam a soma de teto menos piso. Se um par não cabe, os seguintes
+    # têm teto menor ou piso maior.
+    for lote, ids in compras_lote.items():
+        compradores = sorted(ids, key=lambda i: -tetos[i])
+        vendedores = sorted(vendas_lote[lote], key=lambda i: cotacoes[i].reserva_p2p)
+        for b, v in zip(compradores, vendedores):
+            if (b, v) not in pares:
+                break
+            yield b, v
+
+
 def _casamentos(pendentes, cotacoes, livro, tetos=None):
     """``tetos``: bruto máximo executável por comprador na regra do contrato (None = regra R09)."""
     compras, vendas = [], []
@@ -195,6 +214,8 @@ def _casamentos(pendentes, cotacoes, livro, tetos=None):
             teto_unitario = (cot.reserva_p2p - cot.tarifa) / (100 * a.quantidade)
             compras.append(matching.OfertaCompra(id_, a.quantidade, teto_unitario))
         elif a.lado == "venda":
+            if tetos is not None and a.quantidade > tarifa_contrato.LOTE_MAXIMO:
+                continue
             # O matching R04 exige preço mínimo positivo. Principal liquidável >= 1 centavo.
             piso_unitario = max(1, cot.reserva_p2p) / (100 * a.quantidade)
             vendas.append(matching.OfertaVenda(id_, a.quantidade, piso_unitario,
@@ -212,11 +233,17 @@ def _casamentos(pendentes, cotacoes, livro, tetos=None):
         }
     if not pares:
         return []
+    # Margem para representar diferenças de centavos em float e manter os coeficientes
+    # de quantidade abaixo da faixa superior da matriz do HiGHS.
+    limite_solver = 2**49
+    if tetos is not None and (any((t or 0) >= limite_solver for t in tetos.values())
+                             or any(v.quantidade >= limite_solver for v in vendas)):
+        return _casar_em_centavos(compras, vendas, pares, cotacoes, tetos)
     resultado = matching.casar_ofertas(compras, vendas, elegivel=pares, modo="mvp",
                                         objetivo="usuarios")
     if resultado.status != "otimo" or not resultado.liquidavel_mvp:
         raise RuntimeError(f"matching MVP inesperado: {resultado.status}")
-    return resultado.casamentos
+    return [(par.comprador, par.vendedor) for par in resultado.casamentos]
 
 
 def _liquidar_p2p(livro, comprador, vendedor, q, compra, venda, custo, peso):
@@ -238,15 +265,15 @@ def _liquidar_p2p_contrato(livro, comprador, vendedor, q, compra, venda, custo, 
     acordo = tarifa_contrato.principal_bilateral(q, compra.reserva_p2p, venda.reserva_p2p, bps, peso)
     if acordo is None:
         raise RuntimeError("casamento sem bruto executável no contrato")
-    principal, fee = acordo
-    tarifa_contrato.checar_tarifa_efetiva(principal, fee)
+    bruto, _ = acordo
+    principal, fee = tarifa_contrato.cotar(q * tarifa_contrato.ESCALA_ATIVO, bruto // q, bps)
     livro.liquidar((comprador, vendedor, principal, 0), (vendedor, comprador, 0, q),
                    (comprador, "instituicao", fee, 0), ("instituicao", "servicos", custo, 0))
     return principal + fee, principal, fee
 
 
 def _bloqueados_pelo_contrato(pendentes, cotacoes, tetos, bps):
-    """Pares de mesmo lote com bruto viável na malha de 1 centavo, mas sem bruto executável."""
+    """Ocorrências par-período viáveis na malha livre e excluídas pelas regras aritméticas."""
     compras = [(o.agente.quantidade, cotacoes[i].reserva_p2p, tetos[i])
                for i, o in pendentes.items() if o.agente.lado == "compra"]
     vendas = [(o.agente.quantidade, cotacoes[i].reserva_p2p)
@@ -287,8 +314,8 @@ def simular(config: Config, entrada: Entrada, tarifa: float | None = None, *,
 
     ``tarifa``: regra R09 original, fração do nocional de referência arredondada ao centavo.
     ``tarifa_bps``: regra do ``SecondaryMarket`` (bps inteiros de 0 a 200 sobre o bruto, com
-    arredondamento para cima, malha de preço por unidade e teto efetivo de 2%). Negócios que o
-    contrato reverteria não acontecem. Uma tarifa acima de 200 bps levanta ``FeeTooHigh``.
+    arredondamento para cima, malha de preço por unidade, limites uint128 e teto efetivo de 2%).
+    Uma tarifa acima de 200 bps levanta ``FeeTooHigh``.
     """
     if tarifa_bps is not None:
         if tarifa is not None:
@@ -310,8 +337,8 @@ def simular(config: Config, entrada: Entrada, tarifa: float | None = None, *,
     fee_max_fracao = Decimal(0)
     s_b, s_v, multa = map(_decimal, (config.spread_compra, config.spread_venda, config.penalidade))
     folga_maxima = s_b + s_v + (1 - s_v) * multa
-    # Nessa fronteira, arredondar as três pernas pode criar no máximo 1,5 centavo de folga.
-    p2p = tarifa is not None and taxa < folga_maxima
+    # O filtro do R09 usa a referência. Na regra do contrato a viabilidade depende do bruto.
+    p2p = contrato or (tarifa is not None and taxa < folga_maxima)
     economia_esperada = (s_b + s_v + (1 - s_v) * multa / 2 - taxa) / 2
 
     def registrar(ordem, canal, valor, cot, ganho=0, margem=0):
@@ -361,9 +388,9 @@ def simular(config: Config, entrada: Entrada, tarifa: float | None = None, *,
                              for id_, o in pendentes.items() if o.agente.lado == "compra"}
                     cont["bloqueados"] += _bloqueados_pelo_contrato(pendentes, cotacoes, tetos,
                                                                      tarifa_bps)
-                for par in _casamentos(pendentes, cotacoes, livro, tetos):
-                    b, v = pendentes.pop(par.comprador), pendentes.pop(par.vendedor)
-                    compra, venda = cotacoes[par.comprador], cotacoes[par.vendedor]
+                for comprador, vendedor in _casamentos(pendentes, cotacoes, livro, tetos):
+                    b, v = pendentes[comprador], pendentes[vendedor]
+                    compra, venda = cotacoes[comprador], cotacoes[vendedor]
                     q = v.agente.quantidade
                     if contrato:
                         total, principal, fee = _liquidar_p2p_contrato(
@@ -375,6 +402,7 @@ def simular(config: Config, entrada: Entrada, tarifa: float | None = None, *,
                         total, principal = _liquidar_p2p(livro, b.agente.id, v.agente.id, q, compra,
                                                           venda, custo_p2p, config.peso_vendedor)
                         fee = compra.tarifa
+                    del pendentes[comprador], pendentes[vendedor]
                     cont["volume_p2p"] += q
                     cont["principal_p2p"] += principal
                     cont["tarifa"] += fee

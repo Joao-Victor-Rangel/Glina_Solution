@@ -80,9 +80,11 @@ def ic_t(valores, nivel=0.95):
 def razao_bootstrap(numeradores, denominadores, reamostras=2000, semente=7, nivel=0.95):
     """Razão de médias ``mean(num)/mean(den)`` com IC percentil reamostrando sementes.
 
-    Devolve (razão, inf, sup); razão None se ``mean(den) == 0``. Réplicas com denominador
-    médio nulo são descartadas (contadas em ``descartadas``).
+    Devolve (razão, inf, sup); razão None se ``mean(den) == 0``. Descarta réplicas com
+    denominador médio nulo. Sem réplicas utilizáveis, devolve a razão com IC indisponível.
     """
+    if type(reamostras) is not int or reamostras < 1:
+        raise ValueError("reamostras deve ser um inteiro positivo")
     num = np.asarray(numeradores, dtype=float)
     den = np.asarray(denominadores, dtype=float)
     if num.shape != den.shape or num.ndim != 1 or len(num) == 0:
@@ -96,6 +98,8 @@ def razao_bootstrap(numeradores, denominadores, reamostras=2000, semente=7, nive
     idx = rng.integers(0, len(num), size=(reamostras, len(num)))
     d = den[idx].mean(axis=1)
     ok = d != 0
+    if not ok.any():
+        return razao, None, None
     r = num[idx].mean(axis=1)[ok] / d[ok]
     cauda = (1 - nivel) / 2 * 100
     inf, sup = np.percentile(r, [cauda, 100 - cauda])

@@ -2,7 +2,7 @@
 
 import random
 import re
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
@@ -102,6 +102,33 @@ def test_varredura_contra_o_oraculo_do_fuzz_solidity():
         assert tc.executavel(gross, bps) == (not reverte)
 
 
+@pytest.mark.parametrize("campo", ["quantidade", "preco", "bruto"])
+def test_cotar_fronteiras_uint128(campo):
+    m = tc.UINT128_MAX
+    if campo == "quantidade":
+        assert tc.cotar(m, 1, 0) == ((m + 99) // 100, 0)
+        fora_do_limite = (m + 1, 1)
+    elif campo == "preco":
+        assert tc.cotar(1, m, 0) == ((m + 99) // 100, 0)
+        fora_do_limite = (1, m + 1)
+    else:
+        assert tc.cotar(100, m, 0) == (m, 0)
+        fora_do_limite = (2**127, 200)  # bruto = m + 1, operandos dentro do limite
+    with pytest.raises(tc.AmountTooLarge):
+        tc.cotar(*fora_do_limite, 0)
+
+
+def test_busca_de_bruto_respeita_os_limites_uint128():
+    m = tc.UINT128_MAX
+    assert tc.teto_principal(1, m + 1, 0) == m
+    assert tc.principal_bilateral(1, m + 2, m, 0, .5) is None
+    assert tc.principal_bilateral(1, m + 2, m - 1, 0, .5) == (m, 0)
+    assert tc.teto_principal(1, 2 * m, 200) == m - m % 50
+    maior_lote = m // 100
+    assert tc.teto_principal(maior_lote, maior_lote, 0) == maior_lote
+    assert tc.teto_principal(maior_lote + 1, maior_lote + 1, 0) is None
+
+
 def _teto_ingenuo(lote, limite, bps):
     validos = [lote * k for k in range(1, limite // lote + 1)
                if lote * k + tc.tarifa(lote * k, bps) <= limite and tc.executavel(lote * k, bps)]
@@ -163,6 +190,48 @@ def _par(quantidade=1, comprador=40, vendedor=10):
                         preferencia=Decimal(0), custo_espera=0))
 
 
+def test_simulador_bloqueia_par_cujo_bruto_supera_uint128():
+    config = twin.Config(periodos=1, paciencia_max=1, chegada_potencial=0, spread_compra=.1,
+                         spread_venda=.1, penalidade=0, custo_primario_brl=0, custo_p2p_brl=0)
+    x = Decimal("1e36")
+    entrada = twin.Entrada(1, (x, x), (_par(quantidade=10, comprador=2 * 10**39, vendedor=0),))
+    with localcontext() as ctx:
+        ctx.prec = 80
+        resultado = twin.simular(config, entrada, tarifa_bps=0)
+    assert resultado.metricas["volume_p2p_eur"] == 0
+    assert all(e.canal == "primario" for e in resultado.execucoes.values())
+
+
+@pytest.mark.parametrize("campo", ["quantidade", "preco_e_bruto"])
+def test_simulador_executa_pares_nas_fronteiras_uint128(campo):
+    m = tc.UINT128_MAX
+    config = twin.Config(periodos=1, paciencia_max=1, chegada_potencial=0, spread_compra=.4,
+                         spread_venda=.4, penalidade=0, custo_primario_brl=0, custo_p2p_brl=0)
+    with localcontext() as ctx:
+        ctx.prec = 80
+        if campo == "quantidade":
+            q, x, piso, bruto = m // 100, Decimal(".01"), 0, m // 100
+        else:
+            q, x, piso, bruto = 1, Decimal(m + 1).scaleb(-2), m - 1, m
+        entrada = twin.Entrada(1, (x, x), (_par(q, comprador=2 * m, vendedor=piso),))
+        resultado = twin.simular(config, entrada, tarifa_bps=0)
+    assert resultado.metricas["volume_p2p_eur"] == q
+    assert resultado.execucoes["v"].valor == bruto
+    assert tc.cotar(100 * q, bruto // q, 0) == (bruto, 0)
+
+
+def test_simulador_aceita_tarifa_sobre_bruto_maior_que_folga_nominal():
+    config = twin.Config(periodos=1, paciencia_max=1, chegada_potencial=0, spread_compra=0,
+                         spread_venda=.0199, penalidade=0, custo_primario_brl=0, custo_p2p_brl=0)
+    x = Decimal(100)
+    entrada = twin.Entrada(1, (x, x), (_par(quantidade=100, comprador=1_100_000, vendedor=0),))
+    resultado = twin.simular(config, entrada, tarifa_bps=200)
+    assert resultado.metricas["volume_p2p_eur"] == 100
+    assert resultado.execucoes["v"].valor == 980_200
+    assert resultado.execucoes["b"].valor == 980_200 + 19_604
+    assert twin.simular(config, entrada, .02).metricas["volume_p2p_eur"] == 0
+
+
 def test_bruto_abaixo_de_50_centavos_nao_negocia_com_tarifa_positiva():
     """1 unidade a 0,30 BRL: a faixa de bruto viável fica abaixo de 50 centavos."""
     config = twin.Config(periodos=1, paciencia_max=1, chegada_potencial=0, spread_compra=1/30,
@@ -188,7 +257,8 @@ def test_toda_execucao_p2p_do_simulador_passa_no_contrato(bps):
     assert vendas and len(vendas) == len(compras) == m["negocios_p2p"]
     for e in vendas.values():
         assert e.valor % e.quantidade == 0  # preço inteiro em centavos por unidade
-        assert tc.executavel(e.valor, bps)
+        assert tc.cotar(100 * e.quantidade, e.valor // e.quantidade, bps) == (
+            e.valor, tc.tarifa(e.valor, bps))
     tarifas = sum(tc.tarifa(e.valor, bps) for e in vendas.values())
     assert sum(e.valor for e in compras.values()) == sum(e.valor for e in vendas.values()) + tarifas
     assert m["receita_tarifa_brl"] == tarifas / 100

@@ -7,7 +7,7 @@ Dados 100% sintéticos. Comando único, a partir de ``economics/``::
 Cenários: A (primário), B (tarifa fixa na regra do contrato), C histórico (regra R09 a 12%,
 não executável), D (tarifa da grade 0-200 bps que maximiza Pi na calibração) e E (Pareto e
 epsilon-restrição sobre (Pi + V, U, Q) com cenários hipotéticos de aquisição e retenção).
-A seleção usa as sementes de calibração; os números reportados usam as de avaliação.
+A seleção e os limiares de piloto usam calibração. Os resultados de desempenho usam avaliação.
 Todas as políticas de uma semente compartilham a mesma entrada (números aleatórios comuns).
 """
 
@@ -291,6 +291,13 @@ def _r(x, casas=2):
     return None if x is None else round(x, casas)
 
 
+def _piso_margem(pi_a, tolerancia):
+    """Piso Π(A) − tolerância · |Π(A)|, calculado na amostra em questão."""
+    if pi_a < 0:
+        return pi_a - tolerancia * abs(pi_a)
+    return (1 - tolerancia) * pi_a
+
+
 def rotulo(pol, cfg, d):
     if pol == "A":
         return "A: só canal primário"
@@ -346,13 +353,13 @@ def analisar(cfg: ConfigV2, linhas):
                     dif_pi_mais_v_vs_A_ava=m, dif_pi_mais_v_ic95_inf=i, dif_pi_mais_v_ic95_sup=u))
     saida["pareto"] = pareto
 
-    # E: epsilon-restrição. max U s.a. Q >= Q_min e Pi + V >= (1 - tol) Pi_A.
+    # E: epsilon-restrição. max U s.a. Q >= Q_min e Pi + V >= Pi_A - tol * |Pi_A|.
     eps, piloto = [], []
     grade_cal = {k: v for k, v in pontos_cal.items() if k != "A"}
     for cen in cfg.cenarios_valor:
         for q_min in cfg.q_min_eur:
             for tol in cfg.tolerancia_margem:
-                pi_min = (1 - tol) * pi_a_cal
+                pi_min = _piso_margem(pi_a_cal, tol)
                 escolha = epsilon_restricao(
                     grade_cal, lambda p: p["utilidade_usuarios_brl"],
                     [lambda p, q=q_min: p["volume_p2p_eur"] >= q,
@@ -375,13 +382,13 @@ def analisar(cfg: ConfigV2, linhas):
                         dif_pi_mais_v_ic95_sup=dpv[3], q_ava=q[0], q_ic95_inf=q[2], q_ic95_sup=q[3],
                         restricoes_valem_na_avaliacao=(
                             p_ava["volume_p2p_eur"] >= q_min
-                            and pi_mais_v(p_ava, cen) >= (1 - tol) * pi_a_ava))
+                            and pi_mais_v(p_ava, cen) >= _piso_margem(pi_a_ava, tol)))
                 eps.append(linha)
     # Condições mínimas para um piloto, sem nenhum V assumido: menor valor presente por novo
     # atendido que faz algum ponto da grade com Q >= Q_min alcançar Pi_min (calibração).
     for q_min in cfg.q_min_eur:
         for tol in cfg.tolerancia_margem:
-            pi_min = (1 - tol) * pi_a_cal
+            pi_min = _piso_margem(pi_a_cal, tol)
             melhor = None
             for k, p in grade_cal.items():
                 if p["volume_p2p_eur"] < q_min or p["novos_atendidos"] <= 0:
@@ -544,15 +551,17 @@ def resumo_web(cfg, analise, sens):
             r["politica"] for r in analise["pareto"]
             if r["cenario_valor"] == c.nome and r["definicao_volume"] == "eur"
             and r["nao_dominado_avaliacao"])} for c in cfg.cenarios_valor],
-        "epsilon": [{k: (_r(v) if isinstance(v, float) else v) for k, v in r.items()
+        "epsilon": [{k: (_r(v) if k in ("dif_u_vs_A_ava", "dif_pi_mais_v_vs_A_ava") else v)
+                     for k, v in r.items()
                      if k in ("cenario_valor", "q_min_eur", "tolerancia_margem", "status",
                               "politica", "tarifa_bps", "dif_u_vs_A_ava",
                               "dif_pi_mais_v_vs_A_ava", "restricoes_valem_na_avaliacao")}
                     for r in analise["epsilon"]],
-        "condicoes_piloto": [{k: (_r(v) if isinstance(v, float) else v) for k, v in r.items()
+        "condicoes_piloto": [{k: (_r(v) if isinstance(v, float) and k not in (
+                                  "q_min_eur", "tolerancia_margem") else v) for k, v in r.items()
                               if k != "dados"} for r in analise["piloto"]],
         "sensibilidade_D_central": [
-            {k: (_r(v) if isinstance(v, float) else v) for k, v in r.items()
+            {k: (v if k in ("parametro", "valor") else _r(v)) for k, v in r.items()
              if k in ("parametro", "valor", "dif_margem", "dif_margem_ic95_inf",
                       "dif_margem_ic95_sup", "dif_utilidade", "volume_p2p_eur")}
             for r in sens if r["d_central"]],

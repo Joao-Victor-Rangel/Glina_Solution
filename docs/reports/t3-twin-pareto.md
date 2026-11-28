@@ -5,28 +5,29 @@
 ```
 Tarefa / requisito: Plano de execução, seção 6 (P1): correção científica do Digital Twin e
   otimização multiobjetivo.
-Agente implementador / revisor: Claude Code / Codex (somente leitura, prompt em
-  docs/codex-tasks/review-t3.md; ainda não executado).
+Implementação original: Claude Code. Revisão independente e correções desta rodada: Codex.
 Branch / commit: feat/p1-twin-pareto, a partir de origin/main 4ef65d1 (hash do commit na
   mensagem de entrega).
 Custo externo previsto / realizado: zero / zero. Sem rede, sem serviço pago, sem instalação.
-Próximo passo / autorização humana: revisão independente do Codex; decisão humana sobre
-  integração (nenhum merge em main foi feito).
+Próximo passo: revisão das correções e commit pelo Claude. Integração sujeita à decisão humana.
 ```
+
+Os achados e as verificações desta rodada estão registrados na revisão independente e no
+relatório de correções. [Revisão](../reviews/review-t3-codex.md) · [Correções](fix-t3.md)
 
 ## O que foi feito e por quê
 
 1. **Equivalência da tarifa com o Solidity.** `economics/glina_econ/twin/tarifa_contrato.py`
-   reproduz em inteiros `_gross` (ceil, `uint128`), `_fee` (ceil, bps inteiros, `FeeTooHigh`
-   acima de 200) e `_checkEffectiveFee` (`EffectiveFeeTooHigh`). Funções de lote calculam o
-   maior bruto executável para um comprador e o bruto bilateral na malha de preços inteiros
-   por unidade. Motivo: o R09 cobrava a tarifa como fração do nocional de referência com
-   arredondamento meio-par e aceitava 12%, o que o contrato não executa.
+   valida quantidade, preço e bruto em `uint128`, reproduz `_fee` (arredondamento para cima,
+   bps inteiros, `FeeTooHigh` acima de 200) e `_checkEffectiveFee` (`EffectiveFeeTooHigh`). A
+   busca bilateral restringe o bruto à malha de preços inteiros por unidade e ao teto do
+   contrato. O R09 cobra a tarifa como fração do nocional de referência, com arredondamento
+   meio-par.
 2. **Motor reutilizado.** `simular(config, entrada, tarifa_bps=...)` liga a regra do contrato
-   ao motor do R09 (mesmo matching, mesma barganha bilateral, mesmo livro com conservação).
-   Pares sem bruto executável não são casados; cada liquidação confere de novo o teto efetivo. Com
-   `tarifa=` (ou nenhuma tarifa) o comportamento é o original. A marcação de migrações foi
-   extraída para `marcar_migracoes` sem mudar o resultado.
+   ao motor do R09. No v2, a busca em centavos decide a viabilidade do par e `cotar` valida
+   novamente quantidade, preço, bruto e tarifa antes de movimentar o livro. O matching usa
+   centavos inteiros na faixa que excede a capacidade numérica do solver. O filtro global de
+   spread permanece na regra histórica.
 3. **Experimento versionado.** `twin/config_v2.json`, saída em `twin/out/v2/`, comando único
    `python -m glina_econ.twin.v2`. Cenários A, B (100 bps no contrato), C histórico (R09 a 12%,
    não executável), `B_r09` (B na regra antiga, para medir a diferença de regra), D (grade de
@@ -36,12 +37,13 @@ Próximo passo / autorização humana: revisão independente do Codex; decisão 
 4. **Estatística.** Calibração com 32 sementes (3001-3032), avaliação com 64 (4001-4064),
    disjuntas entre si e das do R09; números aleatórios comuns entre as 27 políticas; IC t
    pareado de 95%; break-even por admitido e por atendido com IC bootstrap (2.000 reamostras,
-   semente fixa). Contrafactual com α ∈ {1; 0,75; 0,5} e três definições de volume.
+   semente fixa). Se todas as réplicas forem descartadas, o IC fica indisponível.
+   Contrafactual com α ∈ {1; 0,75; 0,5} e três definições de volume.
    Sensibilidade em 10 parâmetros × 2 valores, D recalibrado em cada variação.
 5. **Saídas.** CSVs brutos e de resumo, `pareto.csv`, `epsilon.csv`, `condicoes_piloto.csv`,
    `breakeven.csv`, `contrafactual.csv`, `sensibilidade.csv`, `retencao.csv`,
-   `web-summary.json` e quatro SVG. O venv não tem matplotlib e nada foi instalado: os SVG são
-   escritos por `graficos.py` com a biblioteca padrão. Não há PNG.
+   `web-summary.json` e quatro SVG. O resumo web preserva a precisão dos parâmetros e
+   arredonda os indicadores de exibição. `graficos.py` gera os SVG com a biblioteca padrão.
 6. **Texto.** `research/twin-v2-pareto.md` (hipóteses, definições, resultados, limitações) e
    uma seção curta em `economics/README.md`. `apps/web`, `README.md`, `docs/task-matrix.md` e
    `docs/review-log.md` não foram tocados. O R09 original (config, CSVs, relatório) não foi
@@ -50,7 +52,7 @@ Próximo passo / autorização humana: revisão independente do Codex; decisão 
 `economics/.gitignore` ganhou a exceção `!/twin/out/v2/`, porque a regra da raiz ignora
 `economics/twin/out/*` exceto `default/`.
 
-## Comandos e saídas reais
+## Comandos e saídas da implementação original
 
 A partir de `economics/` (Windows; o `.venv` é uma junção para o venv de `glina-fix1`, Python
 3.12, numpy 2.5.5, scipy 1.18.1, pytest 9.2.0).
@@ -106,14 +108,19 @@ D ficou no teto de 200 bps (a margem cresce em toda a grade); D recalibrado fico
 nas 20 variações de sensibilidade e perdeu margem contra A em todas, com IC abaixo de zero.
 
 **Pareto (E).** Em V0 a V3, os 25 pontos (A e 24 tarifas) são não dominados na calibração e na
-avaliação, para as três definições de volume: é uma curva de troca pura. Em V4 (otimista),
-só 0 bps e uma vizinha (5 bps na calibração, 10 bps na avaliação) ficam não dominadas.
+avaliação para as três definições de volume. Em V4, a fronteira contém 0 e 5 bps na calibração
+e 0 e 10 bps na avaliação (`pareto.csv`). O Q médio em avaliação apresenta aumentos locais
+de 4.346,56 para 4.349,38 EUR entre 5 e 10 bps e de 4.336,72 para 4.337,34 EUR entre 40 e
+50 bps (`resumo.csv`).
 
 **Epsilon-restrição.** Sem V (V0) e com V1, nenhuma política atinge nem 50% da margem de A com
 `Q ≥ 500` EUR: região inviável. V2 só com tolerância de 50% (0 bps, Δ(Π + V) = −1.218,50
 [−1.313,49; −1.123,51]). V3 com tolerância de 10% escolhe 70 bps (Δ(Π + V) = −246,10
 [−326,74; −165,46]). V4 é viável em tudo, com 0 bps (Δ(Π + V) = +5.725,93 [5.525,49;
-5.926,38]). `Q_min` nunca foi ativa (Q > 4.200 EUR em toda a grade).
+5.926,38]). O piso de margem é `Π(A) − tol · |Π(A)|`, inclusive quando Π(A) é negativa.
+As 24 escolhas viáveis em calibração cumprem as restrições nas médias de avaliação
+(`epsilon.csv`). Em V3 para D, Δ(Π + V) = −R$ 37,02, com IC 95% de −R$ 110,28 a +R$ 36,24.
+O intervalo cruza zero e admite tanto perda quanto ganho frente a A (`pareto.csv`).
 
 **Condições mínimas para um piloto sem perda de margem:** cerca de R$ 59,34 de valor presente
 futuro por novo cliente atendido (calibração, a 200 bps), ou R$ 27,43 por ciclo mantido com
@@ -121,15 +128,23 @@ retenção de 70%. Aceitando perder 25% da margem: R$ 37,80.
 
 ## Contraexemplos e riscos residuais
 
-- **V é hipotético.** Qualquer conclusão favorável ao P2P em margem depende de V2-V4, que não
-  têm base empírica. Sem V, nenhuma tarifa executável recupera a margem de A.
-- **Canibalização total da base por construção.** No gerador do R09 toda ponta de base que vai
-  ao P2P teria executado no primário (migrações = pontas de base no P2P). O contrafactual com
-  α = 0,5 reduz a perda de D para R$ 765,66, mas não a elimina.
-- **D na borda.** O resultado "D = 200 bps" é o teto do contrato, não um ótimo interior.
-- **Malha do contrato pouco ativa.** Com lotes de 10 a 100 EUR o teto efetivo bloqueou só 40
-  pares em 2.304 trajetórias-política; o efeito relevante é a base da tarifa (bruto em vez do
-  nocional), que muda B em −R$ 5,91 [−8,47; −3,34] de margem.
+- **V é hipotético.** Sem V, todas as tarifas testadas na grade ficam abaixo da margem de A.
+- **Canibalização da base.** O gerador favorece o atendimento imediato no primário em A.
+  Com α = 0,5, a perda ajustada de D é R$ 765,66 (`contrafactual.csv`). O ajuste é contábil
+  e usa as mesmas reservas, admissões e execuções.
+- **Admissão.** A regra usa economia nominal esperada e fricção de espera antes de observar
+  liquidez e chance de atendimento. A preferência altera a reserva de participação e o custo
+  de espera reduz U após o matching.
+- **Pontuação do matching.** Teto de bruto menos piso de venda aproxima o excedente realizado.
+  A tarifa final depende do preço bilateral e a execução assume lotes inteiros.
+- **Viabilidade média.** A seleção de E usa médias de calibração e a checagem usa médias de
+  avaliação. Essas médias podem cumprir os limites com trajetórias individuais inviáveis.
+- **D na borda.** A melhor margem na grade de calibração ocorre no ponto que coincide com o
+  teto do contrato.
+- **Bloqueios.** `bruto.csv` registra 40 ocorrências par-período em 2.304 trajetórias-política,
+  8 na calibração e 32 na avaliação. O contador enumera, antes do matching, pares com preço
+  viável na malha livre excluídos pela malha por lote, pelo teto efetivo ou pelo `uint128`.
+  Uma ordem pode contar em vários pares e em mais de um período.
 - **Não modelado:** `maxFee`, expiração, versão de política, pausa e mudança de tarifa durante
   a trajetória; dinâmica entre ciclos; reação de concorrentes.
 - **Sem execução de Hardhat/forge.** A equivalência foi conferida contra valores lidos dos
@@ -143,7 +158,7 @@ retenção de 70%. Aceitando perder 25% da margem: R$ 37,80.
 
 | Critério | Estado |
 |---|---|
-| Código e testes de equivalência de tarifa com Solidity | Feito (69 testes; sem nova execução do Solidity) |
+| Código e testes de equivalência de tarifa com Solidity | Testes Python e regressões de fronteira concluídos |
 | Configuração versionada, CSV bruto, fronteira de Pareto, gráficos | Feito (gráficos em SVG) |
 | Relatório com hipóteses e resultados | Feito (`research/twin-v2-pareto.md`) |
 | Comando único documentado | Feito |
@@ -152,5 +167,5 @@ retenção de 70%. Aceitando perder 25% da margem: R$ 37,80.
 | Região inviável e condições mínimas de piloto | Feito |
 | Sensibilidade (spreads, penalidade, custos, elasticidade, volatilidade, retenção, liquidez) | Feito (retenção de forma analítica) |
 | F (segmentação) | Não executado: o contrato não permite |
-| Revisão independente | Pendente (Codex) |
+| Revisão independente | Concluída pelo Codex. Correções aguardam revisão do Claude |
 | Gráficos e seletor de cenários no frontend | Pendente; só o `web-summary.json` foi gerado, `apps/web` não foi alterado |

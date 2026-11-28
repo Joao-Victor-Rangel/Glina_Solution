@@ -11,14 +11,13 @@ depois desta mudança reproduz os seis arquivos de `twin/out/default/` byte a by
 
 ## Resumo
 
-- A regra de tarifa do `SecondaryMarket` foi reproduzida em centavos inteiros e ligada ao
-  simulador. Toda negociação P2P simulada passa nas checagens do contrato (teto efetivo de 2%,
-  bruto mínimo de 50 centavos com tarifa positiva, preço inteiro em centavos por unidade).
+- Cada liquidação P2P na regra do `SecondaryMarket` confere os limites `uint128` de quantidade,
+  preço e bruto, a malha de preço inteiro em centavos por unidade e o teto efetivo de 2%.
 - **D** (tarifa que maximiza a margem na calibração, grade de 0 a 200 bps) escolheu **200 bps**,
   o próprio teto. Na avaliação (n = 64), D ainda perde **R$ 2.003,55** de margem por
   trajetória frente a A (IC 95% de R$ 1.931,57 a R$ 2.075,53) e entrega **R$ 2.732,24** a mais
-  de utilidade aos usuários (IC de R$ 2.652,63 a R$ 2.811,85). Nenhuma tarifa executável
-  recupera a margem de A neste modelo.
+  de utilidade aos usuários (IC de R$ 2.652,63 a R$ 2.811,85). Todas as tarifas testadas na
+  grade ficam abaixo da margem de A.
 - O **C histórico** (12%) não é executável: `setFeeBps(1200)` reverte com `FeeTooHigh`. Ele
   fica nas tabelas só como contrafactual histórico.
 - **E** (Pareto e epsilon-restrição): sem valor futuro (V0) e com o cenário conservador (V1),
@@ -49,10 +48,10 @@ de 2%.
 Fonte: [`contracts/src/SecondaryMarket.sol`](../contracts/src/SecondaryMarket.sol), lida sem
 alteração. Implementação: [`tarifa_contrato.py`](../economics/glina_econ/twin/tarifa_contrato.py).
 
-- `gross = ceil(quantity · price / 10^decimals)`, com `quantity` em centavos do ativo e `price`
-  em centavos de BRL por unidade inteira. Os tokens de moeda têm 2 casas decimais
-  (`contracts/scripts/lib/check-deployment.ts`). Para um lote de `q` EUR inteiros,
-  `gross = q · price`: **o bruto anda em passos de `q` centavos.**
+- `gross = ceil(quantity · price / 10^decimals)`, com `quantity` em unidades mínimas do ativo
+  e `price` em centavos de BRL por unidade inteira. O mercado exige tokens com duas casas.
+  Para um lote de `q` EUR inteiros, `quantity = 100 · q` e `gross = q · price`, em passos de
+  `q` centavos. Quantidade, preço e bruto têm limite `uint128`.
 - `fee = ceil(gross · feeBps / 10.000)`, com `0 ≤ feeBps ≤ 200` (`FeeTooHigh` acima disso).
 - `fee · 10.000 > gross · 200` reverte com `EffectiveFeeTooHigh`, na proposta e no aceite.
 - O comprador paga `gross + fee` e o vendedor recebe `gross`.
@@ -65,20 +64,24 @@ acima de 2% (por exemplo, 51 centavos).
 No simulador, o comprador só aceita um bruto se `gross + fee ≤ reserva − 1 centavo` e o
 vendedor só se `gross ≥ reserva + 1`. Entre os brutos executáveis, o preço segue a mesma
 divisão bilateral do R09 (`gross − V* = θ (B* − V* − fee)`, θ = 0,5), escolhendo o bruto
-executável mais próximo desse alvo. Pares sem nenhum bruto executável não são casados. Nas
-2.304 trajetórias-política da regra do contrato, o contrato bloqueou 40 pares que teriam
-negociado numa malha livre de 1 centavo; a maior tarifa efetiva observada foi exatamente 2%.
-Com lotes de 10, 30 e 100 EUR a 6 BRL, o bruto típico fica entre R$ 60 e R$ 600, então o teto
-efetivo raramente bloqueia negócios: ele restringe a malha de preços.
+executável mais próximo desse alvo. Na regra do contrato, a busca em centavos decide a
+viabilidade de cada par. O filtro global de spread continua na regra histórica R09.
 
-**Testes de equivalência** ([`test_tarifa_contrato.py`](../economics/tests/test_tarifa_contrato.py),
-69 casos): tabela com os sete casos dos testes Solidity em `contracts/test/Market.t.sol`
-(exemplo da SPEC, tarifa de 101 bps, bruto de 53 centavos, teto exato a 200 bps, bruto de
-1 centavo, arredondamento que reverte a 200 bps e tarifa zero); fronteiras de bruto 49/50/51 e
-bps 0/1/199/200; `uint128` máximo; 20.000 casos aleatórios contra o oráculo do teste de fuzz
-`testFuzz_SettlementConservesBothTokens`; busca exaustiva do teto e do preço bilateral; e uma
-verificação de que as fórmulas lidas no `.sol` continuam as mesmas. Não rodei Hardhat nem forge:
-os valores esperados foram lidos dos testes Solidity já existentes.
+O contador `pares_bloqueados_contrato` soma ocorrências par-período antes do matching. São
+pares do mesmo lote com ganhos estritos na malha livre de um centavo que ficam sem preço
+viável após aplicar a malha por lote, o teto efetivo ou os limites `uint128`. Uma ordem pode
+compor vários pares no mesmo período e voltar ao livro no período seguinte. O
+`bruto.csv` registra **40 ocorrências** em 2.304 trajetórias-política na regra do contrato,
+8 na calibração e 32 na avaliação. A maior tarifa efetiva observada foi 2%.
+
+**Testes de equivalência.** A tabela cobre os sete casos de `contracts/test/Market.t.sol`,
+incluindo o exemplo da SPEC, a tarifa de 101 bps, o bruto de 53 centavos, o teto exato a
+200 bps, o bruto de 1 centavo, o arredondamento que reverte a 200 bps e a tarifa zero.
+A suíte também cobre as fronteiras de 49, 50 e 51 centavos, o máximo de `uint128` e máximo
+mais um para quantidade, preço e bruto. Inclui 20.000 casos aleatórios contra o oráculo de
+`testFuzz_SettlementConservesBothTokens`, busca exaustiva do teto e do preço bilateral,
+regressões de liquidação e conferência das fórmulas no `.sol`.
+[Testes Python](../economics/tests/test_tarifa_contrato.py)
 
 ## Definições
 
@@ -109,35 +112,36 @@ que já existiria sem P2P não entra. Cenários (H = 12 ciclos, d = 2% por ciclo
 | V3_aquisicao_retencao | R$ 15 | 70% | +5 p.p. sobre 70%, R$ 10 por ciclo |
 | V4_otimista | R$ 30 | 85% | +10 p.p. sobre 70%, R$ 15 por ciclo |
 
-Como referência de escala (também sintética), a margem de A por ponta atendida é de cerca de
-R$ 14,6 por ciclo (R$ 2.926,90 para aproximadamente 200 pontas esperadas: 20 períodos × 10
-chegadas de base). V3 e V4 supõem clientes novos que valem tanto ou mais que isso.
+Como referência de escala, dividir a margem média de A de R$ 2.926,90 pela chegada esperada de
+200 pontas de base por ciclo dá cerca de R$ 14,6 por ponta esperada. A média atendida observada
+foi de 197,95 pontas, o que dá R$ 14,79 por ponta atendida. A contagem atendida de A vem do
+custo variável no `bruto.csv`, dividido pelo custo unitário no primário.
 
 **Break-even.** Perda por semente `L = Π(A) − Π(τ)`. Break-even por admitido = `média(L) /
 média(N)`; por atendido = `média(L) / média(N_at)`. É o valor presente futuro que **cada**
 novo cliente do ciclo precisaria gerar para a instituição empatar com A naquele ciclo. Se a
 política se repete a cada ciclo, cada ciclo tem sua perda e sua coorte de novos, então a
 comparação ciclo a ciclo continua válida. O IC é bootstrap percentil (2.000 reamostras das
-sementes, semente fixa 7).
+sementes, semente fixa 7). Quando todas as réplicas têm denominador médio nulo, o IC fica
+indisponível e a estimativa pontual é preservada se o denominador original for diferente de zero.
 
 ## Protocolo
 
-- **Comando único** (a partir de `economics/`, cerca de 6 minutos neste notebook com 8
-  processos):
+- **Comando único** (a partir de `economics/`, com até 8 processos):
 
   ```powershell
-  .venv\Scripts\python -m glina_econ.twin.v2 --config twin/config_v2.json --out twin/out/v2
+  python -m glina_econ.twin.v2 --config twin/config_v2.json --out twin/out/v2
   ```
 
 - **Sementes**: calibração 3001 a 3032 (n = 32), avaliação 4001 a 4064 (n = 64), disjuntas
-  entre si e das sementes do R09. Toda **escolha** (D, pontos de E, condições de piloto) usa
-  só a calibração; todo **número reportado** usa a avaliação.
+  entre si e das sementes do R09. A seleção de D e E e os limiares de piloto usam calibração.
+  As estimativas de desempenho e os ICs usam avaliação.
 - **Números aleatórios comuns**: as 27 políticas de uma semente rodam sobre a mesma entrada
   (chegadas, lotes, reservas e câmbio).
 - **Incerteza**: IC t de 95% sobre as diferenças pareadas por semente; razões com bootstrap. É
   incerteza de Monte Carlo sob o modelo, não incerteza sobre o mundo real.
-- **Determinismo**: duas execuções completas geraram CSVs e JSON idênticos (o paralelismo não
-  muda a ordem dos resultados; há teste que compara serial e paralelo).
+- **Determinismo**: duas execuções completas geraram CSVs, JSONs e SVGs idênticos byte a byte.
+  Um teste também compara a execução serial com a paralela.
 
 ## Resultados centrais (avaliação, n = 64)
 
@@ -194,18 +198,21 @@ tarifas P2P.
 
 **Fronteira.** Os três objetivos (Π + V, U, Q) são maximizados. Pontos: A e as 24 tarifas da
 grade. Em V0 a V3, **todos os 25 pontos são não dominados** na calibração e na avaliação, para
-as três definições de volume: a grade é uma curva de troca pura (subir a tarifa aumenta Π e
-reduz U e Q; A tem o maior Π e Q = 0). A fronteira não escolhe sozinha; a decisão depende das
-restrições. Em V4, só 0 bps e uma tarifa vizinha (5 bps na calibração, 10 bps na avaliação)
-ficam não dominadas: com V grande, tarifa baixa domina. A troca entre 5 e 10 bps é ruído de
-Monte Carlo entre pontos quase iguais.
+as três definições de volume. Na grade P2P, Π sobe e U cai à medida que a tarifa aumenta.
+O Q médio em avaliação cai de 4.355,00 EUR a 0 bps para 4.275,00 EUR a 200 bps, com aumentos
+locais de 4.346,56 para 4.349,38 EUR entre 5 e 10 bps e de 4.336,72 para 4.337,34 EUR entre 40
+e 50 bps (`resumo.csv`). Em V4, a fronteira inclui 0 e 5 bps na calibração e 0 e 10 bps na
+avaliação (`pareto.csv`).
 
 ![Fronteira (Π + V, U)](../economics/twin/out/v2/graficos/pareto_margem_utilidade.svg)
 
-**Epsilon-restrição.** Maximizar U sujeito a `Q ≥ Q_min` e `Π + V ≥ (1 − tol) · Π(A)`, com
-`Q_min` ∈ {500, 1.000, 2.000} EUR e `tol` ∈ {0, 10%, 25%, 50%}, escolhido na calibração
-(Π(A) = R$ 2.945,36) e reportado na avaliação. `Q_min` nunca foi a restrição ativa: todas as
-tarifas da grade têm Q acima de 4.200 EUR.
+**Epsilon-restrição.** Maximizar U sujeito a `Q ≥ Q_min` e
+`Π + V ≥ Π(A) − tol · |Π(A)|`, com `Q_min` ∈ {500, 1.000, 2.000} EUR e
+`tol` ∈ {0, 10%, 25%, 50%}. A tolerância permite uma queda absoluta de `tol · |Π(A)|` em
+relação à margem de A. Aumentar `tol` reduz o piso mesmo quando Π(A) é negativa. Quando Π(A)
+é zero, o piso é zero para qualquer tolerância. A mesma regra usa a média de A da amostra
+correspondente na seleção, na checagem em avaliação e nos limiares de piloto. Na calibração,
+Π(A) foi de R$ 2.945,36 e Q ficou acima de 4.200 EUR para toda a grade P2P.
 
 | Cenário de V | Resultado (para os três Q_min) | Política escolhida e avaliação |
 |---|---|---|
@@ -215,9 +222,10 @@ tarifas da grade têm Q acima de 4.200 EUR.
 | V3_aquisicao_retencao | Inviável com tol = 0; viável com 10% | 70 bps (tol 10%): ΔU = +3.121,88; Δ(Π + V) = −246,10 [−326,74; −165,46]. 0 bps (tol 25% e 50%) |
 | V4_otimista | Viável em todas | 0 bps: ΔU = +3.326,25; Δ(Π + V) = +5.725,93 [5.525,49; 5.926,38] |
 
-Em todos os casos viáveis, as restrições também valem nas médias de avaliação. Em V3 a 200 bps,
-Δ(Π + V) = −R$ 37,02 com IC de −R$ 110,30 a +R$ 36,22: estatisticamente indistinguível de A,
-mas abaixo de A na calibração, por isso tol = 0 fica inviável.
+As 24 escolhas viáveis também cumprem as restrições nas médias de avaliação (`epsilon.csv`).
+Em V3 a 200 bps, Δ(Π + V) = −R$ 37,02, com IC 95% de −R$ 110,28 a +R$ 36,24
+(`pareto.csv`). O intervalo cruza zero e é compatível com perda ou ganho frente a A. Em V3,
+nenhum ponto da grade atinge o piso de tolerância zero na calibração.
 
 **Região inviável e condições mínimas para um piloto** (sem assumir nenhum V;
 [`condicoes_piloto.csv`](../economics/twin/out/v2/condicoes_piloto.csv)). Para cada tolerância,
@@ -328,10 +336,11 @@ parâmetros próprios.
 
 As duas grandezas são reportadas separadamente e não se somam em nenhum objetivo:
 
-- **Usuários** ganham com qualquer tarifa executável: de R$ 2.732 (200 bps) a R$ 3.326
-  (0 bps) por trajetória, com espera média de 0,43 período e preenchimento 4 a 5 p.p. menor.
-- **Instituição** perde margem com qualquer tarifa executável: de R$ 2.004 (200 bps) a R$ 2.498
-  (0 bps) por trajetória, sem V.
+- **Usuários** ganham com todas as tarifas testadas na grade, de R$ 2.732 (200 bps) a
+  R$ 3.326 (0 bps) por trajetória, com espera média de 0,43 período e preenchimento
+  4 a 5 p.p. menor.
+- **Instituição** perde margem com todas as tarifas testadas na grade, de R$ 2.004 (200 bps)
+  a R$ 2.498 (0 bps) por trajetória, sem V.
 - A soma ΔU + ΔΠ é positiva (cerca de R$ 730 em D e R$ 830 a 0 bps), porque o P2P também traz
   operadores novos e reduz custos variáveis. Isso é um ganho agregado do modelo, não um lucro
   da instituição.
@@ -342,8 +351,15 @@ As duas grandezas são reportadas separadamente e não se somam em nenhum objeti
   números mostram o método e a direção dos efeitos neste modelo, não o negócio da Glina.
 - V é hipotético. Nenhum cenário de V foi estimado; os limiares de break-even dizem quanto
   valor seria preciso, não quanto existe.
-- A canibalização da base é total por construção do gerador (as reservas da base ficam acima
-  do preço primário). O contrafactual com α < 1 mostra quanto isso pesa.
+- O gerador favorece o atendimento imediato das pontas de base no primário em A. Alterar α
+  ajusta contabilmente a margem deslocada, com as mesmas reservas, admissões e execuções.
+- A admissão de potenciais usa a economia nominal esperada, ajustada pela fricção de espera,
+  antes de observar a liquidez ou a chance de atendimento. A preferência individual aperta a
+  reserva de participação e o custo de espera entra em U depois do matching.
+- O matching pontua cada par pelo teto de bruto do comprador menos o piso do vendedor. Com
+  tarifa sobre o bruto, essa pontuação aproxima o excedente realizado porque a tarifa final
+  depende do preço bilateral. O modelo usa lotes inteiros e reserva o matching em centavos
+  inteiros para valores que excedem a faixa numérica segura do solver.
 - Os ciclos são independentes: não há dinâmica de base de clientes, aprendizado ou reação de
   concorrentes entre ciclos. V é a única ponte entre ciclos e é exógena.
 - O ótimo de D é o melhor ponto **da grade**; não há afirmação de ótimo global. Como a margem
@@ -353,8 +369,9 @@ As duas grandezas são reportadas separadamente e não se somam em nenhum objeti
   contrato não são modelados; a tarifa é fixa durante a trajetória.
 - A sensibilidade usa grade reduzida e menos sementes; altera um parâmetro por vez e não
   explora interações.
-- O IC de Monte Carlo mede só o ruído de simulação sob o modelo. Ele não cobre erro de
-  especificação.
+- A viabilidade de E é definida pelas médias de calibração e conferida nas médias de
+  avaliação. O estudo não exige uma probabilidade mínima de cumprimento por trajetória.
+- O IC de Monte Carlo quantifica incerteza amostral sob a especificação do modelo.
 - Os gráficos são SVG gerados sem matplotlib (o venv não tem a biblioteca); não há PNG.
 
 ## Arquivos

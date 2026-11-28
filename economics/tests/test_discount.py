@@ -10,6 +10,7 @@ from glina_econ.discount import (
     taxa_equivalente,
     valor_presente,
     valor_presente_moeda_estrangeira,
+    valor_venda_futura,
 )
 
 # referencias calculadas no contexto padrao do teste (28 digitos): tolerancia 1e-24
@@ -53,6 +54,48 @@ def test_paridade_sem_dupla_contagem():
     for r_brl in ("0", "0.05", "0.1375"):
         f = forward_paridade_coberta(x, r_brl, r_fx, T)
         assert abs(valor_presente(Q * f, r_brl, T) - alvo) < TOL
+
+
+def test_paridade_com_bases_diferentes():
+    # 21 dias uteis (DU/252) para o BRL e 30 dias corridos (DC/365) para o EUR
+    f = forward_paridade_coberta(6, "0.10", "0.03", prazo_em_anos(21, "du252"),
+                                 T_fx=prazo_em_anos(30, "dc365"))
+    assert float(f) == pytest.approx(6.033169, abs=1e-6)
+    mesma_base = forward_paridade_coberta(6, "0.10", "0.03", prazo_em_anos(21, "du252"))
+    assert float(mesma_base) == pytest.approx(6.032966, abs=1e-6)
+
+
+S_V = Decimal(1) / Decimal(30)  # spread de recompra 1/30 (6,00 -> 5,80)
+
+
+def test_venda_futura_com_hedge_exemplo_analise():
+    fwd = forward_paridade_coberta(6, "0.10", "0.04", 1)
+    assert str(fwd).startswith("6.346153846153846")
+    v = valor_venda_futura(100, fwd, S_V, 0, "0.10", 1)
+    assert v.bruto_futuro == Decimal("634.62")
+    assert v.liquido_futuro == Decimal("613.46")
+    assert v.valor_presente == Decimal("557.69")
+    assert v.desagio_temporal == Decimal("55.77")
+    assert v.penalidade == 0
+    assert v.bruto_futuro - v.spread - v.penalidade == v.liquido_futuro
+    assert v.valor_presente - Decimal("551.00") == Decimal("6.69")  # esperar vale mais que resgatar
+
+
+@pytest.mark.parametrize("y,esperado", [("5.40", "474.55"), ("6.80", "597.58")])
+def test_venda_futura_sem_hedge(y, esperado):
+    assert valor_venda_futura(100, y, S_V, 0, "0.10", 1).valor_presente == Decimal(esperado)
+
+
+def test_venda_futura_rendendo_juros_em_eur():
+    fwd = forward_paridade_coberta(6, "0.10", "0.04", 1)
+    assert valor_venda_futura(104, fwd, S_V, 0, "0.10", 1).valor_presente == Decimal("580.00")
+
+
+def test_venda_futura_e_decomposicao_tem_o_mesmo_liquido():
+    # mesma cascata multiplicativa; so a atribuicao dos componentes difere
+    v = valor_venda_futura(100, "6.5", "0.02", "0.05", "0.1", 2)
+    d = decompor_desagio(Decimal(100) * Decimal("6.5"), "0.1", 2, "0.02", "0.05")
+    assert v.valor_presente == d.liquido
 
 
 def test_decomposicao_calculada_a_mao():

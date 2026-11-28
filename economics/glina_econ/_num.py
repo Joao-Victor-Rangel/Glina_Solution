@@ -82,10 +82,17 @@ def fmt_pct(valor: Decimal | None, casas: int = 4) -> str:
     return f"{texto}%"
 
 
-def fmt_preco(valor: Decimal | None, casas: int = 4) -> str:
-    """Preco por unidade: ate ``casas`` decimais, mantendo no minimo duas."""
+def fmt_preco(valor: Decimal | None, casas: int | None = None) -> str:
+    """Preco por unidade, no minimo duas decimais.
+
+    ``casas=None`` mostra todas as decimais significativas do valor (ate 10), para que a
+    linha de substituicao reproduza a conta; dizimas sao cortadas em 10 casas.
+    """
     if valor is None:
         return "n/d"
+    if casas is None:
+        expo = valor.normalize().as_tuple().exponent
+        casas = min(10, max(2, -expo if isinstance(expo, int) else 2))
     texto = fmt_num(valor, casas)
     inteiro, _, frac = texto.partition(",")
     frac = frac.rstrip("0")

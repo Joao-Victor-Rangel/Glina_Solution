@@ -5,6 +5,11 @@ import pytest
 
 from glina_econ.pricing import (
     CanalDireto,
+    alpha_maximo_cobertura,
+    custo_liquido_instituicao,
+    feasible_region,
+    margens_por_ponta,
+    regiao_viavel,
     custo_compra_direta,
     margem_incremental_instituicao,
     margem_primaria_contrafactual,
@@ -88,10 +93,77 @@ def test_margem_primaria_parcial(canal):
     assert margem_primaria_contrafactual(100, canal, 0, "0.5") == Decimal("24.50")
 
 
-def test_margem_incremental_exige_termos_nao_negativos():
+def test_margem_incremental_exige_custos_nao_negativos():
     assert margem_incremental_instituicao(10, 1, 2, 3) == Decimal(10)
     with pytest.raises(ValueError):
         margem_incremental_instituicao(10, -1, 0, 0)
+    with pytest.raises(ValueError):
+        margem_incremental_instituicao(10, 0, 0, -1)
+
+
+def test_margem_primaria_liquida_negativa(canal):
+    # so o comprador migraria; spread 20, custo primario 25 -> margem liquida perdida -5
+    m = quote(100, canal, "5.85", "5.85", custos_variaveis="0.50",
+              margem_primaria_perdida=-5, receita_novos_clientes=0)
+    assert m["margem_incremental"] == Decimal("10.35")
+
+
+def test_alternativas_efetivas_nao_misturam_contrafactual(canal):
+    # comprador nao compraria no canal direto (valoriza o lote em 600); vendedor resgataria
+    m = quote(100, canal, "5.85", "5.85", custos_variaveis=0, margem_primaria_perdida=49,
+              receita_novos_clientes=0, reserva_comprador=600)
+    assert m["u_b"] == Decimal("29.15")  # economia frente ao preco direto (SPEC)
+    assert m["g_b"] == Decimal("9.15")   # ganho frente a alternativa efetiva
+    assert m["margem_incremental"] == Decimal("-43.15")
+    assert m["excedente_total"] == Decimal("0.00")
+
+
+def test_reserva_do_vendedor_por_venda_futura(canal):
+    # alternativa do vendedor: esperar 1 ano com hedge (analise economica, secao 4): V* = 557,69
+    m = quote(100, canal, "5.85", "5.85", reserva_vendedor="557.69",
+              origem_reserva_vendedor="venda futura com hedge, VP a 10% a.a.")
+    assert m["g_v"] == Decimal("27.31") and m["u_v"] == Decimal("34.00")
+    assert "venda futura com hedge" in m.texto()
+
+
+def test_memoria_reproduz_conta_com_preco_de_muitas_casas(canal):
+    m = quote(10000, canal, "5.850049", 0)
+    assert m["QP"] == Decimal("58500.49")
+    assert "10.000 × 5,850049" in m.texto()
+
+
+def test_margens_por_ponta_e_tarifa_de_indiferenca(canal):
+    mg = margens_por_ponta(100, canal)
+    assert mg.m_b == Decimal("20.00")
+    assert mg.m_v == Decimal("49.00")
+    assert mg.spread_recompra == Decimal("20.00")
+    assert mg.penalidade_recompra == Decimal("29.00")  # 5% da recompra BRUTA de 580
+    assert margens_por_ponta(100, canal, 5, 4).m_v == Decimal("45.00")
+    # K = k_I + alpha_b m_b + alpha_v m_v - G
+    assert custo_liquido_instituicao(2, "0.5", "0.5", mg.m_b, mg.m_v) == Decimal("36.50")
+    assert custo_liquido_instituicao(2, 1, 1, mg.m_b, mg.m_v) == Decimal("71.00")
+    assert custo_liquido_instituicao(2, 1, 1, mg.m_b, mg.m_v, 10) == Decimal("61.00")
+    # F = 5,85 cobre a margem se alpha <= (5,85 - 2)/69 = 5,58%
+    a = alpha_maximo_cobertura("5.85", 2, mg.m_b, mg.m_v)
+    assert a.quantize(Decimal("0.0001")) == Decimal("0.0558")
+    assert custo_liquido_instituicao(2, a, a, mg.m_b, mg.m_v).quantize(Decimal("0.01")) == Decimal("5.85")
+    with pytest.raises(ValueError):
+        custo_liquido_instituicao(2, "1.1", 0, 20, 49)
+
+
+def test_regiao_viavel_em_centavos():
+    r = feasible_region(620, 551, "5.85", 100)
+    assert r.codigo == "OK" and r.viavel
+    assert r.principal_min == Decimal("551.01") and r.principal_max == Decimal("614.14")
+    assert r.preco_min_continuo == Decimal("5.51") and r.preco_max_continuo == Decimal("6.1415")
+    vazio = regiao_viavel(620, 551, 69, 100)
+    assert vazio.codigo == "TARIFA_ESGOTA_EXCEDENTE" and vazio.principal_min is None
+    assert "Sem preço que beneficie as duas partes com esta tarifa" in vazio.motivo
+    grade = regiao_viavel(620, 551, "68.995", 100)  # faixa continua (551; 551,005): sem centavo
+    assert grade.codigo == "SEM_VALOR_NA_GRADE"
+    # piso fora da grade de centavos
+    r = regiao_viavel("620.004", "551.005", 0, 100)
+    assert r.principal_min == Decimal("551.01") and r.principal_max == Decimal("620.00")
 
 
 def test_arredondamento_bancario_por_perna(canal):

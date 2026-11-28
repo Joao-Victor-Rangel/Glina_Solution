@@ -89,10 +89,13 @@ class ParametrosBarganha:
             raise ValueError("Q deve ser positiva")
         if self.B < 0 or self.V < 0:
             raise ValueError("B e V nao podem ser negativos")
-        for nome in ("custos_variaveis", "margem_primaria_perdida", "receita_novos_clientes",
-                     "d_b", "d_v", "d_i"):
+        # margem_primaria_perdida e liquida e pode ser negativa (custo primario > spread)
+        for nome in ("custos_variaveis", "receita_novos_clientes", "d_b", "d_v", "d_i"):
             if conv[nome] < 0:
                 raise ValueError(f"{nome} nao pode ser negativo")
+        if self.taxa_min is None or self.taxa_min < 0:
+            raise ValueError("taxa_min deve ser >= 0: subsidio (taxa negativa) nao e suportado, "
+                             "como em quote()")
         for nome in ("w_b", "w_v", "w_i"):
             if conv[nome] <= 0:
                 raise ValueError(f"peso {nome} deve ser estritamente positivo")
@@ -113,12 +116,14 @@ class ParametrosBarganha:
     @property
     def K(self) -> Decimal:
         """Custo liquido da instituicao: ``C_var + M_perdida - R_novos + d_i``."""
-        return self.custos_variaveis + self.margem_primaria_perdida - self.receita_novos_clientes + self.d_i
+        with contexto():
+            return self.custos_variaveis + self.margem_primaria_perdida - self.receita_novos_clientes + self.d_i
 
     @property
     def S(self) -> Decimal:
         """Excedente total transferivel ``B - V - d_b - d_v - K``."""
-        return self.B - self.V - self.d_b - self.d_v - self.K
+        with contexto():
+            return self.B - self.V - self.d_b - self.d_v - self.K
 
     def excedentes(self, P: Numero, F: Numero) -> dict[str, Decimal]:
         """Excedentes (e_b, e_v, e_i) para um par (P, F) qualquer, sem arredondamento."""
@@ -185,9 +190,12 @@ def diagnosticar_viabilidade(params: ParametrosBarganha) -> Optional[str]:
     if S <= 0:
         return (
             f"Sem acordo: excedente total S = B − V − d_b − d_v − K = {fmt_brl(S)} ≤ 0. "
-            "Nenhum par (P, F) deixa comprador, vendedor e instituição estritamente melhor "
-            "que suas alternativas."
+            f"A tarifa de indiferença da instituição (K = {fmt_brl(params.K)}) não deixa margem: "
+            "nenhuma tarifa (nenhum par (P, F)) deixa comprador, vendedor e instituição "
+            "estritamente melhor que suas alternativas."
         )
+    with contexto():
+        piso = max(a_lo if a_lo is not None else ZERO, ZERO) + max(c_lo if c_lo is not None else ZERO, ZERO)
     if c_hi is not None and c_hi <= 0:
         return (
             f"Sem acordo: o teto da taxa ({fmt_brl(params.taxa_max)}) não cobre o custo líquido "
@@ -198,7 +206,6 @@ def diagnosticar_viabilidade(params: ParametrosBarganha) -> Optional[str]:
             "Sem acordo: o preço máximo permitido não paga ao vendedor mais que o resgate "
             "(Q × P_max ≤ V + d_v)."
         )
-    piso = max(a_lo if a_lo is not None else ZERO, ZERO) + max(c_lo if c_lo is not None else ZERO, ZERO)
     if piso >= S:
         return (
             "Sem acordo: mesmo com o menor preço e a menor taxa permitidos o comprador não "
@@ -213,7 +220,7 @@ def resolver_nash(params: ParametrosBarganha) -> ResultadoBarganha:
     if motivo is not None:
         return ResultadoBarganha("nash", False, motivo)
 
-    S = params.S
+    S = params.S  # calculado no contexto de 50 digitos, como todo o resto
     wb, wv, wi = params.w_b, params.w_v, params.w_i
     a_lo, a_hi, c_lo, c_hi = _limites(params)
 
@@ -226,18 +233,20 @@ def resolver_nash(params: ParametrosBarganha) -> ResultadoBarganha:
         modos_c = [("livre", None)] + [(n, v) for n, v in (("F=F_min", c_lo), ("F=F_max", c_hi)) if v is not None]
         for nome_a, va in modos_a:
             for nome_c, vc in modos_c:
+                # cada parcela livre e calculada diretamente pela proporcao dos pesos (e nao
+                # por diferenca), para nao perder a menor parcela com pesos extremos
                 if va is None and vc is None:
                     W = wb + wv + wi
-                    a, c = wv / W * S, wi / W * S
+                    a, c, e_b = wv / W * S, wi / W * S, wb / W * S
                 elif va is None:
                     c = vc
-                    a = wv / (wb + wv) * (S - c)
+                    a, e_b = wv / (wb + wv) * (S - c), wb / (wb + wv) * (S - c)
                 elif vc is None:
                     a = va
-                    c = wi / (wb + wi) * (S - a)
+                    c, e_b = wi / (wb + wi) * (S - a), wb / (wb + wi) * (S - a)
                 else:
                     a, c = va, vc
-                e_b = S - a - c
+                    e_b = S - a - c
                 if a <= 0 or c <= 0 or e_b <= 0:
                     continue
                 if not (dentro(a, a_lo, a_hi) and dentro(c, c_lo, c_hi)):
@@ -247,14 +256,28 @@ def resolver_nash(params: ParametrosBarganha) -> ResultadoBarganha:
                 if melhor is None or obj > melhor[0]:
                     melhor = (obj, a, c, ativas)
 
-        # diagnosticar_viabilidade garante regiao nao vazia; o otimo existe e e enumerado.
-        assert melhor is not None, "regiao viavel nao vazia sem candidato: erro de implementacao"
+        # Em aritmetica exata diagnosticar_viabilidade garante um candidato. Se a precisao
+        # finita (pesos extremos) eliminar todos, dizemos isso em vez de falhar.
+        if melhor is None:
+            return ResultadoBarganha(
+                "nash", False,
+                "Sem acordo calculado: a precisão numérica (50 dígitos) não comporta a solução "
+                "com estes pesos; normalize os pesos ou reduza a assimetria.",
+            )
         obj, a, c, ativas = melhor
         F = params.K + c
         P = (params.V + params.d_v + a) / params.Q
-        exc = {"comprador": S - a - c, "vendedor": a, "instituicao": c}
+    # revalida a partir do par (P, F) reconstruido
+    exc = params.excedentes(P, F)
+    if any(exc[k] <= 0 for k in AGENTES):
+        return ResultadoBarganha(
+            "nash", False,
+            "Sem acordo calculado: o par (P, F) reconstruído perde positividade por precisão "
+            "numérica; normalize os pesos.",
+        )
     return ResultadoBarganha(
-        "nash", True, "Acordo: solução de Nash ponderada (forma fechada).", P, F, exc, obj, ativas
+        "nash", True, "Acordo: solução de Nash ponderada (forma fechada, ótimo contínuo).",
+        P, F, exc, obj, ativas,
     )
 
 
@@ -297,12 +320,12 @@ def baseline_taxa_fixa(params: ParametrosBarganha, taxa_fixa: Numero) -> Resulta
     with contexto():
         S2 = params.B - params.V - F - params.d_b - params.d_v
         if S2 <= 0:
-            exc = {"comprador": S2, "vendedor": ZERO, "instituicao": F - params.K}
+            # sem acordo: nenhum excedente e "realizado" (dicionario vazio, nao zeros ficticios)
             return ResultadoBarganha(
                 "taxa_fixa", False,
                 f"Sem acordo: com taxa fixa {fmt_brl(F)} não sobra excedente para comprador e "
                 f"vendedor (B − V − F − d_b − d_v = {fmt_brl(S2)}).",
-                None, F, exc, None, [], ["excedente bilateral nao positivo"],
+                None, F, {}, None, [], ["excedente bilateral nao positivo"],
             )
         a = params.w_v / (params.w_b + params.w_v) * S2
         a_lo, a_hi, _, _ = _limites(params)
@@ -313,6 +336,161 @@ def baseline_taxa_fixa(params: ParametrosBarganha, taxa_fixa: Numero) -> Resulta
             a, ativas = a_hi, ["P=P_max"]
         P = (params.V + params.d_v + a) / params.Q
     return _avaliar(params, "taxa_fixa", P, F, ativas)
+
+
+# --------------------------------------------------------------------------- liquidacao em centavos
+
+OK = "OK"
+SEM_ACORDO_CONTINUO = "SEM_ACORDO_CONTINUO"
+SEM_VALOR_NA_GRADE = "SEM_VALOR_NA_GRADE"
+CENT = Decimal("0.01")
+
+
+def _cent_acima(v: Decimal) -> int:      # menor centavo estritamente > v
+    return int((v * 100).to_integral_value(rounding="ROUND_FLOOR")) + 1
+
+
+def _cent_ao_menos(v: Decimal) -> int:   # menor centavo >= v
+    return int((v * 100).to_integral_value(rounding="ROUND_CEILING"))
+
+
+def _cent_ate(v: Decimal) -> int:        # maior centavo <= v
+    return int((v * 100).to_integral_value(rounding="ROUND_FLOOR"))
+
+
+def _cent_abaixo(v: Decimal) -> int:     # maior centavo estritamente < v
+    return int((v * 100).to_integral_value(rounding="ROUND_CEILING")) - 1
+
+
+@dataclass
+class Liquidacao:
+    """Acordo liquidavel em centavos (principal Q*P e taxa F inteiros em centavos)."""
+
+    codigo: str
+    motivo: str
+    continuo: ResultadoBarganha
+    principal: Optional[Decimal] = None
+    taxa: Optional[Decimal] = None
+    preco_unitario: Optional[Decimal] = None  # principal / Q (exibicao derivada do principal)
+    pago_comprador: Optional[Decimal] = None
+    ganhos: dict[str, Decimal] = field(default_factory=dict)
+    log_nash: Optional[Decimal] = None
+    busca_exaustiva: bool = True
+
+    @property
+    def acordo(self) -> bool:
+        return self.codigo == OK
+
+
+def liquidar_nash(params: ParametrosBarganha, janela_centavos: int = 20000) -> Liquidacao:
+    """Converte o otimo continuo em um acordo liquidavel em centavos e verifica a viabilidade
+    **depois** do arredondamento.
+
+    Maximiza o mesmo produto de Nash ponderado sobre a malha de centavos (principal p, taxa f)
+    com os tres ganhos estritamente positivos e os mesmos limites. Para cada principal p o
+    objetivo e concavo em f, entao o melhor f inteiro e o piso ou o teto do maximizador
+    continuo (projetado na faixa viavel). Os principais sao enumerados exaustivamente quando
+    a faixa tem ate ``janela_centavos`` valores; senao, numa janela centrada no otimo continuo
+    (``busca_exaustiva=False``). Empates (a menos de 1e-12) ficam com o par mais proximo do
+    otimo continuo, ou seja, com o arredondamento simples quando ele e otimo.
+    """
+    import math
+
+    cont = resolver_nash(params)
+    if not cont.acordo:
+        return Liquidacao(SEM_ACORDO_CONTINUO, cont.motivo, cont)
+    with contexto():
+        base_v = params.V + params.d_v   # principal > base_v
+        teto_b = params.B - params.d_b   # principal + taxa < teto_b
+        K = params.K
+        f_lo = max(_cent_acima(K), _cent_ao_menos(params.taxa_min))
+        f_cap = None if params.taxa_max is None else _cent_ate(params.taxa_max)
+        p_lo = _cent_acima(base_v)
+        if params.preco_min is not None:
+            p_lo = max(p_lo, _cent_ao_menos(params.Q * params.preco_min))
+        p_hi = _cent_abaixo(teto_b) - f_lo
+        if params.preco_max is not None:
+            p_hi = min(p_hi, _cent_ate(params.Q * params.preco_max))
+        teto_c = _cent_abaixo(teto_b)  # p + f <= teto_c
+        alvo_p, alvo_f = float(params.Q * cont.P * 100), float(cont.F * 100)
+    sem_grade = Liquidacao(
+        SEM_VALOR_NA_GRADE,
+        "Sem acordo liquidável: existe solução contínua, mas nenhum par (principal, taxa) em "
+        "centavos deixa os três com ganho estritamente positivo.", cont)
+    if p_lo > p_hi or (f_cap is not None and f_cap < f_lo):
+        return sem_grade
+    exaustiva = p_hi - p_lo <= janela_centavos
+    if not exaustiva:
+        centro = int(round(alvo_p))
+        p_lo, p_hi = max(p_lo, centro - janela_centavos // 2), min(p_hi, centro + janela_centavos // 2)
+
+    wb, wv, wi = float(params.w_b), float(params.w_v), float(params.w_i)
+    bv, tb, k = float(base_v * 100), float(teto_b * 100), float(K * 100)
+    melhor = None  # (obj, -dist, p, f)
+    for p in range(p_lo, p_hi + 1):
+        f_hi = teto_c - p if f_cap is None else min(f_cap, teto_c - p)
+        if f_hi < f_lo:
+            continue
+        f_star = k + wi / (wb + wi) * (tb - p - k)
+        for f in {min(max(math.floor(f_star), f_lo), f_hi), min(max(math.ceil(f_star), f_lo), f_hi)}:
+            e_b, e_v, e_i = tb - p - f, p - bv, f - k
+            if e_b <= 0 or e_v <= 0 or e_i <= 0:
+                continue
+            obj = wb * math.log(e_b) + wv * math.log(e_v) + wi * math.log(e_i)
+            dist = abs(p - alvo_p) + abs(f - alvo_f)
+            if (melhor is None or obj > melhor[0] + 1e-12 * max(1.0, abs(obj))
+                    or (abs(obj - melhor[0]) <= 1e-12 * max(1.0, abs(obj)) and dist < melhor[1])):
+                melhor = (obj, dist, p, f)
+    if melhor is None:
+        return sem_grade
+    _, _, p, f = melhor
+    principal, taxa = Decimal(p) * CENT, Decimal(f) * CENT
+    with contexto():
+        ganhos = {
+            "comprador": params.B - principal - taxa - params.d_b,
+            "vendedor": principal - params.V - params.d_v,
+            "instituicao": taxa - K,
+        }
+        preco = principal / params.Q
+    if any(ganhos[a] <= 0 for a in AGENTES):  # verificacao final em Decimal
+        return sem_grade
+    return Liquidacao(OK, "Acordo liquidável em centavos (viável após arredondamento).", cont,
+                      principal, taxa, preco, principal + taxa, ganhos, log_nash(params, ganhos), exaustiva)
+
+
+# --------------------------------------------------------------------------- politica em dois estagios
+
+
+def preco_bilateral(Q: Numero, reserva_comprador: Numero, reserva_vendedor: Numero, F: Numero,
+                    theta: Numero) -> Optional[Decimal]:
+    """Tarifa publicada primeiro, depois barganha bilateral (peso do vendedor ``theta``):
+
+    ``g_v = theta (W - F)``, ``g_b = (1 - theta)(W - F)``, ``P(F) = (V* + theta (W - F)) / Q``,
+    com ``W = B* - V*``. Devolve None se ``W - F <= 0`` (sem preco que beneficie as duas partes).
+    """
+    Q, Bs, Vs, F, th = D(Q, "Q"), D(reserva_comprador, "B*"), D(reserva_vendedor, "V*"), D(F, "F"), D(theta, "theta")
+    if Q <= 0 or F < 0 or not (ZERO < th < UM):
+        raise ValueError("Q > 0, F >= 0 e 0 < theta < 1 sao obrigatorios")
+    with contexto():
+        W = Bs - Vs
+        if W - F <= 0:
+            return None
+        return (Vs + th * (W - F)) / Q
+
+
+def tarifa_lider_uniforme(W: Numero, K: Numero) -> Optional[Decimal]:
+    """Tarifa da instituicao como lider quando os excedentes bilaterais dos pares potenciais
+    sao uniformes em [0, W]: ``N(F) = N_0 (1 - F/W)`` e ``max_F N(F)(F - K)`` da
+    ``F = (W + K)/2`` (projetado em F >= 0). None se ``K >= W`` (nenhuma tarifa da margem
+    positiva com demanda positiva). Resultado depende da curva de demanda suposta.
+    """
+    W, K = D(W, "W"), D(K, "K")
+    if W <= 0:
+        raise ValueError("W deve ser positivo")
+    if K >= W:
+        return None
+    with contexto():
+        return max(ZERO, (W + K) / DOIS)
 
 
 def comparar_politicas(params: ParametrosBarganha, taxa_fixa: Numero) -> dict[str, ResultadoBarganha]:

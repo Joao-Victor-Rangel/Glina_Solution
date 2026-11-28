@@ -97,18 +97,23 @@ def prazo_em_anos(dias: Numero, convencao: str = "du252") -> Decimal:
         return dias / _DIAS_POR_ANO[convencao]
 
 
-def forward_paridade_coberta(x: Numero, r_brl: Numero, r_fx: Numero, T: Numero) -> Decimal:
+def forward_paridade_coberta(x: Numero, r_brl: Numero, r_fx: Numero, T: Numero,
+                             T_fx: Numero | None = None) -> Decimal:
     """``F_{0,T} = x (1 + r_BRL)^T / (1 + r_FX)^T`` (BRL por unidade da moeda).
 
-    Hipoteses explicitas: ausencia de arbitragem, taxas livres de risco comparaveis,
-    mesma base temporal e capitalizacao composta. Nao e previsao de cotacao.
+    Hipoteses explicitas: ausencia de arbitragem, taxas livres de risco comparaveis e
+    capitalizacao composta. Nao e previsao de cotacao. Se as curvas usam convencoes
+    diferentes para a mesma data (ex.: BRL em DU/252 e EUR em DC/365), passe ``T`` na base
+    da taxa BRL e ``T_fx`` na base da taxa estrangeira:
+    ``x (1 + r_BRL)^T / (1 + r_FX)^T_fx``.
     """
     x = D(x, "x")
     if x <= 0:
         raise ValueError("x (cotacao a vista) deve ser positiva")
     r_brl, r_fx, T = _taxa(r_brl, "r_BRL"), _taxa(r_fx, "r_FX"), _prazo(T)
+    T_fx = T if T_fx is None else _prazo(T_fx)
     with contexto():
-        return x * (UM + r_brl) ** T / (UM + r_fx) ** T
+        return x * (UM + r_brl) ** T / (UM + r_fx) ** T_fx
 
 
 def valor_presente_moeda_estrangeira(Q: Numero, x: Numero, r_fx: Numero, T: Numero) -> Decimal:
@@ -122,6 +127,54 @@ def valor_presente_moeda_estrangeira(Q: Numero, x: Numero, r_fx: Numero, T: Nume
         raise ValueError("Q >= 0 e x > 0 sao obrigatorios")
     with contexto():
         return Q * x / fator_capitalizacao(_taxa(r_fx, "r_FX"), T)
+
+
+@dataclass(frozen=True)
+class VendaFutura:
+    """Venda futura de Q unidades a cotacao y_T: condicoes comerciais em T, depois desconto."""
+
+    bruto_futuro: Decimal       # Q y_T
+    spread: Decimal             # Q y_T s_v      (como diferenca de saldos arredondados)
+    penalidade: Decimal         # Q y_T (1 - s_v) delta_T
+    liquido_futuro: Decimal     # M_T = Q y_T (1 - s_v)(1 - delta_T)
+    valor_presente: Decimal     # M_T / (1 + r_d)^T, calculado antes de arredondar
+    desagio_temporal: Decimal   # M_T - VP
+
+    def linhas(self) -> list[tuple[str, str, Decimal]]:
+        return [
+            ("Valor bruto futuro", "Q × y_T", self.bruto_futuro),
+            ("Spread de recompra em T", "Q × y_T × s_v", self.spread),
+            ("Penalidade em T", "Q × y_T × (1 − s_v) × δ_T", self.penalidade),
+            ("Valor líquido futuro", "M_T = Q × y_T × (1 − s_v) × (1 − δ_T)", self.liquido_futuro),
+            ("Valor presente", "VP = M_T / (1 + r_d)^T", self.valor_presente),
+            ("Deságio temporal", "M_T − VP", self.desagio_temporal),
+        ]
+
+
+def valor_venda_futura(Q: Numero, y_T: Numero, s_v: Numero, delta_T: Numero, r_d: Numero,
+                       T: Numero) -> VendaFutura:
+    """Valor hoje (BRL) de vender ``Q`` unidades em ``T`` a cotacao de referencia ``y_T``.
+
+    Ordem (analise economica, secao 4): aplica a cotacao, depois as condicoes comerciais
+    daquela data (spread e penalidade), depois desconta a ``r_d`` -- cada componente uma vez.
+    ``y_T`` pode ser o forward de :func:`forward_paridade_coberta` (com hedge) ou um cenario
+    de cotacao a vista futura (sem hedge; nao e preco garantido). Se ``y_T`` ja for cotacao
+    executavel liquida de spread, passe ``s_v=0``.
+
+    A diferenca para :func:`decompor_desagio` e so de atribuicao: la o spread incide sobre o
+    VP; aqui, sobre o valor futuro. O liquido exato e o mesmo (fatores multiplicativos).
+    """
+    Q, y = D(Q, "Q"), D(y_T, "y_T")
+    if Q < 0 or y <= 0:
+        raise ValueError("Q >= 0 e y_T > 0 sao obrigatorios")
+    s, d = _fracao(s_v, "s_v"), _fracao(delta_T, "delta_T")
+    with contexto():
+        bruto = Q * y
+        apos = bruto * (UM - s)
+        liq = apos * (UM - d)
+        vp = valor_presente(liq, r_d, T)
+        bruto_r, apos_r, liq_r, vp_r = reais(bruto), reais(apos), reais(liq), reais(vp)
+    return VendaFutura(bruto_r, bruto_r - apos_r, apos_r - liq_r, liq_r, vp_r, liq_r - vp_r)
 
 
 @dataclass(frozen=True)
@@ -144,10 +197,12 @@ class Decomposicao:
         """(descricao, formula, valor) para memoria de calculo."""
         return [
             ("Valor nominal futuro", "M_T", self.nominal),
-            ("Desagio temporal", "D_tempo = M_T − M_T/(1+r)^T", self.desagio_temporal),
+            ("Desagio temporal", "D_tempo = M_T − VP", self.desagio_temporal),
             ("Valor presente", "VP = M_T/(1+r)^T", self.valor_presente),
-            ("Spread comercial", "D_spread = VP × s", self.spread_comercial),
-            ("Penalidade", "D_pen = VP × (1 − s) × δ", self.penalidade),
+            ("Spread comercial", "D_spread = VP − VP × (1 − s)  (diferença de saldos arredondados)",
+             self.spread_comercial),
+            ("Penalidade", "D_pen = VP × (1 − s) − VP × (1 − s) × (1 − δ)  (diferença de saldos)",
+             self.penalidade),
             ("Valor liquido", "VP × (1 − s) × (1 − δ)", self.liquido),
         ]
 

@@ -478,4 +478,29 @@ contract PoliciesTest is GlinaBase {
         assertEq(lockedAmount, 30, "trava nunca maior que o saldo");
         assertEq(share.totalSupply(), 30);
     }
+
+    function testFuzz_RedeemWhilePausedRequiresRoleAndBalance(uint256 amount, uint256 excess) public {
+        amount = bound(amount, 1, 100);
+        excess = bound(excess, 101, type(uint256).max);
+        _issueShare(alice, 100);
+        bytes32 role = share.REDEEMER_ROLE();
+        vm.startPrank(gestor);
+        id.revoke(alice);
+        share.pause();
+        vm.stopPrank();
+
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, bob, role));
+        share.redeem(alice, amount);
+        vm.prank(gestor);
+        vm.expectRevert(abi.encodeWithSignature("ERC20InsufficientBalance(address,uint256,uint256)", alice, 100, excess));
+        share.redeem(alice, excess);
+
+        vm.prank(gestor);
+        share.redeem(alice, amount);
+        (uint256 lockedAmount,) = share.lockOf(alice);
+        assertEq(lockedAmount, 100 - amount);
+        assertEq(share.balanceOf(alice), 100 - amount);
+        assertEq(share.totalSupply(), 100 - amount);
+    }
 }

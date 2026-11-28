@@ -110,7 +110,8 @@ def token_problems(backed):
                                 Not(select(tuple(x.excluded for x in c.ids), wallet))),
                             effective_allowance(t1, c1, i) == 0)
             yield claim(name + "/operador_excluido_preserva_allowances", And(enabled, wallet == MARKET, c.ids[MARKET].excluded),
-                        And(*(effective_allowance(t1, c1, i) == effective_allowance(t, c, i) for i in WALLETS)))
+                        And(same(c1, c), *(effective_allowance(t1, c1, i) == effective_allowance(t, c, i)
+                                           for i in WALLETS)))
         if step.name == "credentialIssue":
             wallet = Int("idWallet")
             for i in WALLETS:
@@ -118,9 +119,25 @@ def token_problems(backed):
                 yield claim(name + f"/nao_reativa_allowance_da_quarentena_{i}",
                             And(enabled, wallet == i, Not(before.active), before.generation > 0,
                                 effective_allowance(t, c, i) > 0), effective_allowance(t1, c1, i) == 0)
+            operator = c.ids[MARKET]
+            yield claim(name + "/operador_nao_reativa_allowances_da_quarentena",
+                        And(enabled, wallet == MARKET, Not(operator.active), operator.generation > 0),
+                        And(*(Implies(effective_allowance(t, c, i) > 0, effective_allowance(t1, c1, i) == 0)
+                              for i in WALLETS if i != MARKET)))
+            yield claim(name + "/renovacao_ativa_preserva_allowances",
+                        And(enabled, select(tuple(x.active for x in c.ids), wallet)),
+                        And(*(effective_allowance(t1, c1, i) == effective_allowance(t, c, i) for i in WALLETS)))
         if step.name == "permanentlyExclude":
             yield claim(name + "/exclusao_permanente", enabled,
                         And(c1.ids[MARKET].excluded, Not(c1.ids[MARKET].active)))
+            first_exclusion = And(enabled, Not(c.ids[MARKET].excluded))
+            yield claim(name + "/primeira_exclusao_invalida_allowances",
+                        first_exclusion,
+                        And(*(Implies(effective_allowance(t, c, i) > 0, effective_allowance(t1, c1, i) == 0)
+                              for i in WALLETS)))
+            yield witness(name + "/primeira_exclusao_com_allowance_positiva",
+                          And(first_exclusion, effective_allowance(t, c, SELLER) > 0,
+                              effective_allowance(t1, c1, SELLER) == 0))
         if backed and step.name == "issue":
             yield claim(name + "/lastro_apos_emissao", enabled,
                         effective_reserve(t1) >= required_reserve(t1, t1.supply))
@@ -142,6 +159,10 @@ def token_problems(backed):
         if step.name == "attest":
             yield claim(name + "/replay_sequencia", enabled, t1.sequence > t.sequence)
         if step.name == "redeem":
+            yield claim(name + "/exige_resgatador_e_saldo", enabled,
+                        And(role, q <= select(t.balances, source)))
+            yield claim(name + "/trava_limitada_ao_saldo_restante", enabled,
+                        select(t1.amounts, source) <= select(t1.balances, source))
             yield witness(name + "/saida_administrativa", And(
                 enabled, t.paused, source == 0, Not(c.ids[0].active), q > 0,
             ), ("q", q))

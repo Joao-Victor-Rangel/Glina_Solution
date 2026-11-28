@@ -562,6 +562,29 @@ contract ReserveTest is ReserveBase {
         oracle.submit(a, sig);
     }
 
+    function testFuzz_RevertWhen_AttestationBoundsExceeded(uint64 gap, uint64 validity, uint256 mark) public {
+        ReserveOracle.Attestation memory a = _nextAttestation(usd, R_100K);
+        uint64 nextSequence = a.sequence;
+        uint64 nextValidity = a.validUntil;
+        a.sequence = uint64(bound(gap, 1001, type(uint64).max));
+        bytes memory sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.SequenceGapTooLarge.selector, a.sequence, 0));
+        oracle.submit(a, sig);
+
+        a.sequence = nextSequence;
+        a.validUntil = uint64(bound(validity, a.issuedAt + 7 days + 1, type(uint64).max));
+        sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.ValidityTooLong.selector, a.issuedAt, a.validUntil));
+        oracle.submit(a, sig);
+
+        a.validUntil = nextValidity;
+        a.redeemedMark = bound(mark, 1, type(uint256).max);
+        sig = _signAttestation(attestorKey, a);
+        vm.expectRevert(abi.encodeWithSelector(ReserveOracle.FutureRedeemedMark.selector, a.redeemedMark, 0));
+        oracle.submit(a, sig);
+        assertEq(oracle.reserveOf(address(usd)).sequence, 0);
+    }
+
     // ------------------------------------------------- governanca: k e papeis
 
     function test_MinCoverage_BoundsAndRounding() public {

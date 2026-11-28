@@ -33,7 +33,11 @@ abstract contract CompliantToken is ERC20, AccessControl {
         RECIPIENT_JURISDICTION,
         LOCKUP_ACTIVE,
         CONCENTRATION_EXCEEDED,
-        INSUFFICIENT_BALANCE
+        INSUFFICIENT_BALANCE,
+        INVALID_ADDRESS,
+        ZERO_ISSUE,
+        SUPPLY_LIMIT,
+        INSUFFICIENT_ALLOWANCE
     }
 
     struct Policy {
@@ -62,7 +66,7 @@ abstract contract CompliantToken is ERC20, AccessControl {
     event Paused(address indexed by);
     event Unpaused(address indexed by);
     event Issued(address indexed to, uint256 amount, uint64 lockedUntil);
-    event Redeemed(address indexed from, uint256 amount);
+    event Redeemed(address indexed from, uint256 amount, address indexed operator);
 
     error TokenPaused();
     error WalletNotApproved(address wallet);
@@ -72,6 +76,8 @@ abstract contract CompliantToken is ERC20, AccessControl {
     error InsufficientBalance(uint256 balance, uint256 requested);
     error InvalidPolicy();
     error InvalidAddress();
+    error ZeroIssue();
+    error SupplyLimit();
 
     constructor(
         string memory name_,
@@ -119,14 +125,26 @@ abstract contract CompliantToken is ERC20, AccessControl {
         return (l.amount, l.until);
     }
 
-    /// @notice Pre-validacao de transferencia. Mesma regra aplicada em `_update`.
-    function canTransfer(address from, address to, uint256 amount) external view returns (bool ok, Reason reason) {
+    /// @notice Pre-validacao de `transfer` chamado por `from`. Mesma regra de `_update`.
+    function canTransfer(address from, address to, uint256 amount) public view returns (bool ok, Reason reason) {
+        if (from == address(0) || to == address(0)) return (false, Reason.INVALID_ADDRESS);
         reason = _check(from, to, amount);
         ok = reason == Reason.OK;
     }
 
+    /// @notice Pre-validacao de `transferFrom` chamado por `spender`: guardas + allowance.
+    function canTransferFrom(address spender, address from, address to, uint256 amount)
+        external
+        view
+        returns (bool ok, Reason reason)
+    {
+        (ok, reason) = canTransfer(from, to, amount);
+        if (ok && allowance(from, spender) < amount) return (false, Reason.INSUFFICIENT_ALLOWANCE);
+    }
+
     /// @notice Pre-validacao de emissao.
     function canIssue(address to, uint256 amount) external view returns (bool ok, Reason reason) {
+        if (to == address(0)) return (false, Reason.INVALID_ADDRESS);
         reason = _check(address(0), to, amount);
         ok = reason == Reason.OK;
     }
@@ -191,11 +209,17 @@ abstract contract CompliantToken is ERC20, AccessControl {
             uint256 bal = balanceOf(from);
             if (amount > bal) return Reason.INSUFFICIENT_BALANCE;
             if (amount > bal - lockedBalanceOf(from)) return Reason.LOCKUP_ACTIVE;
+        } else {
+            // Emissao zero nao altera saldo e nao pode mexer na carencia.
+            if (amount == 0) return Reason.ZERO_ISSUE;
+            if (amount > type(uint256).max - totalSupply()) return Reason.SUPPLY_LIMIT;
         }
 
+        // Teto: so quando algo entra de fato na carteira. Comparacao sem soma
+        // para nao estourar.
         uint256 cap = _policy.maxBalance;
-        if (cap != 0 && from != to) {
-            if (balanceOf(to) + amount > cap) return Reason.CONCENTRATION_EXCEEDED;
+        if (cap != 0 && from != to && amount != 0) {
+            if (amount > cap || balanceOf(to) > cap - amount) return Reason.CONCENTRATION_EXCEEDED;
         }
         return Reason.OK;
     }
@@ -208,7 +232,10 @@ abstract contract CompliantToken is ERC20, AccessControl {
         if (reason == Reason.RECIPIENT_JURISDICTION) revert JurisdictionDenied(to);
         if (reason == Reason.INSUFFICIENT_BALANCE) revert InsufficientBalance(balanceOf(from), amount);
         if (reason == Reason.LOCKUP_ACTIVE) revert LockupActive(unlockedBalanceOf(from), amount);
+        if (reason == Reason.ZERO_ISSUE) revert ZeroIssue();
+        if (reason == Reason.SUPPLY_LIMIT) revert SupplyLimit();
         if (reason == Reason.CONCENTRATION_EXCEEDED) {
+            // Sem overflow: supply ja validado (emissao) ou amount <= saldo do remetente.
             revert ConcentrationExceeded(balanceOf(to) + amount, _policy.maxBalance);
         }
     }
@@ -224,7 +251,7 @@ abstract contract CompliantToken is ERC20, AccessControl {
             Lock storage lk = _locks[from];
             uint256 bal = balanceOf(from);
             if (lk.amount > bal) lk.amount = bal;
-            emit Redeemed(from, amount);
+            emit Redeemed(from, amount, msg.sender);
             return;
         }
 

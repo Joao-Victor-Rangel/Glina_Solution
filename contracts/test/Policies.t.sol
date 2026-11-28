@@ -158,14 +158,83 @@ contract PoliciesTest is GlinaBase {
         share.issue(bob, CAP + 1);
     }
 
-    function test_LoweringCapDoesNotConfiscate() public {
+    function test_LoweringCap_BlocksEntryOnly() public {
+        _issueShare(alice, 100);
         _issueShare(bob, 900);
+        vm.warp(T0 + LOCKUP);
         CompliantToken.Policy memory p = share.policy();
         p.maxBalance = 500;
         vm.prank(gestor);
         share.setPolicy(p);
-        assertEq(share.balanceOf(bob), 900);
-        _assertReason(alice, bob, 0, CompliantToken.Reason.CONCENTRATION_EXCEEDED);
+        assertEq(share.balanceOf(bob), 900, "reduzir teto nao confisca");
+
+        _assertReason(alice, bob, 1, CompliantToken.Reason.CONCENTRATION_EXCEEDED);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.ConcentrationExceeded.selector, 901, 500));
+        share.transfer(bob, 1);
+
+        _assertReason(alice, bob, 0, CompliantToken.Reason.OK); // nada entra: teto nao se aplica
+        vm.prank(bob); // saida continua livre
+        share.transfer(alice, 100);
+        vm.prank(bob); // autotransferencia nao muda a posicao
+        share.transfer(bob, 10);
+        vm.prank(gestor); // resgate continua possivel
+        share.redeem(bob, 300);
+        assertEq(share.balanceOf(bob), 500);
+    }
+
+    // ------------------------------------------------- emissao: bordas (Codex r01)
+
+    function test_RevertWhen_ZeroIssue_LockUnchanged() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + 29 days);
+        (bool ok, CompliantToken.Reason r) = share.canIssue(alice, 0);
+        assertFalse(ok);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.ZERO_ISSUE));
+        vm.prank(gestor);
+        vm.expectRevert(CompliantToken.ZeroIssue.selector);
+        share.issue(alice, 0);
+        vm.warp(T0 + LOCKUP); // vencimento original continua valendo
+        vm.prank(alice);
+        share.transfer(bob, 100);
+    }
+
+    function test_SupplyLimit_NoPanic() public {
+        vm.prank(gestor);
+        eur.issue(alice, type(uint256).max);
+        (bool ok, CompliantToken.Reason r) = eur.canIssue(bob, 1);
+        assertFalse(ok);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.SUPPLY_LIMIT));
+        vm.prank(gestor);
+        vm.expectRevert(CompliantToken.SupplyLimit.selector);
+        eur.issue(bob, 1);
+
+        CompliantToken.Policy memory p = eur.policy();
+        p.maxBalance = 1000; // teto ativo com saldo gigante: consulta nao pode dar Panic
+        vm.prank(gestor);
+        eur.setPolicy(p);
+        (ok, r) = eur.canIssue(alice, 1);
+        assertFalse(ok);
+        (ok, r) = eur.canTransfer(bob, alice, 0);
+        assertTrue(ok, "valor zero nao estoura nem bate no teto");
+    }
+
+    function test_CapComparison_ExactAndAbove() public view {
+        (bool ok,) = share.canIssue(bob, CAP);
+        assertTrue(ok);
+        (bool ok2, CompliantToken.Reason r) = share.canIssue(bob, CAP + 1);
+        assertFalse(ok2);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.CONCENTRATION_EXCEEDED));
+    }
+
+    function test_InvalidAddressReason() public view {
+        (bool ok, CompliantToken.Reason r) = share.canTransfer(address(0), bob, 0);
+        assertFalse(ok);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.INVALID_ADDRESS));
+        (ok, r) = share.canTransfer(alice, address(0), 0);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.INVALID_ADDRESS));
+        (ok, r) = share.canIssue(address(0), 1);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.INVALID_ADDRESS));
     }
 
     // ------------------------------------------- caminho alternativo: transferFrom
@@ -187,6 +256,133 @@ contract PoliciesTest is GlinaBase {
         vm.prank(spender); // operador sem credencial pode movimentar entre partes elegiveis
         share.transferFrom(alice, bob, 10);
         assertEq(share.balanceOf(bob), 10);
+    }
+
+    function test_TransferFrom_LockupCapPauseExpiryAllowance() public {
+        _issueShare(alice, 100);
+        _issueShare(bob, 990);
+        vm.prank(alice);
+        share.approve(spender, 50);
+
+        // carencia ativa
+        vm.prank(spender);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.LockupActive.selector, 0, 10));
+        share.transferFrom(alice, bob, 10);
+
+        vm.warp(T0 + LOCKUP);
+        // teto excedido
+        vm.prank(spender);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.ConcentrationExceeded.selector, 1001, CAP));
+        share.transferFrom(alice, bob, 11);
+
+        // allowance insuficiente: pre-validacao avisa
+        (bool ok, CompliantToken.Reason r) = share.canTransferFrom(spender, alice, bob, 60);
+        assertFalse(ok);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.CONCENTRATION_EXCEEDED));
+        (ok, r) = share.canTransferFrom(spender, alice, bob, 10);
+        assertTrue(ok);
+        (ok, r) = share.canTransferFrom(dave, alice, bob, 10);
+        assertEq(uint8(r), uint8(CompliantToken.Reason.INSUFFICIENT_ALLOWANCE));
+
+        // pausa
+        vm.prank(gestor);
+        share.pause();
+        vm.prank(spender);
+        vm.expectRevert(CompliantToken.TokenPaused.selector);
+        share.transferFrom(alice, bob, 10);
+        vm.prank(gestor);
+        share.unpause();
+
+        // remetente expirado
+        vm.warp(T0 + 365 days);
+        vm.prank(spender);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, alice));
+        share.transferFrom(alice, bob, 10);
+    }
+
+    function test_CanTransferFrom_AllowanceExactAndInfinite() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        vm.prank(alice);
+        share.approve(spender, 10);
+        (bool ok,) = share.canTransferFrom(spender, alice, bob, 10);
+        assertTrue(ok, "allowance exata");
+        (ok,) = share.canTransferFrom(spender, alice, bob, 11);
+        assertFalse(ok, "allowance curta");
+        vm.prank(alice);
+        share.approve(spender, type(uint256).max);
+        (ok,) = share.canTransferFrom(spender, alice, bob, 100);
+        assertTrue(ok, "allowance infinita");
+        vm.prank(spender);
+        share.transferFrom(alice, bob, 100);
+    }
+
+    // ------------------------------------------------- matriz de permissoes
+
+    function test_RevertWhen_NonRoleCallsAdminFunctions() public {
+        _issueShare(bob, 10);
+        bytes32 redeemer = share.REDEEMER_ROLE();
+        bytes32 pauser = share.PAUSER_ROLE();
+        bytes32 registrar = id.REGISTRAR_ROLE();
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, alice, redeemer));
+        share.redeem(bob, 1);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, alice, pauser));
+        share.pause();
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, alice, pauser));
+        share.unpause();
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, alice, registrar));
+        id.revoke(bob);
+    }
+
+    function test_SeparatedRoles() public {
+        address issuer = makeAddr("emissor");
+        bytes32 issuerRole = share.ISSUER_ROLE();
+        vm.prank(gestor);
+        share.grantRole(issuerRole, issuer);
+        vm.prank(issuer);
+        share.issue(bob, 5);
+        bytes32 policyRole = share.POLICY_ADMIN_ROLE();
+        CompliantToken.Policy memory p = share.policy();
+        vm.prank(issuer); // emissor nao administra politica
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, issuer, policyRole));
+        share.setPolicy(p);
+        vm.prank(gestor);
+        share.revokeRole(issuerRole, issuer);
+        vm.prank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, issuer, issuerRole));
+        share.issue(bob, 5);
+    }
+
+    // --------------------------------------------------------------- eventos
+
+    event PolicyUpdated(uint32 indexed version, uint256 maxBalance, uint256 allowedGroups, uint64 lockupSeconds);
+    event Issued(address indexed to, uint256 amount, uint64 lockedUntil);
+    event Redeemed(address indexed from, uint256 amount, address indexed operator);
+
+    function test_Events() public {
+        vm.expectEmit(address(share));
+        emit Issued(alice, 100, T0 + LOCKUP);
+        _issueShare(alice, 100);
+
+        CompliantToken.Policy memory p = share.policy();
+        p.maxBalance = 2000;
+        vm.expectEmit(address(share));
+        emit PolicyUpdated(2, 2000, p.allowedGroups, p.lockupSeconds);
+        vm.prank(gestor);
+        share.setPolicy(p);
+
+        vm.expectEmit(address(share));
+        emit Redeemed(alice, 40, gestor);
+        vm.prank(gestor);
+        share.redeem(alice, 40);
     }
 
     // ------------------------------------------------------- governanca (R07)

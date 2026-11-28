@@ -7,17 +7,28 @@ import {CompliantToken} from "../src/CompliantToken.sol";
 import {IdentityRegistry} from "../src/IdentityRegistry.sol";
 import {RestrictedShare} from "../src/RestrictedShare.sol";
 
-/// @dev Executa sequencias aleatorias de operacoes e registra, em variaveis
-///      fantasma, qualquer operacao bem-sucedida que violaria uma guarda no
-///      estado anterior a chamada.
+/// @dev Executa sequencias aleatorias de operacoes. O resultado esperado e
+///      calculado por um modelo independente (travas e supply fantasma, nao
+///      lidos do contrato). Qualquer divergencia, nos dois sentidos (sucesso
+///      indevido ou rejeicao indevida), conta como violacao.
 contract ShareHandler is Test {
     RestrictedShare internal share;
     IdentityRegistry internal id;
     address internal gestor;
     address[] public actors;
 
-    uint256 public ghost_violations;
+    struct GhostLock {
+        uint256 amount;
+        uint256 until;
+    }
+
+    mapping(address => GhostLock) internal ghostLock;
+    uint256 public ghost_supply;
+    uint256 public ghost_violations; // sucesso que o modelo proibia
+    uint256 public ghost_wrongRejections; // rejeicao que o modelo permitia
     uint256 public ghost_successfulTransfers;
+    uint256 public ghost_successfulIssues;
+    bool internal ghostPaused;
 
     constructor(RestrictedShare share_, IdentityRegistry id_, address gestor_, address[] memory actors_) {
         share = share_;
@@ -48,7 +59,9 @@ contract ShareHandler is Test {
         try share.transfer(to, amount) {
             ghost_successfulTransfers++;
             if (!expectedOk) ghost_violations++;
-        } catch {}
+        } catch {
+            if (expectedOk) ghost_wrongRejections++;
+        }
     }
 
     function transferFrom(uint256 fromSeed, uint256 toSeed, uint256 amount) external {
@@ -61,19 +74,25 @@ contract ShareHandler is Test {
         try share.transferFrom(from, to, amount) {
             ghost_successfulTransfers++;
             if (!expectedOk) ghost_violations++;
-        } catch {}
+        } catch {
+            if (expectedOk) ghost_wrongRejections++;
+        }
     }
 
     function issue(uint256 toSeed, uint256 amount) external {
         address to = _actor(toSeed);
         amount = bound(amount, 0, 400);
-        CompliantToken.Policy memory p = share.policy();
-        bool expectedOk = !share.paused() && _allowed(to)
-            && (p.maxBalance == 0 || share.balanceOf(to) + amount <= p.maxBalance);
+        bool expectedOk = !ghostPaused && amount != 0 && _allowed(to)
+            && share.balanceOf(to) + amount <= share.policy().maxBalance;
         vm.prank(gestor);
         try share.issue(to, amount) {
+            ghost_successfulIssues++;
+            ghost_supply += amount;
+            _ghostApplyLock(to, amount);
             if (!expectedOk) ghost_violations++;
-        } catch {}
+        } catch {
+            if (expectedOk) ghost_wrongRejections++;
+        }
     }
 
     function redeem(uint256 fromSeed, uint256 amount) external {
@@ -81,6 +100,33 @@ contract ShareHandler is Test {
         amount = bound(amount, 0, share.balanceOf(from));
         vm.prank(gestor);
         share.redeem(from, amount);
+        ghost_supply -= amount;
+        uint256 bal = share.balanceOf(from);
+        if (ghostLock[from].amount > bal) ghostLock[from].amount = bal;
+    }
+
+    function togglePause() external {
+        vm.prank(gestor);
+        if (ghostPaused) share.unpause();
+        else share.pause();
+        ghostPaused = !ghostPaused;
+    }
+
+    /// Modelo da carencia (regra do ADR 0001), mantido fora do contrato.
+    function _ghostApplyLock(address to, uint256 amount) internal {
+        uint256 lockup = share.policy().lockupSeconds;
+        GhostLock storage g = ghostLock[to];
+        uint256 until = block.timestamp + lockup;
+        if (g.until <= block.timestamp) g.amount = amount;
+        else g.amount += amount;
+        if (until > g.until) g.until = until;
+    }
+
+    function ghostLocked(address w) public view returns (uint256) {
+        GhostLock memory g = ghostLock[w];
+        if (g.until <= block.timestamp) return 0;
+        uint256 bal = share.balanceOf(w);
+        return g.amount < bal ? g.amount : bal;
     }
 
     function warp(uint256 secondsAhead) external {
@@ -98,10 +144,11 @@ contract ShareHandler is Test {
     }
 
     function _expectedOk(address from, address to, uint256 amount) internal view returns (bool) {
-        if (share.paused() || !_allowed(from) || !_allowed(to)) return false;
-        if (amount > share.unlockedBalanceOf(from)) return false;
+        if (ghostPaused || !_allowed(from) || !_allowed(to)) return false;
+        uint256 bal = share.balanceOf(from);
+        if (amount > bal || amount > bal - ghostLocked(from)) return false;
         uint256 cap = share.policy().maxBalance;
-        if (cap != 0 && from != to && share.balanceOf(to) + amount > cap) return false;
+        if (from != to && amount != 0 && share.balanceOf(to) + amount > cap) return false;
         return true;
     }
 }
@@ -137,16 +184,27 @@ contract InvariantTest is GlinaBase {
         }
     }
 
-    /// Trava nunca maior que o saldo.
-    function invariant_LockWithinBalance() public view {
+    /// Supply igual a emissao liquida registrada pelo modelo.
+    function invariant_SupplyMatchesNetIssuance() public view {
+        assertEq(share.totalSupply(), handler.ghost_supply());
+    }
+
+    /// Carencia do contrato igual a do modelo independente.
+    function invariant_LockMatchesModel() public view {
         for (uint256 i; i < actorList.length; i++) {
-            assertLe(share.lockedBalanceOf(actorList[i]), share.balanceOf(actorList[i]));
+            assertEq(share.lockedBalanceOf(actorList[i]), handler.ghostLocked(actorList[i]));
         }
     }
 
-    /// Autorizacao, jurisdicao e carencia: nenhuma operacao bem-sucedida
-    /// violou uma guarda no estado em que foi executada.
+    /// Autorizacao, jurisdicao, carencia, teto e pausa: nenhuma operacao
+    /// teve sucesso que o modelo proibia.
     function invariant_NoGuardBypass() public view {
         assertEq(handler.ghost_violations(), 0);
+    }
+
+    /// Nenhuma operacao valida pelo modelo foi rejeitada (pega a regressao
+    /// "tudo reverte", que deixaria NoGuardBypass verde).
+    function invariant_NoWrongRejection() public view {
+        assertEq(handler.ghost_wrongRejections(), 0);
     }
 }

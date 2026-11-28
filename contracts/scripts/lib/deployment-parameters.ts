@@ -3,7 +3,7 @@ import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
 
 export const roleNames = ["admin", "policyAdmin", "issuer", "redeemer", "pauser", "registrar", "attestor", "treasury"] as const;
-export const policyNames = ["sharePolicy", "brlPolicy", "eurPolicy"] as const;
+export const policyNames = ["sharePolicy", "brlPolicy", "eurPolicy", "usdPolicy", "gbpPolicy"] as const;
 export const localAccounts = Array.from({ length: 20 }, (_, addressIndex) =>
   mnemonicToAccount("test test test test test test test test test test test junk", { addressIndex }).address,
 );
@@ -15,6 +15,8 @@ export const defaults = {
   sharePolicy: { maxBalance: 1000n, allowedGroups: 2n, lockupSeconds: 0n },
   brlPolicy: { maxBalance: 1_000_000n, allowedGroups: 2n, lockupSeconds: 0n },
   eurPolicy: { maxBalance: 1_000_000n, allowedGroups: 2n, lockupSeconds: 0n },
+  usdPolicy: { maxBalance: 1_000_000n, allowedGroups: 2n, lockupSeconds: 0n },
+  gbpPolicy: { maxBalance: 1_000_000n, allowedGroups: 2n, lockupSeconds: 0n },
   feeBps: 100,
   minimumCoverageBps: 10_000,
 };

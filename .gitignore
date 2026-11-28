@@ -8,7 +8,7 @@ cache/
 .env.*
 !.env.example
 /contracts/ignition/parameters/sepolia.local.json
-/contracts/deployments/local-evidencias.json
+/contracts/deployments/local-*.json
 /contracts/deployments/*-evidencias.json.*.tmp
 /contracts/deployments/sepolia-evidencias.json.lock
 __pycache__/

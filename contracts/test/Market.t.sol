@@ -10,27 +10,38 @@ import {TokenizedCurrency} from "../src/TokenizedCurrency.sol";
 import {IdentityRegistry} from "../src/IdentityRegistry.sol";
 import {SecondaryMarket} from "../src/SecondaryMarket.sol";
 
-/// @dev Moeda de teste que tenta reentrar no mercado durante `transferFrom`.
+/// @dev Moeda de teste com gancho: durante `transferFrom` chama um alvo
+///      arbitrario (o mercado, para reentrar; o registro, para revogar).
 ///      So existe nos testes: o mercado so negocia ativos listados pelo admin.
-contract ReentrantCurrency is TokenizedCurrency {
-    SecondaryMarket internal market;
-    bytes internal reentryCall;
+contract HookCurrency is TokenizedCurrency {
+    address internal target;
+    bytes internal hookCall;
+    bool internal swallow;
+    bool public lastHookOk;
 
     constructor(IdentityRegistry id_, address admin, Policy memory p)
-        TokenizedCurrency("Moeda reentrante", "gRE", "XRE", id_, admin, p)
+        TokenizedCurrency("Moeda com gancho", "gHK", "XHK", id_, admin, p)
     {}
 
-    function arm(SecondaryMarket market_, bytes calldata call_) external {
-        market = market_;
-        reentryCall = call_;
+    function arm(address target_, bytes calldata call_) external {
+        target = target_;
+        hookCall = call_;
+        swallow = false;
+    }
+
+    function armSwallow(address target_, bytes calldata call_) external {
+        target = target_;
+        hookCall = call_;
+        swallow = true;
     }
 
     function transferFrom(address from, address to, uint256 value) public override returns (bool) {
-        if (reentryCall.length != 0) {
-            bytes memory c = reentryCall;
-            delete reentryCall;
-            (bool ok, bytes memory ret) = address(market).call(c);
-            if (!ok) {
+        if (hookCall.length != 0) {
+            bytes memory c = hookCall;
+            delete hookCall;
+            (bool ok, bytes memory ret) = target.call(c);
+            lastHookOk = ok;
+            if (!ok && !swallow) {
                 assembly {
                     revert(add(ret, 32), mload(ret))
                 }
@@ -40,9 +51,32 @@ contract ReentrantCurrency is TokenizedCurrency {
     }
 }
 
+/// @dev Moeda de teste que reporta sucesso sem mover saldo.
+contract LyingCurrency is TokenizedCurrency {
+    constructor(IdentityRegistry id_, address admin, Policy memory p)
+        TokenizedCurrency("Moeda mentirosa", "gLIE", "XLI", id_, admin, p)
+    {}
+
+    function transferFrom(address, address, uint256) public pure override returns (bool) {
+        return true;
+    }
+}
+
 /// @notice R03: oferta, proposta, aceite, cancelamento, prazo, tarifa e
 ///         liquidacao atomica sem escrow.
 contract MarketTest is MarketBase {
+    function _hookPolicy() internal pure returns (CompliantToken.Policy memory) {
+        return CompliantToken.Policy({maxBalance: 0, allowedGroups: (uint256(1) << GROUP_A), lockupSeconds: 0});
+    }
+
+    function _listHook() internal returns (HookCurrency h) {
+        vm.startPrank(gestor);
+        h = new HookCurrency(id, gestor, _hookPolicy());
+        h.issue(alice, 20_000);
+        market.setAssetListed(h, true);
+        vm.stopPrank();
+    }
+
     // ----------------------------------------------------------- fluxo valido
 
     /// SPEC 6.1: Q = 100 EUR, P = 5,85 BRL/EUR, F = 5,85 BRL (1%).
@@ -164,31 +198,187 @@ contract MarketTest is MarketBase {
         assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Open));
     }
 
-    /// A pre-validacao olha cada perna isolada. Aqui as pernas 1 e 2 executam
-    /// e a 3 (tarifa) falha no proprio token (teto do vendedor que tambem e o
-    /// destinatario da tarifa): a transacao inteira reverte, nada se move.
+    /// Pernas 1 e 2 executam de fato e a 3 (tarifa) falha no proprio token
+    /// BRL: um ativo com gancho revoga a credencial da tesouraria durante a
+    /// perna 1 (depois da pre-validacao). A transacao inteira reverte.
     function test_Atomic_ThirdLegFailsInToken_FirstLegsRolledBack() public {
+        HookCurrency hook = _listHook();
+        bytes32 registrar = id.REGISTRAR_ROLE();
         vm.prank(gestor);
-        market.setFeeRecipient(alice);
-        CompliantToken.Policy memory pol = brl.policy();
-        pol.maxBalance = 59_084; // cabe 585,00 e cabe 5,85, mas nao 590,85
-        vm.prank(gestor);
-        brl.setPolicy(pol);
+        id.grantRole(registrar, address(hook));
+        hook.arm(address(id), abi.encodeCall(IdentityRegistry.revoke, (treasury)));
 
-        (uint256 offerId, uint256 pid) = _specOrder();
-        _approveAll(alice, 10_000, bob, 59_085);
+        vm.prank(alice);
+        uint256 offerId = market.postOffer(hook, 10_000, 585, uint64(block.timestamp) + TTL);
+        uint256 pid = _propose(bob, offerId, 585, 585);
+        vm.prank(alice);
+        hook.approve(address(market), 10_000);
+        vm.prank(bob);
+        brl.approve(address(market), 59_085);
         (bool ok,,,,) = market.previewSettlement(pid);
-        assertTrue(ok, "pernas isoladas passam");
+        assertTrue(ok, "pre-validacao passa antes do gancho");
 
-        _expectAcceptRevert(
-            alice, pid, abi.encodeWithSelector(CompliantToken.ConcentrationExceeded.selector, 59_085, 59_084)
-        );
-        assertEq(eur.balanceOf(alice), EUR_ALICE, "perna 1 desfeita");
-        assertEq(eur.balanceOf(bob), 0, "perna 1 desfeita");
+        _expectAcceptRevert(alice, pid, abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, treasury));
+        assertEq(hook.balanceOf(alice), 20_000, "perna 1 desfeita");
+        assertEq(hook.balanceOf(bob), 0, "perna 1 desfeita");
         assertEq(brl.balanceOf(alice), 0, "perna 2 desfeita");
         assertEq(brl.balanceOf(bob), BRL_BOB, "perna 2 desfeita");
+        assertEq(hook.allowance(alice, address(market)), 10_000, "allowance intacta");
+        assertEq(brl.allowance(bob, address(market)), 59_085, "allowance intacta");
+        assertTrue(id.isVerified(treasury), "revogacao do gancho desfeita");
         assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Open), "status desfeito");
         assertEq(uint8(market.proposalStatus(pid)), uint8(SecondaryMarket.Status.Open), "status desfeito");
+    }
+
+    /// Token listado que diz "sucesso" sem mover saldo: o delta e conferido.
+    function test_Atomic_LyingTokenRejected() public {
+        vm.startPrank(gestor);
+        LyingCurrency liar = new LyingCurrency(id, gestor, _hookPolicy());
+        liar.issue(alice, 20_000);
+        market.setAssetListed(liar, true);
+        vm.stopPrank();
+        vm.prank(alice);
+        uint256 offerId = market.postOffer(liar, 10_000, 585, uint64(block.timestamp) + TTL);
+        uint256 pid = _propose(bob, offerId, 585, 585);
+        vm.prank(alice);
+        liar.approve(address(market), 10_000);
+        vm.prank(bob);
+        brl.approve(address(market), 59_085);
+        _expectAcceptRevert(
+            alice, pid, abi.encodeWithSelector(SecondaryMarket.LegNotDelivered.selector, SecondaryMarket.Leg.ASSET)
+        );
+        assertEq(brl.balanceOf(bob), BRL_BOB);
+        assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Open));
+    }
+
+    /// O destinatario da tarifa nao pode ser parte da operacao.
+    function test_FeeRecipientIsPartyRejected() public {
+        vm.prank(gestor);
+        market.setFeeRecipient(alice);
+        uint256 offerId = _post(alice, 10_000, 585);
+        bytes32 h = market.offerHash(offerId);
+        vm.prank(bob);
+        vm.expectRevert(SecondaryMarket.FeeRecipientIsParty.selector);
+        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL);
+
+        vm.prank(gestor);
+        market.setFeeRecipient(bob);
+        vm.prank(bob);
+        vm.expectRevert(SecondaryMarket.FeeRecipientIsParty.selector);
+        market.submitProposal(offerId, h, 585, 585, uint64(block.timestamp) + TTL);
+    }
+
+    /// O mercado nunca e destinatario da tarifa (nao guarda saldo).
+    function test_MarketCannotBeFeeRecipient() public {
+        vm.prank(gestor);
+        vm.expectRevert(SecondaryMarket.InvalidAddress.selector);
+        market.setFeeRecipient(address(market));
+    }
+
+    /// Troca do destinatario depois da proposta: a tarifa vai para o
+    /// destinatario congelado, mesmo que o novo seja inelegivel.
+    function test_FeeRecipientFrozenAtProposal() public {
+        (, uint256 pid) = _specOrder();
+        _approveAll(alice, 10_000, bob, 59_085);
+        bytes32 before = market.termsHash(pid);
+        vm.prank(gestor);
+        market.setFeeRecipient(dave); // sem credencial
+        assertEq(market.termsHash(pid), before, "termos da proposta nao mudam");
+        (bool ok,,,,) = market.previewSettlement(pid);
+        assertTrue(ok);
+        _accept(alice, pid);
+        assertEq(brl.balanceOf(treasury), 585, "tarifa para o destinatario congelado");
+        assertEq(brl.balanceOf(dave), 0);
+        assertEq(brl.balanceOf(bob), BRL_BOB - 59_085, "comprador paga o mesmo");
+    }
+
+    /// SPEC 4.3: a versao da politica e revalidada. Mudanca de politica em
+    /// qualquer dos dois tokens, mesmo sem afetar as partes, invalida a
+    /// proposta pendente.
+    function test_PolicyVersionChanged_BlocksPendingProposal() public {
+        (uint256 offerId, uint256 pid) = _specOrder();
+        _approveAll(alice, 20_000, bob, 2 * 59_085);
+        uint32 v = eur.policyVersion();
+        CompliantToken.Policy memory pol = eur.policy();
+        vm.prank(gestor);
+        eur.setPolicy(pol); // mesmos parametros, versao nova
+        _expectAcceptRevert(
+            alice, pid, abi.encodeWithSelector(SecondaryMarket.PolicyVersionChanged.selector, address(eur), v, v + 1)
+        );
+
+        // Nova proposta sob a versao vigente liquida; depois o BRL muda.
+        uint256 p2 = _propose(bob, offerId, 585, 585);
+        uint32 vb = brl.policyVersion();
+        CompliantToken.Policy memory polb = brl.policy();
+        vm.prank(gestor);
+        brl.setPolicy(polb);
+        _expectAcceptRevert(
+            alice, p2, abi.encodeWithSelector(SecondaryMarket.PolicyVersionChanged.selector, address(brl), vb, vb + 1)
+        );
+        uint256 p3 = _propose(bob, offerId, 585, 585);
+        _accept(alice, p3);
+        assertEq(eur.balanceOf(bob), 10_000);
+    }
+
+    /// Cancelamento amarrado ao hash: o id de outra ordem do mesmo autor
+    /// (reorganizacao) nao e cancelado por engano.
+    function test_CancelRequiresMatchingHash() public {
+        (uint256 offerId, uint256 pid) = _specOrder();
+        uint256 offer2 = _post(alice, 20_000, 500);
+        bytes32 wrongOffer = market.offerHash(offer2);
+        bytes32 rightOffer = market.offerHash(offerId);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.OfferTermsMismatch.selector, rightOffer, wrongOffer));
+        market.cancelOffer(offerId, wrongOffer);
+
+        uint256 p2 = _propose(bob, offer2, 500, 1000);
+        bytes32 wrongTerms = market.termsHash(p2);
+        bytes32 rightTerms = market.termsHash(pid);
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.ProposalTermsMismatch.selector, rightTerms, wrongTerms));
+        market.cancelProposal(pid, wrongTerms);
+        assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Open));
+        assertEq(uint8(market.proposalStatus(pid)), uint8(SecondaryMarket.Status.Open));
+    }
+
+    /// Dominio do hash: muda com a cadeia e com a instancia do mercado.
+    function test_HashDomain_ChainAndInstance() public {
+        uint256 offerId = _post(alice, 10_000, 585);
+        bytes32 h = market.offerHash(offerId);
+        vm.chainId(block.chainid + 1);
+        assertTrue(market.offerHash(offerId) != h, "chainId no dominio");
+        vm.chainId(block.chainid - 1);
+        assertEq(market.offerHash(offerId), h);
+
+        vm.startPrank(gestor);
+        SecondaryMarket other = new SecondaryMarket(brl, gestor, treasury, FEE_BPS);
+        other.setAssetListed(eur, true);
+        vm.stopPrank();
+        vm.prank(alice);
+        other.postOffer(eur, 10_000, 585, uint64(block.timestamp) + TTL);
+        assertTrue(other.offerHash(offerId) != h, "mercado no dominio");
+    }
+
+    /// Listagem so aceita moeda tokenizada do projeto.
+    function test_Listing_RejectsNonCurrency() public {
+        vm.startPrank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.InvalidAsset.selector, address(share)));
+        market.setAssetListed(share, true); // cota, sem currencyCode
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.InvalidAsset.selector, alice));
+        market.setAssetListed(CompliantToken(alice), true); // sem codigo
+        IdentityRegistry otherId = new IdentityRegistry(gestor);
+        TokenizedCurrency foreign = new TokenizedCurrency("Fora", "gX", "USD", otherId, gestor, _hookPolicy());
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.InvalidAsset.selector, address(foreign)));
+        market.setAssetListed(foreign, true); // outro registro de identidade
+        TokenizedCurrency brl2 = new TokenizedCurrency("BRL 2", "gB2", "BRL", id, gestor, _hookPolicy());
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.InvalidAsset.selector, address(brl2)));
+        market.setAssetListed(brl2, true); // outro BRL
+        // Pagamento precisa ser BRL.
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.InvalidPaymentToken.selector, address(eur)));
+        new SecondaryMarket(eur, gestor, treasury, FEE_BPS);
+        // Retirar da lista sempre e possivel.
+        market.setAssetListed(eur, false);
+        vm.stopPrank();
     }
 
     // ------------------------------------------------------------ elegibilidade
@@ -224,12 +414,12 @@ contract MarketTest is MarketBase {
     function test_Ineligible_BuyerWrongGroupForAsset() public {
         uint256 offerId = _post(alice, 10_000, 585);
         _issueBrl(carol, BRL_BOB);
-        uint256 pid = _propose(carol, offerId, 585, 585);
-        _approveAll(alice, 10_000, carol, 59_085);
         CompliantToken.Policy memory pol = eur.policy();
         pol.allowedGroups = uint256(1) << GROUP_A; // EUR passa a aceitar so o grupo A
         vm.prank(gestor);
         eur.setPolicy(pol);
+        uint256 pid = _propose(carol, offerId, 585, 585);
+        _approveAll(alice, 10_000, carol, 59_085);
         _expectAcceptRevert(
             alice, pid, _blocked(SecondaryMarket.Leg.ASSET, CompliantToken.Reason.RECIPIENT_JURISDICTION)
         );
@@ -239,12 +429,12 @@ contract MarketTest is MarketBase {
         _issueEur(carol, 10_000);
         vm.prank(carol);
         uint256 offerId = market.postOffer(eur, 10_000, 585, uint64(block.timestamp) + TTL);
-        uint256 pid = _propose(bob, offerId, 585, 585);
-        _approveAll(carol, 10_000, bob, 59_085);
         CompliantToken.Policy memory pol = brl.policy();
         pol.allowedGroups = uint256(1) << GROUP_A;
         vm.prank(gestor);
         brl.setPolicy(pol);
+        uint256 pid = _propose(bob, offerId, 585, 585);
+        _approveAll(carol, 10_000, bob, 59_085);
         _expectAcceptRevert(
             carol, pid, _blocked(SecondaryMarket.Leg.PAYMENT, CompliantToken.Reason.RECIPIENT_JURISDICTION)
         );
@@ -312,11 +502,7 @@ contract MarketTest is MarketBase {
             pid,
             abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Expired)
         );
-        vm.prank(alice);
-        vm.expectRevert(
-            abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Expired)
-        );
-        market.cancelOffer(offerId);
+        _expectCancelOfferRevert(alice, offerId, abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Expired));
     }
 
     function test_Expiry_ProposalBoundary() public {
@@ -357,12 +543,9 @@ contract MarketTest is MarketBase {
     function test_CancelOffer() public {
         (uint256 offerId, uint256 pid) = _specOrder();
         _approveAll(alice, 10_000, bob, 59_085);
-        vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.NotSeller.selector, offerId));
-        market.cancelOffer(offerId);
+        _expectCancelOfferRevert(bob, offerId, abi.encodeWithSelector(SecondaryMarket.NotSeller.selector, offerId));
 
-        vm.prank(alice);
-        market.cancelOffer(offerId);
+        _cancelOffer(alice, offerId);
         assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Cancelled));
         assertEq(uint8(market.proposalStatus(pid)), uint8(SecondaryMarket.Status.Void));
         _expectAcceptRevert(
@@ -370,11 +553,7 @@ contract MarketTest is MarketBase {
             pid,
             abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Cancelled)
         );
-        vm.prank(alice);
-        vm.expectRevert(
-            abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Cancelled)
-        );
-        market.cancelOffer(offerId);
+        _expectCancelOfferRevert(alice, offerId, abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Cancelled));
         // Proposta nova contra oferta cancelada tambem e barrada.
         bytes32 h = market.offerHash(offerId);
         vm.prank(bob);
@@ -387,39 +566,24 @@ contract MarketTest is MarketBase {
     function test_CancelProposal() public {
         (, uint256 pid) = _specOrder();
         _approveAll(alice, 10_000, bob, 59_085);
-        vm.prank(alice);
-        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.NotBuyer.selector, pid));
-        market.cancelProposal(pid);
+        _expectCancelProposalRevert(alice, pid, abi.encodeWithSelector(SecondaryMarket.NotBuyer.selector, pid));
 
-        vm.prank(bob);
-        market.cancelProposal(pid);
+        _cancelProposal(bob, pid);
         assertEq(uint8(market.proposalStatus(pid)), uint8(SecondaryMarket.Status.Cancelled));
         _expectAcceptRevert(
             alice,
             pid,
             abi.encodeWithSelector(SecondaryMarket.ProposalNotOpen.selector, pid, SecondaryMarket.Status.Cancelled)
         );
-        vm.prank(bob);
-        vm.expectRevert(
-            abi.encodeWithSelector(SecondaryMarket.ProposalNotOpen.selector, pid, SecondaryMarket.Status.Cancelled)
-        );
-        market.cancelProposal(pid);
+        _expectCancelProposalRevert(bob, pid, abi.encodeWithSelector(SecondaryMarket.ProposalNotOpen.selector, pid, SecondaryMarket.Status.Cancelled));
     }
 
     function test_CancelAfterExecution_Reverts() public {
         (uint256 offerId, uint256 pid) = _specOrder();
         _approveAll(alice, 10_000, bob, 59_085);
         _accept(alice, pid);
-        vm.prank(alice);
-        vm.expectRevert(
-            abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Executed)
-        );
-        market.cancelOffer(offerId);
-        vm.prank(bob);
-        vm.expectRevert(
-            abi.encodeWithSelector(SecondaryMarket.ProposalNotOpen.selector, pid, SecondaryMarket.Status.Executed)
-        );
-        market.cancelProposal(pid);
+        _expectCancelOfferRevert(alice, offerId, abi.encodeWithSelector(SecondaryMarket.OfferNotOpen.selector, offerId, SecondaryMarket.Status.Executed));
+        _expectCancelProposalRevert(bob, pid, abi.encodeWithSelector(SecondaryMarket.ProposalNotOpen.selector, pid, SecondaryMarket.Status.Executed));
     }
 
     // ------------------------------------------------------- replay e autoria
@@ -593,38 +757,28 @@ contract MarketTest is MarketBase {
     /// nao ha caminho de reentrada. Mesmo com um ativo malicioso listado, o
     /// guard barra a reentrada e a transacao inteira reverte.
     function test_Reentrancy_Blocked() public {
-        vm.startPrank(gestor);
-        ReentrantCurrency evil = new ReentrantCurrency(
-            id,
-            gestor,
-            CompliantToken.Policy({maxBalance: 0, allowedGroups: (uint256(1) << GROUP_A), lockupSeconds: 0})
-        );
-        evil.issue(alice, 20_000);
-        market.setAssetListed(evil, true);
-        vm.stopPrank();
+        HookCurrency evil = _listHook();
 
         vm.startPrank(alice);
         uint256 o1 = market.postOffer(evil, 10_000, 585, uint64(block.timestamp) + TTL);
         uint256 o2 = market.postOffer(evil, 10_000, 585, uint64(block.timestamp) + TTL);
         evil.approve(address(market), 20_000);
         vm.stopPrank();
-        bytes32 h1 = market.offerHash(o1);
-        bytes32 h2 = market.offerHash(o2);
-        vm.startPrank(bob);
-        uint256 p1 = market.submitProposal(o1, h1, 585, 585, uint64(block.timestamp) + TTL);
-        uint256 p2 = market.submitProposal(o2, h2, 585, 585, uint64(block.timestamp) + TTL);
+        uint256 p1 = _propose(bob, o1, 585, 585);
+        uint256 p2 = _propose(bob, o2, 585, 585);
+        vm.prank(bob);
         brl.approve(address(market), 2 * 59_085);
-        vm.stopPrank();
 
         bytes32 t1 = market.termsHash(p1);
         bytes32 t2 = market.termsHash(p2);
-        bytes[3] memory calls = [
+        bytes[4] memory calls = [
             abi.encodeCall(SecondaryMarket.acceptProposal, (p2, t2)),
             abi.encodeCall(SecondaryMarket.acceptProposal, (p1, t1)),
-            abi.encodeCall(SecondaryMarket.cancelOffer, (o1))
+            abi.encodeCall(SecondaryMarket.cancelOffer, (o1, market.offerHash(o1))),
+            abi.encodeCall(SecondaryMarket.cancelProposal, (p1, t1))
         ];
         for (uint256 i; i < calls.length; i++) {
-            evil.arm(market, calls[i]);
+            evil.arm(address(market), calls[i]);
             vm.prank(alice);
             vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
             market.acceptProposal(p1, t1);
@@ -633,6 +787,14 @@ contract MarketTest is MarketBase {
         assertEq(brl.balanceOf(bob), BRL_BOB);
         assertEq(uint8(market.offerStatus(o1)), uint8(SecondaryMarket.Status.Open));
         assertEq(uint8(market.offerStatus(o2)), uint8(SecondaryMarket.Status.Open));
+
+        // Gancho que engole o revert da reentrada e segue: a reentrada nao
+        // tem efeito e a liquidacao externa termina normalmente, uma vez.
+        evil.armSwallow(address(market), calls[0]);
+        _accept(alice, p1);
+        assertFalse(evil.lastHookOk(), "reentrada barrada");
+        assertEq(uint8(market.offerStatus(o2)), uint8(SecondaryMarket.Status.Open), "o2 intacta");
+        assertEq(evil.balanceOf(bob), 10_000, "uma unica entrega");
     }
 
     // ----------------------------------------------------------------- eventos
@@ -658,8 +820,9 @@ contract MarketTest is MarketBase {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1);
         assertEq(logs[0].topics[0], SecondaryMarket.ProposalSubmitted.selector);
-        (uint256 price, uint256 maxFee, uint64 pexp, uint256 gross, bytes32 loggedHash) =
-            abi.decode(logs[0].data, (uint256, uint256, uint64, uint256, bytes32));
+        (uint256 price, uint256 maxFee, uint64 pexp, uint256 gross, address rcpt, bytes32 loggedHash) =
+            abi.decode(logs[0].data, (uint256, uint256, uint64, uint256, address, bytes32));
+        assertEq(rcpt, treasury, "destinatario congelado no evento");
         assertEq(price, 585);
         assertEq(maxFee, 585);
         assertEq(pexp, exp);
@@ -673,15 +836,16 @@ contract MarketTest is MarketBase {
         market.acceptProposal(pid, th);
 
         uint256 p2 = _propose(bob, offer2, 1, 1);
+        bytes32 th2 = market.termsHash(p2);
         vm.expectEmit(true, true, false, false, address(market));
         emit SecondaryMarket.ProposalCancelled(p2, bob);
         vm.prank(bob);
-        market.cancelProposal(p2);
+        market.cancelProposal(p2, th2);
 
         vm.expectEmit(true, true, false, false, address(market));
         emit SecondaryMarket.OfferCancelled(offer2, alice);
         vm.prank(alice);
-        market.cancelOffer(offer2);
+        market.cancelOffer(offer2, oh2);
 
         vm.expectEmit(false, false, false, true, address(market));
         emit SecondaryMarket.FeeUpdated(100, 150);
@@ -768,10 +932,8 @@ contract MarketTest is MarketBase {
         (uint256 offerId, uint256 pid) = _specOrder();
         vm.prank(gestor);
         market.pause();
-        vm.prank(bob);
-        market.cancelProposal(pid);
-        vm.prank(alice);
-        market.cancelOffer(offerId);
+        _cancelProposal(bob, pid);
+        _cancelOffer(alice, offerId);
         assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Cancelled));
     }
 
@@ -787,9 +949,9 @@ contract MarketTest is MarketBase {
         assertEq(uint8(market.proposalStatus(42)), uint8(SecondaryMarket.Status.None));
         vm.startPrank(alice);
         vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.UnknownOffer.selector, 42));
-        market.cancelOffer(42);
+        market.cancelOffer(42, bytes32(0));
         vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.UnknownProposal.selector, 42));
-        market.cancelProposal(42);
+        market.cancelProposal(42, bytes32(0));
         vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.UnknownOffer.selector, 42));
         market.submitProposal(42, bytes32(0), 1, 1, uint64(block.timestamp) + TTL);
         vm.stopPrank();
@@ -839,16 +1001,28 @@ contract MarketTest is MarketBase {
 
     /// A pre-validacao (`previewSettlement`) e a execucao concordam para
     /// saldos, allowances e credenciais aleatorios.
-    function testFuzz_PreviewMatchesExecution(uint256 eurAllow, uint256 brlAllow, uint256 brlKeep, uint8 flags)
-        public
-    {
+    function testFuzz_PreviewMatchesExecution(
+        uint256 eurAllow,
+        uint256 brlAllow,
+        uint256 brlKeep,
+        uint8 flags,
+        uint256 cap
+    ) public {
+        if (flags & 8 != 0) {
+            // Teto de BRL perto do valor que o vendedor recebe (fronteira exata
+            // em 58.500). Aplicado antes da proposta: a versao fica congelada.
+            CompliantToken.Policy memory pol = brl.policy();
+            pol.maxBalance = bound(cap, 58_400, 58_600);
+            vm.prank(gestor);
+            brl.setPolicy(pol);
+        }
         (uint256 offerId, uint256 pid) = _specOrder();
         eurAllow = bound(eurAllow, 9_990, 10_010);
         brlAllow = bound(brlAllow, 58_490, 59_100);
         brlKeep = bound(brlKeep, 58_490, 59_100);
         _approveAll(alice, eurAllow, bob, brlAllow);
-        vm.prank(bob);
-        brl.transfer(carol, BRL_BOB - brlKeep);
+        vm.prank(gestor);
+        brl.redeem(bob, BRL_BOB - brlKeep); // resgate nao passa pelo teto
         if (flags & 1 != 0) {
             vm.prank(gestor);
             id.revoke(alice);

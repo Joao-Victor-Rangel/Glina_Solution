@@ -19,7 +19,23 @@ const rules = [
 const hex64 = /\b(?:0x)?[a-fA-F0-9]{64}\b/g;
 const curveOrder = "0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE" + "BAAEDCE6AF48A03BBFD25E8CD0364141";
 
+// Constantes publicas (nao sao segredos): sementes de fuzz, slot ERC-7201 do
+// ReentrancyGuard da OpenZeppelin 5 e topico keccak de um evento do mercado.
+const publicConstants = new Map([
+  ["0x501f9d6ffeb87ba96742e8dd2ae60f5c2adc6b478ea59f97a1c1f62211281028", "semente de fuzz do perfil deep"],
+  ["0x7727ea51af0441c20da14dcd68a15dac8c9ebd589c5be8fa8c87c1d3720450bc", "semente de fuzz padrao do Hardhat"],
+  ["0x9b779b17422d0df92223018b32b4d1fa46e071723d6817e2486d003becc55f00", "slot ERC-7201 do ReentrancyGuard (OZ 5)"],
+  ["0x9f6b58029566fa1e4c23a2c8d7684a440d1662ef0b8322bc08a49ed329e79783", "topico de evento usado na cena de liquidacao"],
+]);
+const publicConstantFiles = new Set([
+  "contracts/hardhat.config.ts",
+  "docs/verificacao-formal.md",
+  "verification/certora/SecondaryMarket.spec",
+  "verification/certora/SettlementScene.spec",
+]);
+
 function publishedHash(file, line, value) {
+  if (publicConstantFiles.has(file) && publicConstants.has(value.toLowerCase())) return true;
   if (file === "contracts/test/Reserve.t.sol" && value === curveOrder &&
       line.trim() === `uint256 internal constant SECP256K1_N = ${curveOrder};`) return true;
   if (!/^0x[0-9a-f]{64}$/.test(value)) return false;

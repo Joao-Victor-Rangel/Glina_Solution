@@ -32,3 +32,11 @@ Resultado apos correcoes (R01-1): `npx hardhat test solidity` → 41 passing (un
 - Achados aceitos: marca de resgate futura aceita e depois liberava a reserva cheia (media); sequencia `uint64` maxima travava a moeda para sempre (media); `coverageOf` divergia da visao do token antes da primeira atestacao (baixa); lacunas de teste em vetores de 512 bits, campos assinados e ordem snapshot/resgate (baixa).
 - Mantidos e documentados: revogacao do atestador nao invalida assinaturas pendentes; atestacao retida pode ser publicada ate a proxima; eventos de incidente so na submissao; confianca concentrada no custodiante e no admin; frontrunning de atestacao de deficit no mesmo bloco.
 - Verificacao pelo Claude principal: `npx hardhat test solidity` rodado de novo no worktree e apos o merge → 79 passing.
+
+## Rodada R03-1 — 28/11/2026
+
+- Implementacao: agente Claude (subagente) na branch `feat/r03-market`, commits `85a9302` e `944ae9d`. Detalhes: `docs/reviews/round-r03.md`, parecer `docs/reviews/codex-r03.md`.
+- Achados do Codex, todos aceitos: token listado que "mente" sobre a transferencia (alta, so se o admin listar token ruim) → regras de listagem e checagem do delta real de cada perna; destinatario da tarifa mudava entre proposta e aceite (media) → congelado na proposta; preview dava OK e o token revertia quando o vendedor era o destinatario da tarifa (media) → tesouraria nao pode ser parte; versao de politica fora do compromisso (media) → versoes congeladas na proposta; cancelamento so por id apos reorg (baixa) → exige hash; mercado como destinatario da tarifa (baixa) → proibido.
+- Mantidos e documentados: tarifa vigente no aceite, limitada por `maxFee`; allowance compartilhada entre propostas; teto de 2% nominal (1 centavo minimo); `previewSettlement` cobre so as tres transferencias; ordens EIP-712 assinadas ficam como extensao.
+- Integracao com R10 (Claude principal): o BRL de teste e as moedas de teste do mercado passaram a ser ligados ao oraculo de lastro antes de emitir (`MarketBase._deployBrl`, `Market.t.sol`). Sem isso, 2 `setUp` e 3 testes falhavam com `ReserveNotConfigured`, que e o comportamento correto do R10.
+- Verificacao: 94 passing no worktree; apos merge e integracao → 132 passing.

@@ -1,0 +1,10 @@
+node_modules/
+out/
+cache/
+.env
+.env.*
+__pycache__/
+.venv/
+.openclaw/
+media/
+

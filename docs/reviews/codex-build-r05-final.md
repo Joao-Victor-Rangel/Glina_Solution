@@ -1,0 +1,5 @@
+Implementei a R05 com quatro endpoints FastAPI e um catálogo em português para os **16 motivos de pré-validação e 49 erros distintos** dos contratos. A API decodifica os argumentos internamente e devolve apenas a explicação pública. A cotação reproduz os valores do exemplo 6.1.
+
+**Pytest em `apps/api`: 60 testes passaram**, com um aviso de depreciação do `TestClient`. Os 31 testes originais de formação de preço também passaram.
+
+O relatório registra o ajuste local da `.venv`, um contraexemplo em que o motor abrevia o preço exibido sem alterar o valor calculado e a limitação da conferência local das bases OpenZeppelin. [Relatório R05](<C:/Users/Joao Victor/.openclaw/glina-r05/docs/reviews/build-r05.md>) · [Inventário de privacidade](<C:/Users/Joao Victor/.openclaw/glina-r05/docs/privacidade-onchain.md>) · [README da API](<C:/Users/Joao Victor/.openclaw/glina-r05/apps/api/README.md>)

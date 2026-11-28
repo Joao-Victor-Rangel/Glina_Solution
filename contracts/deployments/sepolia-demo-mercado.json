@@ -1,0 +1,217 @@
+{
+  "scope": {
+    "chainId": 11155111,
+    "mode": "sepolia",
+    "asset": "EUR",
+    "market": "0xb41B316D3f1295071AB24a540174B473B7194994",
+    "brl": "0x80f72cdD8137672d1DFE18bCC77dbCE3f7f40Ad0",
+    "assetAddress": "0xf9648770649Ee65691a020735Af0F27252fE1a29",
+    "oracle": "0x6AF1E92C3a59f9f60F75407C00BD9a7081aB27B7",
+    "seller": "0x3Ce915A1fB5Cb4f4bC7E5a852F18b725E81864c5",
+    "buyer": "0xc8F184BdFc4ed7106eBA8EFe8D5a75005196C1C9",
+    "treasury": "0xf742e8fC45b7EBD4267400f4A9a5314e910838eA"
+  },
+  "steps": [
+    {
+      "step": "credencial-vendedor",
+      "wallet": "0x3Ce915A1fB5Cb4f4bC7E5a852F18b725E81864c5",
+      "group": 1,
+      "expiry": "1796514276",
+      "hash": "0x0347edc9a2fc4ce82cea361e221cc9179b74c903381046c50bdb45b23df2df36",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x0347edc9a2fc4ce82cea361e221cc9179b74c903381046c50bdb45b23df2df36",
+      "block": "12233201",
+      "gasUsed": "135609"
+    },
+    {
+      "step": "credencial-comprador",
+      "wallet": "0xc8F184BdFc4ed7106eBA8EFe8D5a75005196C1C9",
+      "group": 1,
+      "expiry": "1796514276",
+      "hash": "0x2c10e08039b857ae19c33224515165c2f1709b8746883924a6c310452887ccea",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x2c10e08039b857ae19c33224515165c2f1709b8746883924a6c310452887ccea",
+      "block": "12233205",
+      "gasUsed": "135597"
+    },
+    {
+      "step": "credencial-tesouraria",
+      "wallet": "0xf742e8fC45b7EBD4267400f4A9a5314e910838eA",
+      "group": 1,
+      "expiry": "1796514276",
+      "hash": "0x9ea08889f58cf9f6097f8ebf6d715f9c77709b75961748a355da6038a3f505c0",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x9ea08889f58cf9f6097f8ebf6d715f9c77709b75961748a355da6038a3f505c0",
+      "block": "12233207",
+      "gasUsed": "135597"
+    },
+    {
+      "step": "atestacao-BRL",
+      "token": "BRL",
+      "reserve": "59085",
+      "sequence": "1",
+      "hash": "0x7251c25ba770e449e444eafb9030d51760a85b66b3bbd898d160518d00011b3e",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x7251c25ba770e449e444eafb9030d51760a85b66b3bbd898d160518d00011b3e",
+      "block": "12233210",
+      "gasUsed": "269343",
+      "deficitEvents": 0,
+      "restoredEvents": 0,
+      "covered": true,
+      "required": "0",
+      "maxIssuable": "59085"
+    },
+    {
+      "step": "emissao-BRL",
+      "to": "0xc8F184BdFc4ed7106eBA8EFe8D5a75005196C1C9",
+      "amount": "59085",
+      "hash": "0x5cd52b24b2af4b5c646efa4c235443f3380d18757a52a5f9806889a4ce9e9c72",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x5cd52b24b2af4b5c646efa4c235443f3380d18757a52a5f9806889a4ce9e9c72",
+      "block": "12233217",
+      "gasUsed": "282899"
+    },
+    {
+      "step": "atestacao-EUR",
+      "token": "EUR",
+      "reserve": "10000",
+      "sequence": "1",
+      "hash": "0xf5a85e0011effec74eb4b8455d693c73014dca3cec4d8532af2e8920f141fb5b",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0xf5a85e0011effec74eb4b8455d693c73014dca3cec4d8532af2e8920f141fb5b",
+      "block": "12233220",
+      "gasUsed": "269343",
+      "deficitEvents": 0,
+      "restoredEvents": 0,
+      "covered": true,
+      "required": "0",
+      "maxIssuable": "10000"
+    },
+    {
+      "step": "emissao-EUR",
+      "to": "0x3Ce915A1fB5Cb4f4bC7E5a852F18b725E81864c5",
+      "amount": "10000",
+      "hash": "0x85ae039b6c801628b3615c341a4ca91f7c120d3cbc29a66c2325c14eb2ce8c4c",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x85ae039b6c801628b3615c341a4ca91f7c120d3cbc29a66c2325c14eb2ce8c4c",
+      "block": "12233223",
+      "gasUsed": "282911"
+    },
+    {
+      "step": "aprovacao-ativo",
+      "hash": "0xe2fb6e7991e92ce380a5271cd3873058daf9d5b9ab4153e28361eec8f12ee48e",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0xe2fb6e7991e92ce380a5271cd3873058daf9d5b9ab4153e28361eec8f12ee48e",
+      "block": "12233226",
+      "gasUsed": "249890"
+    },
+    {
+      "step": "oferta",
+      "quantity": "10000",
+      "askPrice": "585",
+      "hash": "0xbf482f2721468ea13c01977272e8639f3fb18118f1374c0bd9d208e1d3806488",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0xbf482f2721468ea13c01977272e8639f3fb18118f1374c0bd9d208e1d3806488",
+      "block": "12233230",
+      "gasUsed": "475659"
+    },
+    {
+      "step": "aprovacao-brl",
+      "hash": "0xba4da19703cc4f2b4b2fad5e0726989f82e7ea068ffe8fd3140bc15ded5df8cf",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0xba4da19703cc4f2b4b2fad5e0726989f82e7ea068ffe8fd3140bc15ded5df8cf",
+      "block": "12233233",
+      "gasUsed": "249890"
+    },
+    {
+      "step": "proposta",
+      "offerId": "1",
+      "price": "585",
+      "maxFee": "585",
+      "hash": "0x571d369e99dd4690ea89a2538d66818f7d8d530308ff547bbcefcb4e69e9c48f",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x571d369e99dd4690ea89a2538d66818f7d8d530308ff547bbcefcb4e69e9c48f",
+      "block": "12233236",
+      "gasUsed": "841110"
+    },
+    {
+      "step": "aceite",
+      "proposalId": "1",
+      "gross": "58500",
+      "fee": "585",
+      "hash": "0x830ccbef574e7a13410233a2d167685c1cc5b55bee00a054ef992ccfd3c3ad63",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x830ccbef574e7a13410233a2d167685c1cc5b55bee00a054ef992ccfd3c3ad63",
+      "block": "12233239",
+      "gasUsed": "569800",
+      "balancesBefore": {
+        "sellerAsset": "10000",
+        "buyerAsset": "0",
+        "sellerBrl": "0",
+        "buyerBrl": "59085",
+        "treasuryBrl": "0",
+        "marketAsset": "0",
+        "marketBrl": "0"
+      },
+      "balancesAfter": {
+        "sellerAsset": "0",
+        "buyerAsset": "10000",
+        "sellerBrl": "58500",
+        "buyerBrl": "0",
+        "treasuryBrl": "585",
+        "marketAsset": "0",
+        "marketBrl": "0"
+      }
+    },
+    {
+      "step": "deficit-EUR",
+      "token": "EUR",
+      "reserve": "9999",
+      "sequence": "2",
+      "hash": "0xe2fcffd9f728bb5fc65bf2de904baae9eabbdaa91d8426ee9492e4439df00503",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0xe2fcffd9f728bb5fc65bf2de904baae9eabbdaa91d8426ee9492e4439df00503",
+      "block": "12233244",
+      "gasUsed": "76315",
+      "deficitEvents": 1,
+      "restoredEvents": 0,
+      "covered": false,
+      "required": "10000",
+      "maxIssuable": "0"
+    },
+    {
+      "step": "emissao-bloqueada-EUR",
+      "canIssue": {
+        "allowed": false,
+        "reason": 15
+      },
+      "hash": "0xea6442a4cefe2537fbdfab0c30aab2da84fd7bf31cef59c46cb8b67f4bbeec66",
+      "status": "reverted",
+      "explorer": "https://sepolia.etherscan.io/tx/0xea6442a4cefe2537fbdfab0c30aab2da84fd7bf31cef59c46cb8b67f4bbeec66",
+      "block": "12233247",
+      "gasUsed": "60542",
+      "supplyBefore": "10000",
+      "supplyAfter": "10000"
+    },
+    {
+      "step": "restauracao-EUR",
+      "token": "EUR",
+      "reserve": "10001",
+      "sequence": "3",
+      "hash": "0x2ddf53ec97c483b7c95721a142854e7986ad0b477795f2458f2f4b2d7ec0ea47",
+      "status": "success",
+      "explorer": "https://sepolia.etherscan.io/tx/0x2ddf53ec97c483b7c95721a142854e7986ad0b477795f2458f2f4b2d7ec0ea47",
+      "block": "12233260",
+      "gasUsed": "76170",
+      "deficitEvents": 0,
+      "restoredEvents": 1,
+      "covered": true,
+      "required": "10000",
+      "maxIssuable": "1",
+      "canIssueAfter": {
+        "allowed": true,
+        "reason": 0
+      }
+    }
+  ]
+}

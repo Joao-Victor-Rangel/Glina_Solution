@@ -75,4 +75,4 @@ viabilidade em aritmética exata.
 
 ## Resultado
 
-Suíte final (executada localmente, `economics.venvScriptspython -m pytest`): `129 passed in 4.15s`.
+Suíte final (executada localmente, `economics\.venv\Scripts\python -m pytest`): `129 passed in 4.15s`.

@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.28;
+
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
+import {GlinaBase} from "./Base.t.sol";
+import {CompliantToken} from "../src/CompliantToken.sol";
+import {IdentityRegistry} from "../src/IdentityRegistry.sol";
+
+/// @notice R01: positivo e negativo para cada uma das quatro politicas, em
+///         todos os caminhos de movimentacao.
+contract PoliciesTest is GlinaBase {
+    // ------------------------------------------------------------ fluxo valido
+
+    function test_ValidTransfer_AfterLockup() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        _assertReason(alice, bob, 40, CompliantToken.Reason.OK);
+        vm.prank(alice);
+        share.transfer(bob, 40);
+        assertEq(share.balanceOf(alice), 60);
+        assertEq(share.balanceOf(bob), 40);
+        assertEq(share.totalSupply(), 100);
+    }
+
+    // ------------------------------------------------ politica 1: carteira aprovada
+
+    function test_RevertWhen_RecipientNotApproved() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        _assertReason(alice, dave, 10, CompliantToken.Reason.RECIPIENT_NOT_APPROVED);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, dave));
+        share.transfer(dave, 10);
+    }
+
+    function test_RevertWhen_SenderRevoked_BalanceKept() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        vm.prank(gestor);
+        id.revoke(alice);
+        assertEq(share.balanceOf(alice), 100, "revogar nao confisca");
+        _assertReason(alice, bob, 10, CompliantToken.Reason.SENDER_NOT_APPROVED);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, alice));
+        share.transfer(bob, 10);
+    }
+
+    function test_RevertWhen_CredentialExpired() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + 365 days); // expiresAt <= agora
+        _assertReason(alice, bob, 10, CompliantToken.Reason.SENDER_NOT_APPROVED);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, alice));
+        share.transfer(bob, 10);
+    }
+
+    function test_RevertWhen_IssueToUnapproved() public {
+        vm.prank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, dave));
+        share.issue(dave, 1);
+    }
+
+    // --------------------------------------------------- politica 2: jurisdicao
+
+    function test_RevertWhen_RecipientGroupNotAllowed() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        _assertReason(alice, carol, 10, CompliantToken.Reason.RECIPIENT_JURISDICTION);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.JurisdictionDenied.selector, carol));
+        share.transfer(carol, 10);
+    }
+
+    function test_RevertWhen_IssueToGroupNotAllowed() public {
+        vm.prank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.JurisdictionDenied.selector, carol));
+        share.issue(carol, 1);
+    }
+
+    function test_Jurisdiction_GestorWidensPolicy() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        CompliantToken.Policy memory p = share.policy();
+        p.allowedGroups |= uint256(1) << GROUP_B;
+        vm.prank(gestor);
+        share.setPolicy(p);
+        vm.prank(alice);
+        share.transfer(carol, 10);
+        assertEq(share.balanceOf(carol), 10);
+    }
+
+    function test_Currency_AcceptsBothGroups() public {
+        vm.prank(gestor);
+        eur.issue(alice, 50_000); // 500,00 EUR
+        vm.prank(alice);
+        eur.transfer(carol, 12_345);
+        assertEq(eur.balanceOf(carol), 12_345);
+        assertEq(eur.decimals(), 2);
+    }
+
+    // ----------------------------------------------------- politica 3: carencia
+
+    function test_RevertWhen_LockupActive() public {
+        _issueShare(alice, 100);
+        _assertReason(alice, bob, 10, CompliantToken.Reason.LOCKUP_ACTIVE);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.LockupActive.selector, 0, 10));
+        share.transfer(bob, 10);
+
+        vm.warp(T0 + LOCKUP - 1); // fronteira: 1 segundo antes
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.LockupActive.selector, 0, 10));
+        share.transfer(bob, 10);
+
+        vm.warp(T0 + LOCKUP); // fronteira: libera exatamente no prazo
+        vm.prank(alice);
+        share.transfer(bob, 10);
+    }
+
+    function test_Lockup_NewIssueExtendsWholeLock() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + 20 days);
+        _issueShare(alice, 50);
+        vm.warp(T0 + LOCKUP + 1); // primeira emissao ja venceria, mas a trava foi estendida
+        assertEq(share.lockedBalanceOf(alice), 150, "trava conservadora");
+        vm.warp(T0 + 20 days + LOCKUP);
+        assertEq(share.lockedBalanceOf(alice), 0);
+    }
+
+    function test_Lockup_SecondaryReceiptIsFree() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        vm.prank(alice);
+        share.transfer(bob, 40);
+        vm.prank(bob); // bob recebeu no secundario: sem carencia
+        share.transfer(alice, 40);
+    }
+
+    // -------------------------------------------------- politica 4: concentracao
+
+    function test_RevertWhen_ConcentrationExceeded_Transfer() public {
+        _issueShare(alice, 100);
+        _issueShare(bob, 950);
+        vm.warp(T0 + LOCKUP);
+        _assertReason(alice, bob, 51, CompliantToken.Reason.CONCENTRATION_EXCEEDED);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.ConcentrationExceeded.selector, 1001, CAP));
+        share.transfer(bob, 51);
+
+        vm.prank(alice); // fronteira: exatamente no teto passa
+        share.transfer(bob, 50);
+        assertEq(share.balanceOf(bob), CAP);
+    }
+
+    function test_RevertWhen_ConcentrationExceeded_Issue() public {
+        vm.prank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.ConcentrationExceeded.selector, CAP + 1, CAP));
+        share.issue(bob, CAP + 1);
+    }
+
+    function test_LoweringCapDoesNotConfiscate() public {
+        _issueShare(bob, 900);
+        CompliantToken.Policy memory p = share.policy();
+        p.maxBalance = 500;
+        vm.prank(gestor);
+        share.setPolicy(p);
+        assertEq(share.balanceOf(bob), 900);
+        _assertReason(alice, bob, 0, CompliantToken.Reason.CONCENTRATION_EXCEEDED);
+    }
+
+    // ------------------------------------------- caminho alternativo: transferFrom
+
+    function test_TransferFrom_EnforcesSameGuards() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        vm.prank(alice);
+        share.approve(spender, 100);
+
+        vm.prank(spender);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.WalletNotApproved.selector, dave));
+        share.transferFrom(alice, dave, 10);
+
+        vm.prank(spender);
+        vm.expectRevert(abi.encodeWithSelector(CompliantToken.JurisdictionDenied.selector, carol));
+        share.transferFrom(alice, carol, 10);
+
+        vm.prank(spender); // operador sem credencial pode movimentar entre partes elegiveis
+        share.transferFrom(alice, bob, 10);
+        assertEq(share.balanceOf(bob), 10);
+    }
+
+    // ------------------------------------------------------- governanca (R07)
+
+    function test_RevertWhen_NonAdminSetsPolicy() public {
+        CompliantToken.Policy memory p = share.policy();
+        p.maxBalance = type(uint256).max;
+        bytes32 role = share.POLICY_ADMIN_ROLE(); // ler antes do prank: chamada externa consumiria o prank
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, alice, role));
+        share.setPolicy(p);
+    }
+
+    function test_PolicyVersionIncrements() public {
+        assertEq(share.policyVersion(), 1);
+        CompliantToken.Policy memory p = share.policy();
+        p.maxBalance = 2000;
+        vm.prank(gestor);
+        share.setPolicy(p);
+        assertEq(share.policyVersion(), 2);
+        assertEq(share.policy().maxBalance, 2000);
+    }
+
+    function test_RevertWhen_InvalidPolicy() public {
+        CompliantToken.Policy memory p = share.policy();
+        p.allowedGroups = 0;
+        vm.prank(gestor);
+        vm.expectRevert(CompliantToken.InvalidPolicy.selector);
+        share.setPolicy(p);
+
+        p = share.policy();
+        p.lockupSeconds = share.MAX_LOCKUP() + 1;
+        vm.prank(gestor);
+        vm.expectRevert(CompliantToken.InvalidPolicy.selector);
+        share.setPolicy(p);
+    }
+
+    function test_RevertWhen_NonIssuerIssues() public {
+        bytes32 role = share.ISSUER_ROLE();
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, alice, role));
+        share.issue(alice, 1);
+    }
+
+    function test_RevertWhen_NonRegistrarIssuesCredential() public {
+        bytes32 role = id.REGISTRAR_ROLE();
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, alice, role));
+        id.issue(dave, GROUP_A, T0 + 1 days);
+    }
+
+    function test_RevertWhen_CredentialExpiryInvalid() public {
+        vm.startPrank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(IdentityRegistry.InvalidExpiry.selector, T0));
+        id.issue(dave, GROUP_A, T0);
+        uint64 tooFar = T0 + id.MAX_VALIDITY() + 1;
+        vm.expectRevert(abi.encodeWithSelector(IdentityRegistry.InvalidExpiry.selector, tooFar));
+        id.issue(dave, GROUP_A, tooFar);
+        vm.stopPrank();
+    }
+
+    // -------------------------------------------------- pausa (modo restrito)
+
+    function test_RevertWhen_Paused() public {
+        _issueShare(alice, 100);
+        vm.warp(T0 + LOCKUP);
+        vm.prank(gestor);
+        share.pause();
+        _assertReason(alice, bob, 10, CompliantToken.Reason.PAUSED);
+        vm.prank(alice);
+        vm.expectRevert(CompliantToken.TokenPaused.selector);
+        share.transfer(bob, 10);
+        vm.prank(gestor);
+        vm.expectRevert(CompliantToken.TokenPaused.selector);
+        share.issue(bob, 1);
+        vm.prank(gestor);
+        share.unpause();
+        vm.prank(alice);
+        share.transfer(bob, 10);
+    }
+
+    // ----------------------------------------------------------- resgate
+
+    function test_RedeemRevokedHolder_ClampsLock() public {
+        _issueShare(alice, 100);
+        vm.prank(gestor);
+        id.revoke(alice);
+        vm.prank(gestor);
+        share.redeem(alice, 70);
+        assertEq(share.balanceOf(alice), 30);
+        (uint256 lockedAmount,) = share.lockOf(alice);
+        assertEq(lockedAmount, 30, "trava nunca maior que o saldo");
+        assertEq(share.totalSupply(), 30);
+    }
+}

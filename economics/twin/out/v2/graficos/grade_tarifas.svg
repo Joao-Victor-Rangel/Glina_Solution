@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 620" width="980" height="620" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img" aria-label="Políticas na grade de tarifas do contrato (0 a 200 bps, n = 64)">
+<title>Políticas na grade de tarifas do contrato (0 a 200 bps, n = 64)</title>
+<rect width="100%" height="100%" fill="#fcfcfb"/>
+<text x="24" y="28" font-size="15" font-weight="600" fill="#0b0b0b">Políticas na grade de tarifas do contrato (0 a 200 bps, n = 64)</text>
+<text x="24" y="608" font-size="11" fill="#52514e">Dados 100% sintéticos. Médias nas sementes de avaliação; faixas = IC 95% (t pareado).</text>
+<text x="90" y="66" font-size="13" font-weight="600" fill="#0b0b0b">Δ margem institucional vs A (BRL)</text>
+<line x1="90" x2="450" y1="260.0" y2="260.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="264.0" font-size="11" text-anchor="end" fill="#52514e">-3.000</text>
+<line x1="90" x2="450" y1="203.0" y2="203.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="207.0" font-size="11" text-anchor="end" fill="#52514e">-2.000</text>
+<line x1="90" x2="450" y1="145.9" y2="145.9" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="149.9" font-size="11" text-anchor="end" fill="#52514e">-1.000</text>
+<line x1="90" x2="450" y1="88.9" y2="88.9" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="92.9" font-size="11" text-anchor="end" fill="#52514e">0</text>
+<text x="90.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">0</text>
+<text x="180.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">50</text>
+<text x="270.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">100</text>
+<text x="360.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">150</text>
+<text x="450.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">200</text>
+<text x="270.0" y="292" font-size="11" text-anchor="middle" fill="#52514e">tarifa (bps sobre o bruto)</text>
+<polygon points="90.0,226.3 99.0,225.4 108.0,224.8 126.0,223.3 144.0,222.0 162.0,220.6 180.0,219.2 198.0,218.0 216.0,216.7 234.0,215.3 252.0,213.9 270.0,212.6 288.0,211.1 306.0,209.9 324.0,208.5 342.0,207.2 360.0,205.8 378.0,204.3 396.0,203.1 414.0,201.7 432.0,200.4 441.0,199.7 448.2,199.1 450.0,199.0 450.0,207.3 448.2,207.4 441.0,208.1 432.0,208.7 414.0,210.2 396.0,211.6 378.0,213.0 360.0,214.4 342.0,216.0 324.0,217.4 306.0,218.8 288.0,220.1 270.0,221.6 252.0,223.1 234.0,224.6 216.0,226.0 198.0,227.5 180.0,228.9 162.0,230.3 144.0,231.9 126.0,233.2 108.0,234.8 99.0,235.5 90.0,236.4" fill="#2a78d6" fill-opacity="0.15" stroke="none"/>
+<line x1="90" x2="450" y1="88.9" y2="88.9" stroke="#52514e" stroke-width="1"/>
+<text x="448" y="83.9" font-size="11" text-anchor="end" fill="#52514e">A = 0</text>
+<polyline points="90.0,231.4 99.0,230.4 108.0,229.8 126.0,228.3 144.0,227.0 162.0,225.5 180.0,224.1 198.0,222.7 216.0,221.4 234.0,220.0 252.0,218.5 270.0,217.1 288.0,215.6 306.0,214.3 324.0,213.0 342.0,211.6 360.0,210.1 378.0,208.6 396.0,207.3 414.0,205.9 432.0,204.6 441.0,203.9 448.2,203.2 450.0,203.2" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="90.0" cy="231.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>0 bps: -2.498 [-2.587; -2.409]</title></circle>
+<circle cx="99.0" cy="230.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>5 bps: -2.482 [-2.570; -2.394]</title></circle>
+<circle cx="108.0" cy="229.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>10 bps: -2.470 [-2.558; -2.382]</title></circle>
+<circle cx="126.0" cy="228.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 bps: -2.444 [-2.531; -2.357]</title></circle>
+<circle cx="144.0" cy="227.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>30 bps: -2.421 [-2.508; -2.335]</title></circle>
+<circle cx="162.0" cy="225.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>40 bps: -2.395 [-2.480; -2.310]</title></circle>
+<circle cx="180.0" cy="224.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>50 bps: -2.370 [-2.455; -2.286]</title></circle>
+<circle cx="198.0" cy="222.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>60 bps: -2.347 [-2.430; -2.264]</title></circle>
+<circle cx="216.0" cy="221.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>70 bps: -2.323 [-2.405; -2.240]</title></circle>
+<circle cx="234.0" cy="220.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>80 bps: -2.298 [-2.380; -2.217]</title></circle>
+<circle cx="252.0" cy="218.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>90 bps: -2.273 [-2.353; -2.192]</title></circle>
+<circle cx="270.0" cy="217.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>100 bps: -2.248 [-2.327; -2.169]</title></circle>
+<circle cx="288.0" cy="215.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>110 bps: -2.222 [-2.301; -2.144]</title></circle>
+<circle cx="306.0" cy="214.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>120 bps: -2.199 [-2.277; -2.122]</title></circle>
+<circle cx="324.0" cy="213.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>130 bps: -2.176 [-2.254; -2.098]</title></circle>
+<circle cx="342.0" cy="211.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>140 bps: -2.152 [-2.229; -2.075]</title></circle>
+<circle cx="360.0" cy="210.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>150 bps: -2.125 [-2.201; -2.050]</title></circle>
+<circle cx="378.0" cy="208.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>160 bps: -2.100 [-2.175; -2.024]</title></circle>
+<circle cx="396.0" cy="207.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>170 bps: -2.077 [-2.151; -2.003]</title></circle>
+<circle cx="414.0" cy="205.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>180 bps: -2.052 [-2.127; -1.977]</title></circle>
+<circle cx="432.0" cy="204.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>190 bps: -2.028 [-2.101; -1.955]</title></circle>
+<circle cx="441.0" cy="203.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>195 bps: -2.017 [-2.090; -1.943]</title></circle>
+<circle cx="448.2" cy="203.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>199 bps: -2.005 [-2.078; -1.932]</title></circle>
+<circle cx="450.0" cy="203.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>200 bps: -2.004 [-2.076; -1.932]</title></circle>
+<circle cx="450.0" cy="203.2" r="4.5" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"></circle>
+<text x="458.0" y="197.2" font-size="11" fill="#0b0b0b">D</text>
+<text x="540" y="66" font-size="13" font-weight="600" fill="#0b0b0b">Δ utilidade dos usuários vs A (BRL-eq.)</text>
+<line x1="540" x2="900" y1="260.0" y2="260.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="264.0" font-size="11" text-anchor="end" fill="#52514e">-1.000</text>
+<line x1="540" x2="900" y1="221.1" y2="221.1" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="225.1" font-size="11" text-anchor="end" fill="#52514e">0</text>
+<line x1="540" x2="900" y1="182.2" y2="182.2" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="186.2" font-size="11" text-anchor="end" fill="#52514e">1.000</text>
+<line x1="540" x2="900" y1="143.3" y2="143.3" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="147.3" font-size="11" text-anchor="end" fill="#52514e">2.000</text>
+<line x1="540" x2="900" y1="104.3" y2="104.3" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="108.3" font-size="11" text-anchor="end" fill="#52514e">3.000</text>
+<text x="540.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">0</text>
+<text x="630.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">50</text>
+<text x="720.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">100</text>
+<text x="810.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">150</text>
+<text x="900.0" y="276" font-size="11" text-anchor="middle" fill="#52514e">200</text>
+<text x="720.0" y="292" font-size="11" text-anchor="middle" fill="#52514e">tarifa (bps sobre o bruto)</text>
+<polygon points="540.0,88.0 549.0,88.7 558.0,89.3 576.0,90.4 594.0,91.4 612.0,92.7 630.0,93.9 648.0,95.0 666.0,96.2 684.0,97.5 702.0,98.6 720.0,99.7 738.0,101.0 756.0,102.0 774.0,103.1 792.0,104.3 810.0,105.7 828.0,106.9 846.0,108.1 864.0,109.2 882.0,110.5 891.0,111.1 898.2,111.5 900.0,111.7 900.0,117.9 898.2,117.8 891.0,117.3 882.0,116.8 864.0,115.6 846.0,114.5 828.0,113.3 810.0,112.1 792.0,110.8 774.0,109.7 756.0,108.6 738.0,107.6 720.0,106.4 702.0,105.4 684.0,104.3 666.0,103.0 648.0,101.9 630.0,100.9 612.0,99.9 594.0,98.7 576.0,97.6 558.0,96.5 549.0,96.0 540.0,95.3" fill="#2a78d6" fill-opacity="0.15" stroke="none"/>
+<line x1="540" x2="900" y1="221.1" y2="221.1" stroke="#52514e" stroke-width="1"/>
+<text x="898" y="216.1" font-size="11" text-anchor="end" fill="#52514e">A = 0</text>
+<polyline points="540.0,91.6 549.0,92.4 558.0,92.9 576.0,94.0 594.0,95.1 612.0,96.3 630.0,97.4 648.0,98.5 666.0,99.6 684.0,100.9 702.0,102.0 720.0,103.0 738.0,104.3 756.0,105.3 774.0,106.4 792.0,107.6 810.0,108.9 828.0,110.1 846.0,111.3 864.0,112.4 882.0,113.7 891.0,114.2 898.2,114.6 900.0,114.8" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="540.0" cy="91.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>0 bps: 3.326 [3.232; 3.420]</title></circle>
+<circle cx="549.0" cy="92.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>5 bps: 3.308 [3.215; 3.401]</title></circle>
+<circle cx="558.0" cy="92.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>10 bps: 3.294 [3.201; 3.388]</title></circle>
+<circle cx="576.0" cy="94.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 bps: 3.266 [3.174; 3.358]</title></circle>
+<circle cx="594.0" cy="95.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>30 bps: 3.238 [3.145; 3.331]</title></circle>
+<circle cx="612.0" cy="96.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>40 bps: 3.207 [3.115; 3.298]</title></circle>
+<circle cx="630.0" cy="97.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>50 bps: 3.178 [3.088; 3.269]</title></circle>
+<circle cx="648.0" cy="98.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>60 bps: 3.151 [3.062; 3.241]</title></circle>
+<circle cx="666.0" cy="99.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>70 bps: 3.122 [3.034; 3.210]</title></circle>
+<circle cx="684.0" cy="100.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>80 bps: 3.089 [3.001; 3.177]</title></circle>
+<circle cx="702.0" cy="102.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>90 bps: 3.061 [2.973; 3.148]</title></circle>
+<circle cx="720.0" cy="103.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>100 bps: 3.034 [2.947; 3.120]</title></circle>
+<circle cx="738.0" cy="104.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>110 bps: 3.002 [2.916; 3.087]</title></circle>
+<circle cx="756.0" cy="105.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>120 bps: 2.975 [2.890; 3.060]</title></circle>
+<circle cx="774.0" cy="106.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>130 bps: 2.947 [2.862; 3.031]</title></circle>
+<circle cx="792.0" cy="107.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>140 bps: 2.917 [2.833; 3.001]</title></circle>
+<circle cx="810.0" cy="108.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>150 bps: 2.882 [2.800; 2.965]</title></circle>
+<circle cx="828.0" cy="110.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>160 bps: 2.853 [2.771; 2.935]</title></circle>
+<circle cx="846.0" cy="111.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>170 bps: 2.821 [2.739; 2.903]</title></circle>
+<circle cx="864.0" cy="112.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>180 bps: 2.794 [2.712; 2.876]</title></circle>
+<circle cx="882.0" cy="113.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>190 bps: 2.760 [2.680; 2.841]</title></circle>
+<circle cx="891.0" cy="114.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>195 bps: 2.747 [2.666; 2.827]</title></circle>
+<circle cx="898.2" cy="114.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>199 bps: 2.735 [2.655; 2.815]</title></circle>
+<circle cx="900.0" cy="114.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>200 bps: 2.732 [2.653; 2.812]</title></circle>
+<circle cx="900.0" cy="114.8" r="4.5" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"></circle>
+<text x="908.0" y="108.8" font-size="11" fill="#0b0b0b">D</text>
+<text x="90" y="336" font-size="13" font-weight="600" fill="#0b0b0b">Volume P2P (EUR por trajetória)</text>
+<line x1="90" x2="450" y1="530.0" y2="530.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="534.0" font-size="11" text-anchor="end" fill="#52514e">0</text>
+<line x1="90" x2="450" y1="490.1" y2="490.1" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="494.1" font-size="11" text-anchor="end" fill="#52514e">1.000</text>
+<line x1="90" x2="450" y1="450.1" y2="450.1" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="454.1" font-size="11" text-anchor="end" fill="#52514e">2.000</text>
+<line x1="90" x2="450" y1="410.2" y2="410.2" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="414.2" font-size="11" text-anchor="end" fill="#52514e">3.000</text>
+<line x1="90" x2="450" y1="370.3" y2="370.3" stroke="#e4e3df" stroke-width="1"/>
+<text x="84" y="374.3" font-size="11" text-anchor="end" fill="#52514e">4.000</text>
+<text x="90.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">0</text>
+<text x="180.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">50</text>
+<text x="270.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">100</text>
+<text x="360.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">150</text>
+<text x="450.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">200</text>
+<text x="270.0" y="562" font-size="11" text-anchor="middle" fill="#52514e">tarifa (bps sobre o bruto)</text>
+<polygon points="90.0,350.8 99.0,351.2 108.0,351.1 126.0,351.3 144.0,351.2 162.0,351.6 180.0,351.5 198.0,351.7 216.0,351.8 234.0,351.9 252.0,352.3 270.0,352.4 288.0,352.6 306.0,352.6 324.0,352.7 342.0,352.9 360.0,353.3 378.0,353.4 396.0,353.5 414.0,353.6 432.0,353.9 441.0,353.9 448.2,354.0 450.0,354.1 450.0,364.5 448.2,364.5 441.0,364.4 432.0,364.3 414.0,364.2 396.0,363.8 378.0,363.8 360.0,363.6 342.0,363.3 324.0,363.1 306.0,363.0 288.0,363.0 270.0,362.8 252.0,362.7 234.0,362.4 216.0,362.2 198.0,362.1 180.0,362.1 162.0,362.1 144.0,361.9 126.0,361.8 108.0,361.6 99.0,361.7 90.0,361.4" fill="#2a78d6" fill-opacity="0.15" stroke="none"/>
+<polyline points="90.0,356.1 99.0,356.5 108.0,356.3 126.0,356.5 144.0,356.6 162.0,356.9 180.0,356.8 198.0,356.9 216.0,357.0 234.0,357.1 252.0,357.5 270.0,357.6 288.0,357.8 306.0,357.8 324.0,357.9 342.0,358.1 360.0,358.4 378.0,358.6 396.0,358.7 414.0,358.9 432.0,359.1 441.0,359.2 448.2,359.3 450.0,359.3" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="90.0" cy="356.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>0 bps: 4.355 [4.222; 4.488]</title></circle>
+<circle cx="99.0" cy="356.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>5 bps: 4.347 [4.214; 4.479]</title></circle>
+<circle cx="108.0" cy="356.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>10 bps: 4.349 [4.217; 4.481]</title></circle>
+<circle cx="126.0" cy="356.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 bps: 4.345 [4.214; 4.477]</title></circle>
+<circle cx="144.0" cy="356.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>30 bps: 4.344 [4.211; 4.477]</title></circle>
+<circle cx="162.0" cy="356.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>40 bps: 4.337 [4.205; 4.469]</title></circle>
+<circle cx="180.0" cy="356.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>50 bps: 4.337 [4.205; 4.470]</title></circle>
+<circle cx="198.0" cy="356.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>60 bps: 4.335 [4.204; 4.466]</title></circle>
+<circle cx="216.0" cy="357.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>70 bps: 4.334 [4.203; 4.464]</title></circle>
+<circle cx="234.0" cy="357.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>80 bps: 4.330 [4.199; 4.460]</title></circle>
+<circle cx="252.0" cy="357.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>90 bps: 4.321 [4.191; 4.450]</title></circle>
+<circle cx="270.0" cy="357.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>100 bps: 4.319 [4.189; 4.448]</title></circle>
+<circle cx="288.0" cy="357.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>110 bps: 4.313 [4.183; 4.444]</title></circle>
+<circle cx="306.0" cy="357.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>120 bps: 4.312 [4.182; 4.442]</title></circle>
+<circle cx="324.0" cy="357.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>130 bps: 4.310 [4.179; 4.441]</title></circle>
+<circle cx="342.0" cy="358.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>140 bps: 4.306 [4.175; 4.436]</title></circle>
+<circle cx="360.0" cy="358.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>150 bps: 4.297 [4.168; 4.426]</title></circle>
+<circle cx="378.0" cy="358.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>160 bps: 4.293 [4.163; 4.423]</title></circle>
+<circle cx="396.0" cy="358.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>170 bps: 4.291 [4.162; 4.421]</title></circle>
+<circle cx="414.0" cy="358.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>180 bps: 4.285 [4.153; 4.418]</title></circle>
+<circle cx="432.0" cy="359.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>190 bps: 4.280 [4.150; 4.410]</title></circle>
+<circle cx="441.0" cy="359.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>195 bps: 4.279 [4.147; 4.411]</title></circle>
+<circle cx="448.2" cy="359.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>199 bps: 4.277 [4.145; 4.408]</title></circle>
+<circle cx="450.0" cy="359.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>200 bps: 4.275 [4.145; 4.405]</title></circle>
+<circle cx="450.0" cy="359.3" r="4.5" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"></circle>
+<text x="458.0" y="353.3" font-size="11" fill="#0b0b0b">D</text>
+<text x="540" y="336" font-size="13" font-weight="600" fill="#0b0b0b">Novos clientes atendidos por trajetória</text>
+<line x1="540" x2="900" y1="530.0" y2="530.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="534.0" font-size="11" text-anchor="end" fill="#52514e">0</text>
+<line x1="540" x2="900" y1="486.4" y2="486.4" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="490.4" font-size="11" text-anchor="end" fill="#52514e">10</text>
+<line x1="540" x2="900" y1="442.9" y2="442.9" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="446.9" font-size="11" text-anchor="end" fill="#52514e">20</text>
+<line x1="540" x2="900" y1="399.3" y2="399.3" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="403.3" font-size="11" text-anchor="end" fill="#52514e">30</text>
+<line x1="540" x2="900" y1="355.8" y2="355.8" stroke="#e4e3df" stroke-width="1"/>
+<text x="534" y="359.8" font-size="11" text-anchor="end" fill="#52514e">40</text>
+<text x="540.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">0</text>
+<text x="630.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">50</text>
+<text x="720.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">100</text>
+<text x="810.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">150</text>
+<text x="900.0" y="546" font-size="11" text-anchor="middle" fill="#52514e">200</text>
+<text x="720.0" y="562" font-size="11" text-anchor="middle" fill="#52514e">tarifa (bps sobre o bruto)</text>
+<polygon points="540.0,352.1 549.0,353.1 558.0,352.8 576.0,353.7 594.0,354.7 612.0,356.4 630.0,356.4 648.0,357.3 666.0,358.7 684.0,359.9 702.0,361.2 720.0,361.6 738.0,363.2 756.0,364.7 774.0,365.7 792.0,367.6 810.0,368.5 828.0,369.2 846.0,370.7 864.0,371.5 882.0,373.1 891.0,373.6 898.2,373.8 900.0,373.2 900.0,385.9 898.2,386.4 891.0,386.3 882.0,385.7 864.0,384.4 846.0,383.7 828.0,382.1 810.0,381.4 792.0,380.2 774.0,378.7 756.0,377.7 738.0,376.2 720.0,374.9 702.0,374.3 684.0,372.8 666.0,371.6 648.0,370.0 630.0,369.0 612.0,369.1 594.0,367.7 576.0,366.5 558.0,365.4 549.0,365.5 540.0,364.6" fill="#2a78d6" fill-opacity="0.15" stroke="none"/>
+<polyline points="540.0,358.3 549.0,359.3 558.0,359.1 576.0,360.1 594.0,361.2 612.0,362.7 630.0,362.7 648.0,363.7 666.0,365.2 684.0,366.3 702.0,367.7 720.0,368.3 738.0,369.7 756.0,371.2 774.0,372.2 792.0,373.9 810.0,375.0 828.0,375.7 846.0,377.2 864.0,377.9 882.0,379.4 891.0,380.0 898.2,380.1 900.0,379.5" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="540.0" cy="358.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>0 bps: 39,4 [38,0; 40,9]</title></circle>
+<circle cx="549.0" cy="359.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>5 bps: 39,2 [37,8; 40,6]</title></circle>
+<circle cx="558.0" cy="359.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>10 bps: 39,2 [37,8; 40,7]</title></circle>
+<circle cx="576.0" cy="360.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 bps: 39,0 [37,5; 40,5]</title></circle>
+<circle cx="594.0" cy="361.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>30 bps: 38,8 [37,3; 40,3]</title></circle>
+<circle cx="612.0" cy="362.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>40 bps: 38,4 [37,0; 39,9]</title></circle>
+<circle cx="630.0" cy="362.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>50 bps: 38,4 [37,0; 39,9]</title></circle>
+<circle cx="648.0" cy="363.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>60 bps: 38,2 [36,7; 39,6]</title></circle>
+<circle cx="666.0" cy="365.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>70 bps: 37,8 [36,4; 39,3]</title></circle>
+<circle cx="684.0" cy="366.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>80 bps: 37,6 [36,1; 39,1]</title></circle>
+<circle cx="702.0" cy="367.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>90 bps: 37,3 [35,8; 38,8]</title></circle>
+<circle cx="720.0" cy="368.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>100 bps: 37,1 [35,6; 38,7]</title></circle>
+<circle cx="738.0" cy="369.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>110 bps: 36,8 [35,3; 38,3]</title></circle>
+<circle cx="756.0" cy="371.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>120 bps: 36,5 [35,0; 38,0]</title></circle>
+<circle cx="774.0" cy="372.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>130 bps: 36,2 [34,7; 37,7]</title></circle>
+<circle cx="792.0" cy="373.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>140 bps: 35,8 [34,4; 37,3]</title></circle>
+<circle cx="810.0" cy="375.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>150 bps: 35,6 [34,1; 37,1]</title></circle>
+<circle cx="828.0" cy="375.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>160 bps: 35,4 [34,0; 36,9]</title></circle>
+<circle cx="846.0" cy="377.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>170 bps: 35,1 [33,6; 36,6]</title></circle>
+<circle cx="864.0" cy="377.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>180 bps: 34,9 [33,4; 36,4]</title></circle>
+<circle cx="882.0" cy="379.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>190 bps: 34,6 [33,1; 36,0]</title></circle>
+<circle cx="891.0" cy="380.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>195 bps: 34,5 [33,0; 35,9]</title></circle>
+<circle cx="898.2" cy="380.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>199 bps: 34,4 [33,0; 35,9]</title></circle>
+<circle cx="900.0" cy="379.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>200 bps: 34,5 [33,1; 36,0]</title></circle>
+<circle cx="900.0" cy="379.5" r="4.5" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"></circle>
+<text x="908.0" y="373.5" font-size="11" fill="#0b0b0b">D</text>
+
+</svg>

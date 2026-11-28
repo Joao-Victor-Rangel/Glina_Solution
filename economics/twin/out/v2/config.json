@@ -1,0 +1,290 @@
+{
+  "modelo": {
+    "periodos": 20,
+    "cambio_inicial": 6.0,
+    "volatilidade": 0.012,
+    "chegada_compra": 5.0,
+    "chegada_venda": 5.0,
+    "chegada_potencial": 4.0,
+    "taxa_chegada": 1.0,
+    "lotes_eur": [
+      10,
+      30,
+      100
+    ],
+    "horizonte_max": 6,
+    "paciencia_max": 3,
+    "spread_compra": 0.03333333333333333,
+    "spread_venda": 0.03333333333333333,
+    "penalidade": 0.05,
+    "preferencia_max": 0.008,
+    "custo_espera_max": 0.002,
+    "elasticidade": 24.0,
+    "peso_vendedor": 0.5,
+    "custo_primario_brl": 1.5,
+    "custo_p2p_brl": 0.75
+  },
+  "grade_bps": [
+    0,
+    5,
+    10,
+    20,
+    30,
+    40,
+    50,
+    60,
+    70,
+    80,
+    90,
+    100,
+    110,
+    120,
+    130,
+    140,
+    150,
+    160,
+    170,
+    180,
+    190,
+    195,
+    199,
+    200
+  ],
+  "tarifa_b_bps": 100,
+  "tarifa_c_historica_fracao": 0.12,
+  "sementes_calibracao": [
+    3001,
+    3002,
+    3003,
+    3004,
+    3005,
+    3006,
+    3007,
+    3008,
+    3009,
+    3010,
+    3011,
+    3012,
+    3013,
+    3014,
+    3015,
+    3016,
+    3017,
+    3018,
+    3019,
+    3020,
+    3021,
+    3022,
+    3023,
+    3024,
+    3025,
+    3026,
+    3027,
+    3028,
+    3029,
+    3030,
+    3031,
+    3032
+  ],
+  "sementes_avaliacao": [
+    4001,
+    4002,
+    4003,
+    4004,
+    4005,
+    4006,
+    4007,
+    4008,
+    4009,
+    4010,
+    4011,
+    4012,
+    4013,
+    4014,
+    4015,
+    4016,
+    4017,
+    4018,
+    4019,
+    4020,
+    4021,
+    4022,
+    4023,
+    4024,
+    4025,
+    4026,
+    4027,
+    4028,
+    4029,
+    4030,
+    4031,
+    4032,
+    4033,
+    4034,
+    4035,
+    4036,
+    4037,
+    4038,
+    4039,
+    4040,
+    4041,
+    4042,
+    4043,
+    4044,
+    4045,
+    4046,
+    4047,
+    4048,
+    4049,
+    4050,
+    4051,
+    4052,
+    4053,
+    4054,
+    4055,
+    4056,
+    4057,
+    4058,
+    4059,
+    4060,
+    4061,
+    4062,
+    4063,
+    4064
+  ],
+  "cenarios_valor": [
+    {
+      "nome": "V0_nulo",
+      "descricao": "Sem valor futuro: só a margem do ciclo observado",
+      "valor_ciclo_novo": 0.0,
+      "retencao_novo": 0.0,
+      "desconto_ciclo": 0.0,
+      "horizonte_ciclos": 0,
+      "valor_ciclo_base": 0.0,
+      "retencao_base": 0.0,
+      "retencao_base_extra": 0.0
+    },
+    {
+      "nome": "V1_conservador",
+      "descricao": "Novo cliente vale R$ 5 por ciclo mantido, retenção 50%",
+      "valor_ciclo_novo": 5.0,
+      "retencao_novo": 0.5,
+      "desconto_ciclo": 0.02,
+      "horizonte_ciclos": 12,
+      "valor_ciclo_base": 0.0,
+      "retencao_base": 0.0,
+      "retencao_base_extra": 0.0
+    },
+    {
+      "nome": "V2_moderado",
+      "descricao": "Novo cliente vale R$ 15 por ciclo mantido, retenção 70%",
+      "valor_ciclo_novo": 15.0,
+      "retencao_novo": 0.7,
+      "desconto_ciclo": 0.02,
+      "horizonte_ciclos": 12,
+      "valor_ciclo_base": 0.0,
+      "retencao_base": 0.0,
+      "retencao_base_extra": 0.0
+    },
+    {
+      "nome": "V3_aquisicao_retencao",
+      "descricao": "V2 mais 5 p.p. de retenção para clientes de base que usaram P2P (R$ 10 por ciclo)",
+      "valor_ciclo_novo": 15.0,
+      "retencao_novo": 0.7,
+      "desconto_ciclo": 0.02,
+      "horizonte_ciclos": 12,
+      "valor_ciclo_base": 10.0,
+      "retencao_base": 0.7,
+      "retencao_base_extra": 0.05
+    },
+    {
+      "nome": "V4_otimista",
+      "descricao": "Novo cliente vale R$ 30 por ciclo, retenção 85%, mais 10 p.p. de retenção da base (R$ 15 por ciclo)",
+      "valor_ciclo_novo": 30.0,
+      "retencao_novo": 0.85,
+      "desconto_ciclo": 0.02,
+      "horizonte_ciclos": 12,
+      "valor_ciclo_base": 15.0,
+      "retencao_base": 0.7,
+      "retencao_base_extra": 0.1
+    }
+  ],
+  "q_min_eur": [
+    500,
+    1000,
+    2000
+  ],
+  "tolerancia_margem": [
+    0.0,
+    0.1,
+    0.25,
+    0.5
+  ],
+  "contrafactual_alfa": [
+    1.0,
+    0.75,
+    0.5
+  ],
+  "retencoes_breakeven": [
+    0.5,
+    0.7,
+    0.85
+  ],
+  "desconto_breakeven": 0.02,
+  "horizonte_breakeven": 12,
+  "sensibilidade": {
+    "spread_compra": [
+      0.02,
+      0.05
+    ],
+    "spread_venda": [
+      0.02,
+      0.05
+    ],
+    "penalidade": [
+      0.0,
+      0.1
+    ],
+    "custo_primario_brl": [
+      0.5,
+      3.0
+    ],
+    "custo_p2p_brl": [
+      0.25,
+      2.0
+    ],
+    "elasticidade": [
+      0.0,
+      48.0
+    ],
+    "volatilidade": [
+      0.0,
+      0.025
+    ],
+    "taxa_chegada": [
+      0.5,
+      1.5
+    ],
+    "chegada_venda": [
+      2.5,
+      7.5
+    ],
+    "peso_vendedor": [
+      0.25,
+      0.75
+    ]
+  },
+  "sensibilidade_grade_bps": [
+    0,
+    50,
+    100,
+    150,
+    200
+  ],
+  "sensibilidade_n_calibracao": 16,
+  "sensibilidade_n_avaliacao": 32,
+  "bootstrap_reamostras": 2000,
+  "bootstrap_semente": 7,
+  "versao": "v2",
+  "descricao": "Tarifa fiel ao contrato (0-200 bps), Pareto (Pi+V, U, Q), break-even e sensibilidade"
+}

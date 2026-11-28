@@ -260,3 +260,18 @@ braço e semente, diferenças pareadas com IC de 95%, sensibilidade e estresses.
 primário segue o R04, as ofertas P2P são inteiras e os saldos de BRL e EUR são conferidos a
 cada período. Veja o [relatório do experimento](../research/twin-resultados.md) e o
 [registro da implementação](../docs/reviews/build-r09.md).
+
+### Experimento v2 (tarifa do contrato e Pareto)
+
+Extensão versionada que não altera o R09. `glina_econ/twin/tarifa_contrato.py` reproduz em
+centavos inteiros as regras de bruto, tarifa e teto efetivo do `SecondaryMarket`, e
+`simular(config, entrada, tarifa_bps=...)` só executa negociações que o contrato aceitaria
+(`tarifa=` mantém a regra original). O experimento compara A, B, o C histórico (não
+executável), D (grade de 0 a 200 bps) e E (Pareto e epsilon-restrição com valor futuro
+hipotético). Cerca de 6 minutos com 8 processos:
+
+```powershell
+.venv\Scripts\python -m glina_econ.twin.v2 --config twin/config_v2.json --out twin/out/v2
+```
+
+Resultados e hipóteses em [`research/twin-v2-pareto.md`](../research/twin-v2-pareto.md).

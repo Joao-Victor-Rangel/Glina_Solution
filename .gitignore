@@ -8,3 +8,16 @@ __pycache__/
 .openclaw/
 media/
 
+artifacts/
+types/
+contracts/artifacts/
+contracts/cache/
+# arquivos internos do OpenClaw (memoria e transcricoes)
+DREAMS.md
+memory/
+AGENTS.md
+SOUL.md
+USER.md
+IDENTITY.md
+HEARTBEAT.md
+TOOLS.md

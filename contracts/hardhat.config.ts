@@ -21,7 +21,6 @@ const sepolia = {
   timeout: 30_000,
 } as const;
 
-const nightly = process.env.GLINA_NIGHTLY === "yes";
 
 export default defineConfig({
   // ignition-viem already loads ignition and hardhat-viem.
@@ -49,8 +48,21 @@ export default defineConfig({
   },
   test: {
     solidity: {
-      fuzz: { runs: nightly ? 10_000 : 1000 },
-      invariant: { runs: nightly ? 256 : 64, depth: nightly ? 100 : 50 },
+      // Perfil "deep" usado no nightly: npx hardhat test solidity --test-profile deep
+      profiles: {
+        default: {
+          fuzz: { runs: 1000 },
+          invariant: { runs: 64, depth: 50 },
+        },
+        deep: {
+          fuzz: {
+            runs: 10_000,
+            seed: "0x501f9d6ffeb87ba96742e8dd2ae60f5c2adc6b478ea59f97a1c1f62211281028",
+            workers: 1,
+          },
+          invariant: { runs: 256, depth: 100 },
+        },
+      },
     },
   },
 });

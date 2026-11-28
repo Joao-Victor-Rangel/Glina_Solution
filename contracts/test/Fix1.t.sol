@@ -119,6 +119,33 @@ contract Fix1Test is MarketBase {
         assertEq(eur.allowance(alice, carol), 1);
     }
 
+    function testFuzz_FirstExclusionInvalidatesOperatorAllowance(uint256 beforeExclusion, uint256 afterExclusion)
+        public
+    {
+        beforeExclusion = bound(beforeExclusion, 1, type(uint256).max);
+        afterExclusion = bound(afterExclusion, 1, type(uint256).max);
+        address operator = address(new SecondaryMarket(brl, gestor, treasury, FEE_BPS));
+        vm.prank(alice);
+        eur.approve(operator, beforeExclusion);
+        assertEq(eur.allowance(alice, operator), beforeExclusion);
+
+        vm.prank(gestor);
+        id.permanentlyExclude(operator);
+        assertTrue(id.permanentlyExcluded(operator));
+        assertEq(eur.allowance(alice, operator), 0);
+
+        vm.prank(alice);
+        eur.approve(operator, afterExclusion);
+        vm.startPrank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(IdentityRegistry.WalletPermanentlyExcludedFromIdentity.selector, operator));
+        id.issue(operator, GROUP_A, T0 + TTL);
+        id.revoke(operator);
+        id.permanentlyExclude(operator);
+        vm.stopPrank();
+        assertFalse(id.isVerified(operator));
+        assertEq(eur.allowance(alice, operator), afterExclusion);
+    }
+
     function test_RecredentialInvalidatesOwnerAndSpenderAllowances() public {
         vm.startPrank(alice);
         eur.approve(carol, type(uint256).max);

@@ -981,6 +981,40 @@ contract MarketTest is MarketBase {
 
     // -------------------------------------------------------------------- fuzz
 
+    function testFuzz_CancelWorksWhilePaused(uint64 elapsed) public {
+        (uint256 offerId, uint256 pid) = _specOrder();
+        vm.warp(T0 + bound(elapsed, 0, TTL - 1));
+        vm.prank(gestor);
+        market.pause();
+        _cancelProposal(bob, pid);
+        assertEq(uint8(market.proposalStatus(pid)), uint8(SecondaryMarket.Status.Cancelled));
+        _cancelOffer(alice, offerId);
+        assertEq(uint8(market.offerStatus(offerId)), uint8(SecondaryMarket.Status.Cancelled));
+    }
+
+    function testFuzz_FeeLimits(uint16 bps, uint128 maxFee) public {
+        uint16 invalidBps = uint16(bound(bps, 201, type(uint16).max));
+        vm.prank(gestor);
+        vm.expectRevert(abi.encodeWithSelector(SecondaryMarket.FeeTooHigh.selector, invalidBps, 200));
+        market.setFeeBps(invalidBps);
+
+        // Bruto de 10.000 centavos para testar maxFee sem rejeição por arredondamento.
+        bps = uint16(bound(bps, 1, 200));
+        vm.prank(gestor);
+        market.setFeeBps(bps);
+        maxFee = uint128(bound(maxFee, 0, 2 * uint256(bps)));
+        uint256 offerId = _post(alice, 10_000, 100);
+        uint256 pid = _propose(bob, offerId, 100, maxFee);
+        _approveAll(alice, 10_000, bob, 10_000 + bps);
+        if (maxFee < bps) {
+            _expectAcceptRevert(alice, pid, abi.encodeWithSelector(SecondaryMarket.FeeAboveMax.selector, bps, maxFee));
+            assertEq(uint8(market.proposalStatus(pid)), uint8(SecondaryMarket.Status.Open));
+        } else {
+            _accept(alice, pid);
+            assertEq(brl.balanceOf(treasury), bps);
+        }
+    }
+
     /// Conservacao dos dois tokens na liquidacao, valores pela formula
     /// documentada e mercado sem saldo.
     function testFuzz_SettlementConservesBothTokens(uint128 qty, uint128 price, uint16 bps) public {

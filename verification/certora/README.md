@@ -49,15 +49,13 @@ O adaptador em `support/windows/sitecustomize.py` corrige caminhos do CLI 8.20.3
 
 ## Submissão futura ao Prover
 
-Quando houver acesso, execute uma configuração por chamada no Windows, com `CERTORAKEY` carregada no ambiente do processo. A submissão envia os fontes e pode gerar custo.
+Cada chamada envia os fontes de uma configuração. Confirme cobrança zero e aprovação escrita para a configuração e o commit antes de carregar `CERTORAKEY` no ambiente do processo. O formato de `-ApprovalFile` e a sequência de pré-checagens estão na [ordem de submissão](ordem-prover.md).
 
 ```powershell
-powershell.exe -NoProfile -File verification/certora/run-cloud.ps1 -Confirm -Config currency.conf
-# Exemplo de configuração de mutante
-powershell.exe -NoProfile -File verification/certora/run-cloud.ps1 -Confirm -Config mutantes/sem-cobertura/mutant.conf
+powershell.exe -NoProfile -File verification/certora/run-cloud.ps1 -Confirm -Config currency.conf -ApprovalFile $approval
 ```
 
-O script exige `-Confirm`, uma chave presente e um caminho de configuração dentro da árvore Certora. Ele também aceita `-PythonHome`. Registre o relatório de cada chamada, os resultados das testemunhas, os timeouts e os contraexemplos observados antes de atualizar o rótulo.
+O script exige `-Confirm`, `-ApprovalFile`, uma chave presente e um caminho de configuração dentro da árvore Certora. Ele também aceita `-PythonHome`. Registre o relatório de cada chamada, os resultados das testemunhas, os timeouts e os contraexemplos observados antes de atualizar o rótulo.
 
 ## Cenas e hipóteses
 

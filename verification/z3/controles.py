@@ -1,16 +1,17 @@
 """Estrutura indutiva, eventos ambientais, controles negativos e vivacidade.
 
-Complementa propriedades.py sem alterar as 918 consultas existentes. Cada
-consulta segue a mesma convenção: `claim` refuta a negação (esperado unsat) e
+Complementa propriedades.py. Cada consulta segue a mesma convenção:
+`claim` refuta a negação (esperado unsat) e
 `witness` exige um modelo (esperado sat).
 
 - `mutante/<nome>/...` reproduz no modelo a alteração de cada variante em
   verification/certora/mutantes e exige que a obrigação correspondente FALHE
   (sat). O par `original/<nome>/...` exige que a mesma obrigação valha no
   modelo sem a alteração (unsat).
-- `vivacidade/...` liga uma formulação independente das precondições
-  explícitas à habilitação da transição (ausência de rejeição indevida no
-  modelo), com testemunha de que as precondições são satisfazíveis.
+- `vivacidade/...` reagrupa as guardas do modelo em precondições e verifica
+  sua suficiência para habilitar a ação em um único estado Ω. As testemunhas
+  verificam satisfazibilidade, sem estabelecer progresso temporal nem validar
+  as guardas contra uma especificação independente.
 - `evento/...` isola eventos ambientais: rotação de oráculo, revogação de
   atestação, aumento de k, revogação e expiração de credencial, exclusão.
 - `indutiva/...` fecha a composição do mercado com os passos de ativo e de
@@ -26,7 +27,7 @@ from z3.z3util import get_vars
 from modelo import (
     BPS, BUYER, MARKET, MAX_LOCK, SELLER, TREASURY, U64, U256, WALLETS, Context, Step,
     context, context_invariants, context_steps, effective_allowance, effective_reserve, freshness,
-    initial_context, market, market_invariants, movement_steps, required_reserve, restricted_reserve,
+    initial_context, market, market_invariants, market_steps, movement_steps, required_reserve, restricted_reserve,
     select, settlement, token, token_admin_steps, token_invariants, unlocked,
 )
 from propriedades import Problem, claim, conjunction, consultar, eligible, entry_bounded, witness
@@ -91,11 +92,11 @@ def token_controls(backed):
         yield from kill(f"replay-oraculo/{label}/attest/replay_sequencia", omega, step, mutant,
                         lambda s: s.after.sequence > t.sequence)
 
-    # --- Vivacidade: precondições explícitas implicam habilitação. ---
+    # --- Habilitação em Ω: as precondições reutilizam os predicados das guardas. ---
     cap_ok = Implies(And(q > 0, source != dest, t.cap != 0), select(t.balances, dest) + q <= t.cap)
-    move_pre = And(tx["transfer"].domain, Not(t.paused), eligible(t, c, source), eligible(t, c, dest),
+    move_pre = And(Not(t.paused), eligible(t, c, source), eligible(t, c, dest),
                    q <= unlocked(t, c, source), cap_ok)
-    delegated_pre = And(move_pre, effective_allowance(t, c, source) >= q)
+    delegated_pre = And(tx["transferFrom"].domain, move_pre, effective_allowance(t, c, source) >= q)
     issue_pre = And(tx["issue"].domain, role, Not(t.paused), eligible(t, c, dest), q > 0,
                     t.supply + q <= U256,
                     Implies(t.cap != 0, select(t.balances, dest) + q <= t.cap),
@@ -105,7 +106,7 @@ def token_controls(backed):
                         BPS * effective_reserve(t) >= t.k * (t.supply + q))
     redeem_pre = And(tx["redeem"].domain, role, q <= select(t.balances, source),
                      t.redeemed + q <= U256 if backed else BoolVal(True))
-    for name, pre in (("transfer", move_pre), ("transferFrom", delegated_pre),
+    for name, pre in (("transfer", And(tx["transfer"].domain, move_pre)), ("transferFrom", delegated_pre),
                       ("issue", issue_pre), ("redeem", redeem_pre)):
         yield claim(f"vivacidade/{label}/{name}/precondicoes_explicitas_habilitam", And(omega, pre),
                     tx[name].enabled())
@@ -142,23 +143,37 @@ def token_controls(backed):
         issue_after = lambda t1: next(s for s in movement_steps(t1, c, True, source, dest, q, role)
                                       if s.name == "issue")
         rotate = admin["setReserveOracle"]
-        yield claim(f"evento/{label}/setReserveOracle/rotacao_bloqueia_emissao", And(omega, rotate.enabled()),
+        rotation = And(omega, rotate.enabled())
+        same_oracle = Bool("sameOracle")
+        yield claim(f"evento/{label}/setReserveOracle/sem_fotografia_vigente_bloqueia_emissao",
+                    And(rotation, Not(freshness(rotate.after, c))),
                     Not(issue_after(rotate.after).enabled()))
-        yield witness(f"evento/{label}/setReserveOracle/saudavel_antes_restrito_depois", And(
-            omega, rotate.enabled(), Not(restricted_reserve(t, c)), restricted_reserve(rotate.after, c)))
+        yield claim(f"evento/{label}/setReserveOracle/mesmo_oraculo_preserva_fotografia",
+                    And(rotation, same_oracle),
+                    And(*(getattr(t, field) == getattr(rotate.after, field) for field in
+                          ("reserve", "mark", "sequence", "issued_at", "valid_until"))))
+        yield witness(f"evento/{label}/setReserveOracle/saudavel_antes_sem_fotografia_depois", And(
+            rotation, t.supply > 0, Not(restricted_reserve(t, c)), rotate.after.sequence == 0,
+            restricted_reserve(rotate.after, c)))
+        yield witness(f"evento/{label}/setReserveOracle/fotografia_substituta_permite_emissao", And(
+            rotation, Not(same_oracle), restricted_reserve(t, c), issue_after(rotate.after).enabled()))
         revoke_att = admin["revokeAttestation"]
         yield claim(f"evento/{label}/revokeAttestation/sem_atestado_vigente", And(omega, revoke_att.enabled()),
                     Not(freshness(revoke_att.after, c)))
         yield claim(f"evento/{label}/revokeAttestation/preserva_sequencia", And(omega, revoke_att.enabled()),
                     revoke_att.after.sequence == t.sequence)
+        yield claim(f"evento/{label}/revokeAttestation/trunca_validade_em_now",
+                    And(omega, revoke_att.enabled(), t.valid_until > c.now),
+                    revoke_att.after.valid_until == c.now)
         set_k = admin["setMinCoverage"]
         yield witness(f"evento/{label}/setMinCoverage/aumento_de_k_cria_deficit", And(
             omega, set_k.enabled(), Not(restricted_reserve(t, c)), restricted_reserve(set_k.after, c),
             set_k.after.k > t.k))
-        # Déficit não bloqueia saída: transferência e resgate seguem habilitáveis.
+        # Déficit numérico com fotografia vigente, distinto de expiração.
         yield witness(f"evento/{label}/deficit/transferencia_e_resgate_habilitados", And(
-            omega, restricted_reserve(t, c), t.oracle, tx["transfer"].enabled(), q > 0,
-            source != dest, tx["redeem"].enabled()))
+            omega, t.oracle, freshness(t, c), BPS * effective_reserve(t) < t.k * t.supply,
+            tx["transfer"].enabled(), q > 0, source != dest, tx["redeem"].enabled()),
+            ("supply", t.supply), ("reservaEfetiva", effective_reserve(t)), ("k", t.k))
 
     # --- Invariante nova: validade de credencial limitada (base e passo). ---
     inv = credential_validity_bounded
@@ -207,7 +222,7 @@ def market_controls():
 
     # --- Composição: passos de ativo e de ambiente preservam a custódia zero. ---
     source, dest, q = Int("source"), Int("dest"), Int("q")
-    for label, t, other in (("ativo", a, b), ("brl", b, a)):
+    for label, t in (("ativo", a), ("brl", b)):
         for step in movement_steps(t, c, True, source, dest, q, role):
             a1, b1 = (step.after, b) if t is a else (a, step.after)
             yield claim(f"indutiva/mercado/{label}_{step.name}/mercado_sem_custodia",
@@ -217,6 +232,10 @@ def market_controls():
                     And(omega, step.enabled()), custody(a, b, m, step.after))
         yield claim(f"indutiva/mercado/{step.name}/invariantes_de_mercado",
                     And(omega, step.enabled()), conjunction(market_invariants(m)))
+
+    for step in market_steps(m, c, a, b, role):
+        if step.name in ("cancelOffer", "cancelProposal0", "cancelProposal1"):
+            yield witness(f"vivacidade/mercado/{step.name}/sob_pausa", And(omega, m.paused, step.enabled()))
 
 
 # Guardas cuja avaliação lê o relógio. A lista é conferida contra as fórmulas
@@ -229,7 +248,6 @@ def clock_dependent_guards():
         for name, step in (*tx.items(), *admin.items(), *env.items()):
             result[(label, name)] = sorted(g for g, f in step.guards.items() if _reads(f, c.now))
     c, a, b, m = context("market_id"), token("asset_"), token("brl_"), market("market_")
-    from modelo import market_steps
     steps = list(market_steps(m, c, a, b, Bool("hasRequiredRole")))
     steps += [settlement(m, c, a, b, i)[0] for i in range(2)]
     for step in steps:

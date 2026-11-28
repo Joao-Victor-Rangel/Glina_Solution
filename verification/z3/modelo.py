@@ -364,9 +364,27 @@ def token_admin_steps(t, c, backed, role):
         yield Step("setMinCoverage", between(k, 0, U256), {
             "administrador_politica": role, "k_min": k >= BPS, "k_max": k <= 3 * BPS,
         }, replace(t, k=k))
-        yield Step("setReserveOracle", True, {
+        # Seleciona a fotografia armazenada no destino. A identidade do
+        # oráculo e as fotografias que deixaram de ser selecionadas são abstraídas.
+        same_oracle = Bool("sameOracle")
+        snapshot = {
+            field: Int("replacement_" + field)
+            for field in ("reserve", "mark", "sequence", "issued_at", "valid_until")
+        }
+        replacement = replace(t, **snapshot)
+        replacement_domain = And(
+            between(replacement.reserve, 0, U256), between(replacement.mark, 0, t.redeemed),
+            between(replacement.sequence, 0, U64), between(replacement.issued_at, 0, c.now),
+            between(replacement.valid_until, replacement.issued_at, replacement.issued_at + MAX_ATTEST),
+            replacement.issued_at + MAX_ATTEST <= U64,
+            Implies(replacement.sequence == 0, And(*(value == 0 for value in snapshot.values()))),
+        )
+        yield Step("setReserveOracle", And(Implies(same_oracle, t.oracle),
+                                          Implies(Not(same_oracle), replacement_domain)), {
             "administrador_raiz": role, "oraculo_com_codigo": Bool("oracleHasCode"),
-        }, replace(t, oracle=BoolVal(True), reserve=0, mark=0, sequence=0, issued_at=0, valid_until=0))
+        }, replace(t, oracle=BoolVal(True), **{
+            field: If(same_oracle, getattr(t, field), value) for field, value in snapshot.items()
+        }))
         yield Step("attest", And(between(reserve, 0, U256), between(mark, 0, U256),
                                 *(between(x, 0, U64) for x in (sequence, issued_at, until))), {
             "ativo_correto": Bool("attestedTokenMatches"),
@@ -400,10 +418,11 @@ def context_steps(c, role):
             guards.update(validade_futura=expiry > c.now, validade_maxima=expiry <= c.now + MAX_LOCK,
                           credenciavel=Not(select(tuple(x.excluded for x in c.ids), w)))
             domain = And(domain, between(expiry, 0, U64), between(group, 0, 1))
+        updated = tuple(And(selected[i], Or(issue, Not(x.excluded))) for i, x in enumerate(c.ids))
         ids = tuple(Credential(
-            If(selected[i], issue, x.active),
-            If(selected[i], expiry if issue else 0, x.expiry),
-            If(selected[i], group if issue else 0, x.group),
+            If(updated[i], issue, x.active),
+            If(updated[i], expiry if issue else 0, x.expiry),
+            If(updated[i], group if issue else 0, x.group),
             If(bumps[i], x.generation + 1, x.generation),
             Or(x.excluded, And(selected[i], exclude)),
         ) for i, x in enumerate(c.ids))

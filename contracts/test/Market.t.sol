@@ -744,6 +744,21 @@ contract MarketTest is MarketBase {
         assertEq(fee, 12);
     }
 
+    /// Com arredondamento, a taxa efetiva pode ultrapassar 2% mesmo com 200 bps nominais.
+    function test_Fee_NominalLimitWithOneCentGross() public {
+        vm.prank(gestor);
+        market.setFeeBps(200);
+        uint256 offerId = _post(alice, 1, 100);
+        uint256 pid = _propose(bob, offerId, 100, 1);
+        (uint256 gross, uint256 fee) = market.quote(pid);
+        assertEq(gross, 1);
+        assertEq(fee, 1);
+        assertGt(fee * 10_000, gross * 200);
+        _approveAll(alice, 1, bob, 2);
+        _accept(alice, pid);
+        assertEq(brl.balanceOf(treasury), 1);
+    }
+
     /// Tarifa zero: a perna de tarifa nao existe (destinatario nem e consultado).
     function test_Fee_ZeroSkipsFeeLeg() public {
         vm.prank(gestor);

@@ -972,6 +972,10 @@ contract ReserveInvariantTest is ReserveBase {
         assertEq(usd.totalSupply(), handler.ghost_supply());
     }
 
+    function invariant_MultiWalletConservation() public view {
+        assertEq(usd.balanceOf(alice) + usd.balanceOf(bob) + usd.balanceOf(carol), usd.totalSupply());
+    }
+
     /// O oraculo e o token concordam sobre a cobertura (mesma CoverageMath, mesmo k).
     function invariant_OracleAndTokenAgree() public view {
         assertEq(oracle.coverageOf(address(usd)).covered, usd.reserveStatus().covered);

@@ -25,3 +25,8 @@ IDENTITY.md
 HEARTBEAT.md
 TOOLS.md
 docs/codex-tasks/*.log
+verification/.pytest-tmp/
+verification/.tools/
+docs/codex-tasks/*.log
+.certora_internal/
+**/.certora_internal/

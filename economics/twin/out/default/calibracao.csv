@@ -1,0 +1,8 @@
+dados,tarifa_fracao,margem_media_brl,selecionada,n
+100% sintéticos,0,448.72,False,8
+100% sintéticos,0.01,713.245,False,8
+100% sintéticos,0.03,1189.5875,False,8
+100% sintéticos,0.05,1667.315,False,8
+100% sintéticos,0.07,2104.7575,False,8
+100% sintéticos,0.09,2465.41125,False,8
+100% sintéticos,0.12,2899.3025,True,8

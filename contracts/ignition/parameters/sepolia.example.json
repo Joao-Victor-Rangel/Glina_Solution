@@ -1,0 +1,17 @@
+{
+  "GlinaNexus": {
+    "admin": "",
+    "policyAdmin": "",
+    "issuer": "",
+    "redeemer": "",
+    "pauser": "",
+    "registrar": "",
+    "attestor": "",
+    "treasury": "",
+    "sharePolicy": { "maxBalance": 1000, "allowedGroups": 2, "lockupSeconds": 0 },
+    "brlPolicy": { "maxBalance": 1000000, "allowedGroups": 2, "lockupSeconds": 0 },
+    "eurPolicy": { "maxBalance": 1000000, "allowedGroups": 2, "lockupSeconds": 0 },
+    "feeBps": 100,
+    "minimumCoverageBps": 10000
+  }
+}

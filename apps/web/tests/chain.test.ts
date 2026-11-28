@@ -7,6 +7,8 @@ const owner = '0x000000000000000000000000000000000000d003';
 const token = '0x000000000000000000000000000000000000d004';
 const hash = `0x${'5'.repeat(64)}` as const;
 
+vi.mock('../src/data/deployment-t1.json', () => ({ default: { chainId: 11155111, addresses: { share: token } } }));
+
 afterEach(() => vi.unstubAllEnvs());
 
 describe('Chamadas de carteira sem acesso à rede', () => {

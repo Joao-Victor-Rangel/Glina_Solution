@@ -1,4 +1,9 @@
-import { defineChain, getAddress, isAddress, zeroAddress } from 'viem';
+import { defineChain, getAddress } from 'viem';
+import manifest from './data/deployment-t1.json';
+import { contractConfig, contractNames, sepoliaChainId, sepoliaExplorer, validatePublicConfig } from './deployment-config';
+import type { Contract } from './deployment-config';
+
+export { contractNames } from './deployment-config';
 
 export const currencies = ['EUR', 'USD', 'GBP', 'BRL'] as const;
 export const tradedCurrencies = ['EUR', 'USD', 'GBP'] as const;
@@ -6,53 +11,39 @@ export const assets = ['COTAS', ...currencies] as const;
 export type Asset = (typeof assets)[number];
 export type Currency = (typeof currencies)[number];
 
-const rawAddresses = {
-  IdentityRegistry: process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS,
-  RestrictedShare: process.env.NEXT_PUBLIC_RESTRICTED_SHARE_ADDRESS,
-  EUR: process.env.NEXT_PUBLIC_EUR_ADDRESS,
-  USD: process.env.NEXT_PUBLIC_USD_ADDRESS,
-  GBP: process.env.NEXT_PUBLIC_GBP_ADDRESS,
-  BRL: process.env.NEXT_PUBLIC_BRL_ADDRESS,
-  ReserveOracle: process.env.NEXT_PUBLIC_RESERVE_ORACLE_ADDRESS,
-  SecondaryMarket: process.env.NEXT_PUBLIC_SECONDARY_MARKET_ADDRESS,
-};
+const config = validatePublicConfig({
+  NEXT_PUBLIC_CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID,
+  NEXT_PUBLIC_EXPLORER_URL: process.env.NEXT_PUBLIC_EXPLORER_URL,
+  NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS: process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS,
+  NEXT_PUBLIC_RESTRICTED_SHARE_ADDRESS: process.env.NEXT_PUBLIC_RESTRICTED_SHARE_ADDRESS,
+  NEXT_PUBLIC_EUR_ADDRESS: process.env.NEXT_PUBLIC_EUR_ADDRESS,
+  NEXT_PUBLIC_USD_ADDRESS: process.env.NEXT_PUBLIC_USD_ADDRESS,
+  NEXT_PUBLIC_GBP_ADDRESS: process.env.NEXT_PUBLIC_GBP_ADDRESS,
+  NEXT_PUBLIC_BRL_ADDRESS: process.env.NEXT_PUBLIC_BRL_ADDRESS,
+  NEXT_PUBLIC_RESERVE_ORACLE_ADDRESS: process.env.NEXT_PUBLIC_RESERVE_ORACLE_ADDRESS,
+  NEXT_PUBLIC_SECONDARY_MARKET_ADDRESS: process.env.NEXT_PUBLIC_SECONDARY_MARKET_ADDRESS,
+}, manifest);
 
-export type Contract = keyof typeof rawAddresses;
-export const contractNames = Object.keys(rawAddresses) as Contract[];
 export const addresses = Object.fromEntries(contractNames.map((name) => {
-  const value = rawAddresses[name]?.trim();
-  return [name, value && isAddress(value) && value.toLowerCase() !== zeroAddress ? getAddress(value) : undefined];
+  const value = config.addresses[name];
+  return [name, value ? getAddress(value) : undefined];
 })) as Record<Contract, ReturnType<typeof getAddress> | undefined>;
-export const invalidAddresses = contractNames.filter((name) => rawAddresses[name]?.trim() && !addresses[name]);
-export const isDemo = contractNames.every((name) => !rawAddresses[name]?.trim());
+export const invalidAddresses = contractNames.filter((name) => config.errors.includes(contractConfig[name][0]));
+export const isDemo = config.isDemo;
+export const onChainEnabled = !isDemo && config.errors.length === 0;
+export const validChain = !config.errors.includes('NEXT_PUBLIC_CHAIN_ID');
 export const demoLabel = 'Demonstração (dados fictícios)';
 
-const chainValue = process.env.NEXT_PUBLIC_CHAIN_ID?.trim() || '11155111';
-export const validChain = /^\d+$/.test(chainValue) && Number.isSafeInteger(Number(chainValue)) && Number(chainValue) > 0;
-const chainId = validChain ? Number(chainValue) : 11155111;
-function explorerBase() {
-  try {
-    const url = new URL(process.env.NEXT_PUBLIC_EXPLORER_URL ?? '');
-    if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash) {
-      return url.href.replace(/\/+$/, '');
-    }
-  } catch {
-    // Uma rede sem explorador configurado ainda permite consultar o hash.
-  }
-  return chainId === 11155111 ? 'https://sepolia.etherscan.io' : undefined;
-}
-const explorer = explorerBase();
-
 export const chain = defineChain({
-  id: chainId,
-  name: chainId === 11155111 ? 'Sepolia' : `Rede ${chainId}`,
+  id: sepoliaChainId,
+  name: 'Sepolia',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
   rpcUrls: { default: { http: [] } },
-  blockExplorers: explorer ? { default: { name: 'Etherscan', url: explorer } } : undefined,
+  blockExplorers: { default: { name: 'Etherscan', url: sepoliaExplorer } },
 });
 
 export function explorerLink(type: 'address' | 'tx', value: string) {
-  return explorer ? `${explorer}/${type}/${value}` : undefined;
+  return `${sepoliaExplorer}/${type}/${value}`;
 }
 
 export function assetAddress(asset: Asset) {

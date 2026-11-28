@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getAddress, type Address, type Hash } from 'viem';
-import { chain, isDemo, validChain } from '../config';
+import { chain, onChainEnabled } from '../config';
 import { clients, transact, type Call, type Clients, type Receipt } from '../lib/chain';
 import { explainFailure, type Explanation } from '../lib/explanations';
 
@@ -26,7 +26,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = () => setRevision((value) => value + 1);
 
   useEffect(() => {
-    if (isDemo || !window.ethereum) return;
+    if (!onChainEnabled || !window.ethereum) return;
     const provider = window.ethereum;
     const current = clients(provider);
     setConnection({ clients: current });
@@ -83,17 +83,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   async function switchNetwork() {
-    if (!connection || !validChain) return;
+    if (!connection || !onChainEnabled) return;
     try {
       await connection.clients.wallet.switchChain({ id: chain.id });
-      setConnection((value) => value && { ...value, network: chain.id });
       setMessage(undefined);
     } catch (error) {
       setMessage(explainFailure(error));
     }
   }
 
-  const ready = validChain && connection?.network === chain.id;
+  const ready = onChainEnabled && connection?.network === chain.id;
   return <SessionContext.Provider value={{
     account: connection?.account, network: connection?.network, available: !!connection,
     connected: ready && !!connection?.account, clients: ready ? connection?.clients : undefined,

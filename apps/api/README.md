@@ -31,3 +31,11 @@ Use texto com ponto decimal para preservar precisão. A entrada aceita até 24 d
 A API aceita os erros declarados em `contracts/src` com argumentos estáticos de endereço, inteiros sem sinal, enumerações e valores de 32 bytes. Os campos da falha são validados internamente. A resposta pública contém somente a mensagem de catálogo. Entradas inválidas retornam HTTP 422 com `detail.codigo` e `detail.mensagem`.
 
 O serviço funciona sem conexão de blockchain e oferece somente explicações e simulação fictícia da seção 6.1. A carteira e o contrato cuidam da assinatura e da execução. O cálculo usa o arredondamento do motor econômico. O mercado calcula seus próprios valores ao liquidar.
+
+## Publicação na Railway
+
+Crie um projeto e um serviço vazios. Deixe a fonte Git desconectada durante a configuração. Configure contexto na raiz do repositório, Dockerfile `apps/api/Dockerfile`, configuração `/apps/api/railway.json` e `CORS_ORIGINS` vazia. Se houver um cliente de navegador, use a lista de origens HTTP(S) na forma que o navegador serializa, com host minúsculo, sem porta padrão, barra, consulta ou fragmento.
+
+Publique manualmente o SHA autorizado com o Git desconectado. Se usar integração Git, desligue deploys por push e confirme o ajuste **antes** de conectar. Se o painel só oferecer o ajuste após conectar, proteja antes um branch dedicado, como `deploy/api`, e permita alterações apenas pelo fluxo de release com autorização explícita para cada SHA. Conecte somente esse branch, com autorização para o primeiro deploy. Se a proteção estiver indisponível, mantenha a fonte desconectada.
+
+O roteiro detalha a conferência do SHA, do contexto Docker e do smoke. [Infraestrutura pública T2](../../docs/reports/t2-infra-publica.md#railway-api)

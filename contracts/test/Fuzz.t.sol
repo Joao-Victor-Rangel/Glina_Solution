@@ -43,4 +43,31 @@ contract FuzzTest is GlinaBase {
             assertEq(share.balanceOf(to), toBefore, "revert alterou saldo");
         }
     }
+
+    /// transferFrom com operador, allowance aleatoria e endereco nulo entre os atores.
+    function testFuzz_CanTransferFromMatchesExecution(
+        uint8 fromSeed,
+        uint8 toSeed,
+        uint256 amount,
+        uint256 allowanceAmt,
+        uint32 elapsed
+    ) public {
+        address[5] memory pool = [alice, bob, carol, dave, address(0)];
+        address from = pool[fromSeed % 5];
+        address to = pool[toSeed % 5];
+        amount = bound(amount, 0, 1200);
+        allowanceAmt = bound(allowanceAmt, 0, 1300);
+        vm.warp(T0 + uint256(elapsed % (400 days)));
+        if (from != address(0)) {
+            vm.prank(from);
+            share.approve(spender, allowanceAmt);
+        }
+
+        (bool ok,) = share.canTransferFrom(spender, from, to, amount);
+        uint256 supplyBefore = share.totalSupply();
+        vm.prank(spender);
+        (bool success,) = address(share).call(abi.encodeCall(share.transferFrom, (from, to, amount)));
+        assertEq(success, ok, "canTransferFrom divergiu da execucao");
+        assertEq(share.totalSupply(), supplyBefore);
+    }
 }

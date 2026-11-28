@@ -34,8 +34,11 @@ abstract contract MarketBase is GlinaBase {
         _issueBrl(bob, BRL_BOB);
     }
 
-    /// @dev Unico ponto de deploy do BRL de teste. Se a emissao de moeda
-    ///      passar a exigir lastro (R10), adaptar aqui e em `_issueBrl`.
+    /// @dev Reserva atestada do BRL de teste: 1 bilhao de BRL em centavos.
+    uint256 internal constant BRL_RESERVE = 1_000_000_000_00;
+
+    /// @dev Unico ponto de deploy do BRL de teste. Desde R10 a emissao de
+    ///      moeda exige lastro: o BRL e ligado ao oraculo do cenario aqui.
     function _deployBrl() internal virtual returns (TokenizedCurrency t) {
         vm.prank(gestor);
         t = new TokenizedCurrency(
@@ -50,6 +53,7 @@ abstract contract MarketBase is GlinaBase {
                 lockupSeconds: 0
             })
         );
+        _connectReserve(t, BRL_RESERVE);
     }
 
     function _issueBrl(address to, uint256 amount) internal virtual {

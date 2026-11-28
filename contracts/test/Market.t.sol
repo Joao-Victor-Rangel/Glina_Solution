@@ -72,6 +72,9 @@ contract MarketTest is MarketBase {
     function _listHook() internal returns (HookCurrency h) {
         vm.startPrank(gestor);
         h = new HookCurrency(id, gestor, _hookPolicy());
+        vm.stopPrank(); // R10: emissao de moeda exige lastro atestado
+        _connectReserve(h, BRL_RESERVE);
+        vm.startPrank(gestor);
         h.issue(alice, 20_000);
         market.setAssetListed(h, true);
         vm.stopPrank();
@@ -234,6 +237,9 @@ contract MarketTest is MarketBase {
     function test_Atomic_LyingTokenRejected() public {
         vm.startPrank(gestor);
         LyingCurrency liar = new LyingCurrency(id, gestor, _hookPolicy());
+        vm.stopPrank(); // R10: emissao de moeda exige lastro atestado
+        _connectReserve(liar, BRL_RESERVE);
+        vm.startPrank(gestor);
         liar.issue(alice, 20_000);
         market.setAssetListed(liar, true);
         vm.stopPrank();

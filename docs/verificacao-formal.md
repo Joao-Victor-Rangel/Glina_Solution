@@ -1,5 +1,7 @@
 # Verificação do espaço financeiro
 
+> **Estado atual por propriedade:** [Matriz de evidências formais](../verification/matriz-evidencias.md). A matriz lista, para 17 propriedades, a localização no modelo Z3, a regra CVL, o teste Solidity, o código e o rótulo de cada ferramenta, com versão, comando e saída da rodada de 2026-11-28 (918 + 106 consultas Z3, 1030 testes pytest, 189 testes Hardhat nos perfis padrão e deep, mutantes contra Z3 e Solidity). Nenhuma regra CVL foi executada no Prover. [Estrutura indutiva do modelo](../verification/z3/estrutura-indutiva.md) · [Ordem preparada do Prover](../verification/certora/ordem-prover.md) · [Relatório T4](reports/t4-matriz-formal.md)
+
 A SPEC 10.2 distingue os resultados do modelo Z3, as amostras Solidity no Hardhat e os resultados da especificação CVL. Na rodada CVL-2, as 14 configurações passaram com status `compila-local`. A execução incluiu seis cenas e oito variantes com solc 0.8.28 e o typechecker do Certora CLI 8.20.3. As saídas históricas abaixo vêm das rodadas anteriores. A FIX-1 atualizou os modelos e repetiu a verificação local. [SPEC](../SPEC.md) · [Decisões e execução local da rodada CVL-2](reviews/round-cvl2.md) · [Correspondência modelo–código](../verification/z3/correspondencia.md)
 
 | Propriedade e SPEC | Z3 | Fuzz/invariante do Solidity | Certora | Evidência |
@@ -44,7 +46,7 @@ verification\.venv\Scripts\python verification/z3/propriedades.py
 verification\.venv\Scripts\python -m pytest verification/z3 --basetemp verification/.pytest-tmp
 ```
 
-Saída real, com trechos da [transcrição integral do solver](../verification/z3/resultado.txt).
+Saída real de uma rodada anterior à FIX-1, com trechos. A rodada de 2026-11-28 produziu `918 consultas: {'sat': 328, 'unsat': 590} | divergências: 0` e regravou a [transcrição integral do solver](../verification/z3/resultado.txt). Os controles de `controles.py` estão em [resultado-controles.txt](../verification/z3/resultado-controles.txt).
 
 ```text
 Z3 5.4.1 | timeout=10000 ms/consulta | random_seed=0

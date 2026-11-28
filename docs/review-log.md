@@ -23,4 +23,12 @@ Decisoes discutiveis levantadas pelo Codex:
 - Trava unica com maior prazo em emissoes sucessivas: **mantido** (conservador, documentado); lotes por emissao ficam como extensao.
 - Teto por endereco, nao por pessoa: **mantido**; hipotese operacional de uma carteira por investidor (SPEC 3.3).
 
-Resultado apos correcoes: `npx hardhat test solidity` → 41 passing (unitarios, 2 fuzz com 1000 execucoes cada, 6 invariantes com 64 sequencias de profundidade 50). Hardhat 3.23.0, solc 0.8.28, OpenZeppelin 5.6.1.
+Resultado apos correcoes (R01-1): `npx hardhat test solidity` → 41 passing (unitarios, 2 fuzz com 1000 execucoes cada, 6 invariantes com 64 sequencias de profundidade 50). Hardhat 3.23.0, solc 0.8.28, OpenZeppelin 5.6.1.
+
+## Rodada R10-1 — 28/11/2026
+
+- Implementacao: agente Claude (subagente) na branch `feat/r10-reserve`, commits `904e47f` e `b9cb7dd`. Integrado em `feat/r01-guards` por merge.
+- Revisao adversarial: Codex CLI 0.172.0, somente leitura. Detalhes: `docs/reviews/round-r10.md`, parecer `docs/reviews/codex-r10.md`.
+- Achados aceitos: marca de resgate futura aceita e depois liberava a reserva cheia (media); sequencia `uint64` maxima travava a moeda para sempre (media); `coverageOf` divergia da visao do token antes da primeira atestacao (baixa); lacunas de teste em vetores de 512 bits, campos assinados e ordem snapshot/resgate (baixa).
+- Mantidos e documentados: revogacao do atestador nao invalida assinaturas pendentes; atestacao retida pode ser publicada ate a proxima; eventos de incidente so na submissao; confianca concentrada no custodiante e no admin; frontrunning de atestacao de deficit no mesmo bloco.
+- Verificacao pelo Claude principal: `npx hardhat test solidity` rodado de novo no worktree e apos o merge → 79 passing.

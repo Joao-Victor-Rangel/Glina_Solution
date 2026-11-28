@@ -4,19 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { chain, demoLabel, invalidAddresses, isDemo, validChain } from '../config';
+import { routes } from '../routes';
 import { SessionProvider, useSession } from './session';
 import { ExplanationCard } from './ui';
-
-export const routes = [
-  { href: '/', label: 'Início', description: 'Conheça o projeto e escolha uma operação.' },
-  { href: '/carteira', label: 'Carteira', description: 'Consulte seus ativos e verifique uma transferência.' },
-  { href: '/mercado', label: 'Mercado', description: 'Compare valores e negocie moedas de teste.' },
-  { href: '/compliance', label: 'Compliance', description: 'Consulte as regras dos ativos e as permissões de gestão.' },
-  { href: '/lastro', label: 'Lastro', description: 'Veja as reservas atestadas e a situação da emissão.' },
-  { href: '/digital-twin', label: 'Digital Twin', description: 'Explore os efeitos simulados da negociação entre usuários.' },
-  { href: '/auditoria', label: 'Auditoria', description: 'Confira contratos, versões e evidências reproduzíveis.' },
-  { href: '/explicacoes', label: 'Explicações', description: 'Busque um motivo e descubra como agir.' },
-] as const;
 
 export function Connection() {
   const session = useSession();
@@ -56,24 +46,28 @@ function Frame({ children }: { children: ReactNode }) {
   const { account, network } = useSession();
   return <>
     <a className="skip" href="#conteudo">Pular para o conteúdo</a>
+    {isDemo && <aside className="environment"><div><strong>{demoLabel}</strong>
+      <span>Operações simuladas, sem envio à rede.</span></div></aside>}
     <header className="site-header">
       <div className="header-inner">
-        <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">G</span> Glina Nexus</Link>
-        <Link className="header-action" href="/carteira">Minha carteira <span aria-hidden="true">↗</span></Link>
+        <Link href="/" className="brand" aria-current={pathname === '/' ? 'page' : undefined}>
+          <span className="brand-mark" aria-hidden="true" />Glina<span className="brand-sub">Nexus</span></Link>
+        <nav aria-label="Menu principal" className="nav">
+          {routes.slice(1).map((route) => <Link key={route.href} href={route.href}
+            aria-current={pathname === route.href ? 'page' : undefined}>{route.label}</Link>)}
+        </nav>
       </div>
-      <nav aria-label="Menu principal" className="nav">
-        {routes.map((route) => <Link key={route.href} href={route.href}
-          aria-current={pathname === route.href ? 'page' : undefined}>{route.label}</Link>)}
-      </nav>
     </header>
     <main id="conteudo" tabIndex={-1} className="container">
-      {isDemo && <aside className="environment"><strong>{demoLabel}</strong><span>Operações simuladas, sem envio à rede.</span></aside>}
       {!isDemo && !validChain && <p className="notice">Identificador de rede inválido. Revise a configuração da aplicação.</p>}
       {!isDemo && invalidAddresses.length > 0 &&
         <p className="notice">Revise os endereços configurados para {invalidAddresses.join(', ')}.</p>}
       <div key={`${network ?? ''}:${account ?? ''}`}>{children}</div>
     </main>
-    <footer className="site-footer"><div><span>Glina Nexus</span><span>Protótipo com ativos de teste</span></div></footer>
+    <footer className="site-footer"><div>
+      <span><strong>Glina Nexus</strong> é um protótipo com ativos de teste, feito para o Hacklab Glina 2026.</span>
+      <a href="https://github.com/Joao-Victor-Rangel/Glina_Solution">Código no GitHub</a>
+    </div></footer>
   </>;
 }
 

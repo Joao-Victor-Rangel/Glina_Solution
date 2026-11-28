@@ -3,9 +3,9 @@ import { explorerLink } from '../config';
 import type { Explanation } from '../lib/explanations';
 import type { useTransaction } from './session';
 
-export function PageHeader({ section, title, children }: { section: string; title: string; children: ReactNode }) {
+// `section` fica na assinatura por compatibilidade; o novo visual não usa sobretítulo.
+export function PageHeader({ title, children }: { section: string; title: string; children: ReactNode }) {
   return <header className="page-heading">
-    <p className="eyebrow">{section}</p>
     <h1 id="page-title">{title}</h1>
     <p className="lede">{children}</p>
   </header>;

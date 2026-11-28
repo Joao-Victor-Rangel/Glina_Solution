@@ -19,7 +19,7 @@ import { comparison } from '../src/lib/market';
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
 const pages = [
-  ['Cotas e câmbio com regras claras', Home],
+  ['Toda transferência passa pelas regras do ativo', Home],
   ['Carteira', Wallet],
   ['Mercado', Market],
   ['Compliance', Compliance],

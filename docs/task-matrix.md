@@ -7,7 +7,7 @@ Status: `feito` so quando ha evidencia reproduzivel (comando + saida). `parcial`
 | R01 | Compliance no proprio ativo, 4 politicas | Teste positivo e negativo por politica, em transfer, transferFrom, emissao | — | feito (local) | `contracts/test/Policies.t.sol`; `npx hardhat test solidity` |
 | R02 | Transferencia direta autorizada | Hash de sucesso e de falha minerada em Sepolia | R01, deploy aprovado | pendente | — |
 | R03 | Mercado cambial: oferta, proposta, aceite, historico | Fluxo completo entre duas carteiras, liquidacao atomica | R01 | feito (local) | `contracts/src/SecondaryMarket.sol`; `test_SpecExample_HappyPath` (100 EUR a 5,85: comprador paga 590,85); revisao R03-1 |
-| R04 | Formacao de preco transparente | Memoria de calculo com spread, penalidade, desagio; exemplo 6.1 reproduzido | — | pendente | — |
+| R04 | Formacao de preco transparente | Memoria de calculo com spread, penalidade, desagio; exemplo 6.1 reproduzido | — | feito (local) | `economics/glina_econ/pricing.py`; `economics/tests/test_pricing.py` reproduz o exemplo 6.1; `economics\.venv\Scripts\python -m pytest` → 129 passed; revisao R04 |
 | R05 | Explicacoes em portugues e privacidade | Cada `Reason`/erro mapeado para texto + acao; nenhum dado civil on-chain | R01 | parcial (codigos prontos, falta UI) | enum `CompliantToken.Reason` |
 | R06 | Testes, fuzzing, invariantes | Relatorios reproduziveis com versao, sementes e numero de execucoes | R01 | parcial | fuzz 1000 runs; 4 invariantes 64x50 |
 | R07 | Administracao parametrizavel e segura | Gestor altera politica; usuario comum nao; limites e versao | R01 | parcial | `test_RevertWhen_NonAdminSetsPolicy`, `test_PolicyVersionIncrements` |

@@ -40,3 +40,11 @@ Resultado apos correcoes (R01-1): `npx hardhat test solidity` → 41 passing (un
 - Mantidos e documentados: tarifa vigente no aceite, limitada por `maxFee`; allowance compartilhada entre propostas; teto de 2% nominal (1 centavo minimo); `previewSettlement` cobre so as tres transferencias; ordens EIP-712 assinadas ficam como extensao.
 - Integracao com R10 (Claude principal): o BRL de teste e as moedas de teste do mercado passaram a ser ligados ao oraculo de lastro antes de emitir (`MarketBase._deployBrl`, `Market.t.sol`). Sem isso, 2 `setUp` e 3 testes falhavam com `ReserveNotConfigured`, que e o comportamento correto do R10.
 - Verificacao: 94 passing no worktree; apos merge e integracao → 132 passing.
+
+## Rodada R04 — 28/11/2026
+
+- Implementacao: agente Claude (subagente) na branch `feat/r04-pricing`; pacote Python `economics/glina_econ` (Decimal, Nash em forma fechada, casamento por LP/MILP). Integrado em `feat/r01-guards`. Detalhes: `docs/reviews/round-r04.md`, parecer `docs/reviews/codex-r04.md`.
+- Achados do Codex (10, todos aceitos): arredondamento do otimo de Nash quebrava o ganho estrito (alta) → liquidacao na malha de centavos; excedente total misturava contrafactuais (alta) → reservas efetivas B*/V*; LP gerava fluxos fora do MVP (alta) → saldo e teto por carteira, modo MVP inteiro; objetivo chamava sobra dos usuarios de excedente total (media); `taxa_min` negativa, pesos extremos, margem primaria negativa, memoria com preco truncado, aresta de excedente zero (media); testes fracos (baixa).
+- Divergencias para decisao humana: ganho estrito vs. `U_i >= d_i` da SPEC 6.3; duas convencoes de atribuicao do desagio (mesmo liquido, componentes diferentes).
+- Fica para R09: escolha da tarifa (`select_fee`) e simulador.
+- Verificacao pelo Claude principal: `economics\.venv\Scripts\python -m pytest` rodado de novo no worktree → 129 passed.

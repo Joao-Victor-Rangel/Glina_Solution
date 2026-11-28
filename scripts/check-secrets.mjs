@@ -32,6 +32,7 @@ const publicConstantFiles = new Set([
   "docs/verificacao-formal.md",
   "verification/certora/SecondaryMarket.spec",
   "verification/certora/SettlementScene.spec",
+  "scripts/check-secrets.mjs",
 ]);
 
 function publishedHash(file, line, value) {

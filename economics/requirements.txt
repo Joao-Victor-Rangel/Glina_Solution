@@ -1,0 +1,4 @@
+# Dependencias do nucleo economico (R04/R09). Versoes efetivamente instaladas no venv.
+numpy==2.5.5
+scipy==1.18.1
+pytest==9.2.0

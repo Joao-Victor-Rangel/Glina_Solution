@@ -25,3 +25,7 @@ IDENTITY.md
 HEARTBEAT.md
 TOOLS.md
 docs/codex-tasks/*.log
+.next/
+!.env.example
+*.tsbuildinfo
+docs/codex-tasks/*.log

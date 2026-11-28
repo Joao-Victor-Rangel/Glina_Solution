@@ -1,0 +1,33 @@
+# Tarefa de implementacao para o Codex: integracao de servicos, deploy em Sepolia (preparado, NAO executado) e CI/CD
+
+Voce e o IMPLEMENTADOR desta rodada. O Claude fara a revisao adversarial depois. Leia antes: `SPEC.md` (secoes 4, 4.2, 9, 10, 11, 13, 14), `docs/task-matrix.md`, `docs/review-log.md`, `contracts/` (fontes, testes, `hardhat.config.ts`, `package.json`), `apps/api/`, `economics/`.
+
+## Contexto dado pelo responsavel humano (servicos ja contratados)
+
+Alchemy (plano gratuito, RPC Sepolia); MetaMask na Sepolia (chain id 11155111) com 1,465 SepoliaETH; Railway (US$ 5 de credito) para API/banco; Vercel para o frontend; OpenAI API (US$ 10, recarga desligada) opcional para o agente; GitHub Actions (US$ 5 adicionais); Tenderly para simulacao e analise de transacoes; Certora com acesso pendente.
+
+## Regras inviolaveis
+
+- NAO faca deploy, NAO envie transacoes, NAO chame servicos pagos ou externos. Voce esta sem rede; mesmo assim, todo script que toca Sepolia, Railway, Vercel, Tenderly ou OpenAI deve exigir confirmacao explicita (flag `--confirm-sepolia` ou variavel `CONFIRM_DEPLOY=yes`) e ter modo de simulacao local que e o padrao.
+- Nenhuma credencial real. Chave privada do deployer via `@nomicfoundation/hardhat-keystore` (`npx hardhat keystore set SEPOLIA_PRIVATE_KEY`) e `configVariable`, nunca em arquivo. `.env` real fica ignorado.
+- Nao rode `git commit`/`git push`. Nao altere a logica de `contracts/src`, `economics/glina_econ` nem `apps/api/glina_api` (pode adicionar arquivos de configuracao/servidor/script). Nao altere nem enfraqueca testes existentes.
+- Os plugins ja estao instalados em `contracts/node_modules`: `@nomicfoundation/hardhat-viem`, `hardhat-ignition`, `hardhat-ignition-viem`, `hardhat-keystore`, `hardhat-verify`, `viem`. Nao adicione outros.
+- Nao invente resultados. Cole saidas reais.
+
+## O que construir
+
+1. `docs/integracao-servicos.md`: revisao do estado atual do repositorio (o que existe, o que falta por requisito R01-R11 e por item da Definicao de pronto da SPEC 14), arquitetura de implantacao (Sepolia via Alchemy; API FastAPI no Railway; frontend Next.js na Vercel em `apps/web`, que esta sendo construido em outra branch; CI no GitHub Actions; Tenderly para simulacao antes de enviar transacoes; OpenAI so para reformular explicacoes do catalogo, sem autoridade, com fallback deterministico; Certora quando liberado), fluxo de segredos (onde cada variavel mora: keystore local, GitHub Secrets, Railway, Vercel), estimativa de custo e limites de cada servico com o orcamento informado (sem inventar precos: onde nao souber, diga "verificar no painel"), plano em fases com o que exige autorizacao humana (cada deploy, cada transacao, cada gasto), e checklist de evidencias da R02 (hash de sucesso e hash de falha minerada, SPEC 4.2 item 6).
+2. `.env.example` na raiz com TODAS as variaveis usadas pelo projeto, agrupadas e comentadas, sem valores reais: RPC Sepolia (Alchemy), chain id, chave do deployer (comentario: usar keystore), Etherscan API key para verificacao, Tenderly (account, project, access key), enderecos dos contratos implantados, parametros iniciais (gestor, atestador, tesouraria, politicas), API (porta, CORS, DATABASE_URL opcional), OpenAI (chave, modelo, limite de gasto, flag de ativacao desligada por padrao), Vercel/Next (`NEXT_PUBLIC_*`), Railway. Garanta que `.gitignore` ignora `.env` e `.env.*` mas mantem `.env.example`.
+3. Hardhat: em `contracts/hardhat.config.ts` adicione os plugins e a rede `sepolia` (`type: "http"`, `chainType: "l1"`, `url: configVariable("SEPOLIA_RPC_URL")`, `accounts: [configVariable("SEPOLIA_PRIVATE_KEY")]`) e verificacao Etherscan por `configVariable`. Os 176 testes devem continuar passando.
+4. Modulo Ignition `contracts/ignition/modules/GlinaNexus.ts`: implanta `IdentityRegistry`, `RestrictedShare`, `TokenizedCurrency` (BRL e EUR ao menos), `ReserveOracle`, `SecondaryMarket`, conecta oraculo e politicas e concede papeis com SEPARACAO (admin, gestor/policy, emissor, resgatador, pausador, registrador, atestador) a partir de parametros em `contracts/ignition/parameters/sepolia.example.json` (sem enderecos reais). Rode o modulo na rede simulada em processo (`npx hardhat ignition deploy ignition/modules/GlinaNexus.ts` sem `--network`) e cole a saida.
+5. `contracts/scripts/smoke-sepolia.ts` (viem): roteiro de evidencias da R02 para depois do deploy autorizado: emitir credenciais ficticias, emitir cotas, transferencia valida (hash de sucesso), transferencia invalida enviada com gas fixo para gerar falha minerada (hash de falha), pre-validacao `canTransfer` antes; grava `deployments/sepolia-evidencias.json`. Padrao: roda contra a rede em processo; Sepolia so com `--confirm-sepolia`. Rode o modo local e cole a saida.
+6. `contracts/scripts/check-deploy.ts`: verificacoes pos-deploy so de leitura (papeis, politicas, oraculo, versoes, que o deployer nao ficou com papeis que nao devia) e teste local que a usa contra o deploy Ignition em processo.
+7. CI em `.github/workflows/`: `ci.yml` em push/PR (contratos: build + 176 testes; economics pytest; apps/api pytest; apps/web typecheck/test/build se `apps/web/package.json` existir; varredura de segredos com uma acao de terceiros fixada por SHA OU um script proprio com regex, sem enviar codigo a servicos externos), `nightly.yml` manual/agendado (fuzz ampliado, relatorio de gas, twin). Permissoes minimas (`contents: read`), cache de npm/pip, versoes fixadas (Node 24, Python 3.12), timeouts, sem segredos em PR de fork. Nenhum workflow faz deploy automatico; `deploy-sepolia.yml` so `workflow_dispatch` com environment protegido e aprovacao manual, documentado como opcional.
+8. Backend Railway: `apps/api/Dockerfile` (ou `railway.json` + `Procfile`), `apps/api/requirements.txt` fixado com as versoes instaladas em `apps/api/.venv` (leia com pip freeze apenas o que for usado), healthcheck `/health`, CORS por variavel, como o `glina_econ` entra na imagem. Frontend Vercel: `apps/web/vercel.json` minimo apenas se necessario e instrucoes no plano (root directory `apps/web`); nao crie `apps/web` se nao existir alem desse arquivo.
+9. `scripts/check-secrets.mjs` (Node puro) que varre arquivos rastreaveis procurando padroes de chave privada hex de 64, `sk-` OpenAI, chaves Alchemy em URL, etc.; usado no CI e rodavel local. Rode e cole a saida.
+
+## Entrega
+
+- Rode `npx hardhat test solidity` em `contracts/`, o deploy Ignition em processo, o smoke local e o check de segredos. Cole as saidas reais.
+- `docs/reviews/build-infra.md`: arquivos, decisoes, comandos e saidas, riscos, o que exige autorizacao humana e em que ordem.
+- Mensagem final: resumo e resultados.

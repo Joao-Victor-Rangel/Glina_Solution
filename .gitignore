@@ -6,6 +6,11 @@ out/
 cache/
 .env
 .env.*
+!.env.example
+/contracts/ignition/parameters/sepolia.local.json
+/contracts/deployments/local-evidencias.json
+/contracts/deployments/*-evidencias.json.*.tmp
+/contracts/deployments/sepolia-evidencias.json.lock
 __pycache__/
 .venv/
 .openclaw/
@@ -24,4 +29,5 @@ USER.md
 IDENTITY.md
 HEARTBEAT.md
 TOOLS.md
+docs/codex-tasks/*.log
 docs/codex-tasks/*.log

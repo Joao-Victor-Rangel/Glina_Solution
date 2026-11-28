@@ -37,7 +37,11 @@ rule credentialIssuance(env e, address wallet, uint8 group, uint64 expiry, addre
 }
 
 // SPEC 3.2/3.3/4.1 Autorização: revogação elimina os campos.
-rule credentialRevocation(env e, address wallet) {
+rule credentialRevocation(env e, address wallet, address other) {
+    require other != wallet;
+    bool otherActive = currentContract._credentials[other].active;
+    uint8 otherGroup = currentContract._credentials[other].eligibilityGroup;
+    uint64 otherExpiry = currentContract._credentials[other].expiresAt;
     require e.msg.value == 0;
     bool role = hasRole(REGISTRAR_ROLE(), e.msg.sender);
     revoke@withrevert(e, wallet);
@@ -47,7 +51,10 @@ rule credentialRevocation(env e, address wallet) {
     uint64 expiry;
     (verified, group, expiry) = credentialOf(e, wallet);
     assert success <=> role;
-    assert success => !verified && group == 0 && expiry == 0;
+    assert success => !verified && group == 0 && expiry == 0 && !currentContract._credentials[wallet].active;
+    assert currentContract._credentials[other].active == otherActive &&
+        currentContract._credentials[other].eligibilityGroup == otherGroup &&
+        currentContract._credentials[other].expiresAt == otherExpiry;
 }
 
 // SPEC 3.2/3.3/4.1 Validade depende do relógio, com fronteira exclusiva.
@@ -81,4 +88,15 @@ rule reachRevocation(env e, address wallet, uint8 group, uint64 expiry) {
     revoke@withrevert(e, wallet);
     bool success = !lastReverted;
     satisfy success && !isVerified(e, wallet);
+}
+
+
+invariant registrarDistinctFromRoot()
+    REGISTRAR_ROLE() != DEFAULT_ADMIN_ROLE();
+
+rule issuedCredentialRemainsValid(env issued, env checked, address wallet, uint8 group, uint64 expiry) {
+    require issued.msg.value == 0 && checked.msg.value == 0;
+    require issued.block.timestamp <= checked.block.timestamp && checked.block.timestamp < expiry;
+    issue(issued, wallet, group, expiry);
+    assert isVerified(checked, wallet);
 }

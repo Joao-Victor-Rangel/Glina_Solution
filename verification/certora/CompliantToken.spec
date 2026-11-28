@@ -34,10 +34,6 @@ ghost mapping(address => uint256) balanceBook {
     init_state axiom forall address wallet. balanceBook[wallet] == 0;
 }
 
-hook Sload uint256 actual _balances[KEY address wallet] {
-    require actual == balanceBook[wallet];
-}
-
 hook Sstore _balances[KEY address wallet] uint256 next (uint256 prior) {
     sumBalances = sumBalances + to_mathint(next) - to_mathint(prior);
     balanceBook[wallet] = next;
@@ -48,7 +44,7 @@ hook Sstore _totalSupply uint256 next (uint256 prior) {
     burned = burned + (prior > next ? to_mathint(prior) - to_mathint(next) : 0);
 }
 
-// SPEC 3.1/3.3 ConservaÃ§Ã£o.
+// SPEC 3.1/3.3 Conservação.
 invariant supplyEqualsAllBalances()
     to_mathint(totalSupply()) == sumBalances
     { preserved { requireInvariant supplyEqualsTrackedSum(); } }
@@ -58,21 +54,29 @@ invariant supplyEqualsAllBalances()
 invariant supplyEqualsTrackedSum()
     to_mathint(totalSupply()) == (usum address wallet. balanceBook[wallet]);
 
-// SPEC 3.1/3.3 ConservaÃ§Ã£o: onlyMovementRoutes, issueChecks e adminRedeem
-// vinculam os contadores de escritas SSTORE aos valores das operaÃ§Ãµes da API.
+// SPEC 3.1/3.3 Conservação: onlyMovementRoutes, issueChecks e adminRedeem
+// vinculam os contadores de escritas SSTORE aos valores das operações da API.
 invariant supplyEqualsNetIssuance()
     to_mathint(totalSupply()) == minted - burned;
 
-// SPEC 3.1/3.3 ConservaÃ§Ã£o: consequÃªncia local Ãºtil no passo indutivo.
+// SPEC 3.1/3.3 Conservação: consequência local útil no passo indutivo.
+invariant balanceHookMatchesStorage(address holder)
+    balanceBook[holder] == balanceOf(holder);
+
 invariant individualBalanceFitsSupply(address holder)
     balanceOf(holder) <= totalSupply()
-    { preserved { requireInvariant supplyEqualsTrackedSum(); } }
+    {
+        preserved {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(holder);
+        }
+    }
 
-// SPEC 3.1/3.3 GovernanÃ§a.
+// SPEC 3.1/3.3 Governança.
 invariant wellFormedPolicy()
     policy().allowedGroups != 0 && policy().lockupSeconds <= 63072000;
 
-// SPEC 3.1/3.2/3.3 CarÃªncia: trava efetiva. O prazo vencido Ã© tratado Ã  parte.
+// SPEC 3.1/3.2/3.3 Carência: trava efetiva. O prazo vencido é tratado à parte.
 invariant effectiveLockFitsBalance(env e, address holder)
     lockedBalanceOf(e, holder) <= balanceOf(holder);
 
@@ -82,11 +86,56 @@ definition groupAllowed(uint256 mask, uint8 group) returns bool =
 definition entryBounded(uint256 cap, uint256 balanceBefore, uint256 balanceAfter) returns bool =
     balanceAfter > balanceBefore => cap == 0 || balanceAfter <= cap;
 
+definition maxTokenUint() returns mathint = 115792089237316195423570985008687907853269984665640564039457584007913129639935;
+
+definition finiteDebit(uint256 previous, mathint debit) returns mathint =
+    to_mathint(previous) == maxTokenUint() ? maxTokenUint() : to_mathint(previous) - debit;
+
+// O endereço é validado pela consulta antes de _check. Dentro de _check,
+// a jurisdição do remetente precede qualquer verificação do destinatário.
+function commonReason(env e, address from, address to, uint256 amount) returns CompliantToken.Reason {
+    if (to == 0) { return CompliantToken.Reason.INVALID_ADDRESS; }
+    if (paused()) { return CompliantToken.Reason.PAUSED; }
+    CompliantToken.Policy config = policy();
+    if (from != 0) {
+        if (!registry.isVerified(e, from)) { return CompliantToken.Reason.SENDER_NOT_APPROVED; }
+        if (!groupAllowed(config.allowedGroups, registry.eligibilityGroupOf(from))) {
+            return CompliantToken.Reason.SENDER_JURISDICTION;
+        }
+    }
+    if (!registry.isVerified(e, to)) { return CompliantToken.Reason.RECIPIENT_NOT_APPROVED; }
+    if (!groupAllowed(config.allowedGroups, registry.eligibilityGroupOf(to))) {
+        return CompliantToken.Reason.RECIPIENT_JURISDICTION;
+    }
+    if (from != 0) {
+        uint256 balance = balanceOf(from);
+        uint256 raw;
+        uint64 until;
+        (raw, until) = lockOf(from);
+        mathint locked = until <= e.block.timestamp ? 0 : raw < balance ? to_mathint(raw) : to_mathint(balance);
+        if (amount > balance) { return CompliantToken.Reason.INSUFFICIENT_BALANCE; }
+        if (to_mathint(amount) + locked > balance) { return CompliantToken.Reason.LOCKUP_ACTIVE; }
+    } else {
+        if (amount == 0) { return CompliantToken.Reason.ZERO_ISSUE; }
+        if (to_mathint(totalSupply()) + amount > maxTokenUint()) { return CompliantToken.Reason.SUPPLY_LIMIT; }
+    }
+    if (config.maxBalance != 0 && from != to && amount != 0 &&
+        to_mathint(balanceOf(to)) + amount > config.maxBalance) {
+        return CompliantToken.Reason.CONCENTRATION_EXCEEDED;
+    }
+    return CompliantToken.Reason.OK;
+}
+
+function transferReason(env e, address from, address to, uint256 amount) returns CompliantToken.Reason {
+    if (from == 0) { return CompliantToken.Reason.INVALID_ADDRESS; }
+    return commonReason(e, from, to, amount);
+}
+
 definition issueDeadlineFits(uint256 time, uint64 duration) returns bool =
     duration == 0 || (to_mathint(time) % 18446744073709551616) + duration <= 18446744073709551615;
 
-// SPEC 3.3/3.4/4.1 AutorizaÃ§Ã£o, conservaÃ§Ã£o: universo de seletores do contrato
-// primÃ¡rio. As quatro regras tipadas abaixo definem exatamente os efeitos em
+// SPEC 3.3/3.4/4.1 Autorização, conservação: universo de seletores do contrato
+// primário. As quatro regras tipadas abaixo definem exatamente os efeitos em
 // todas as contas e as guardas para cada um dos quatro caminhos permitidos.
 rule onlyMovementRoutes(method f, env e, calldataarg args, address holder) {
     uint256 preBalance = balanceOf(holder);
@@ -112,8 +161,13 @@ rule onlyMovementRoutes(method f, env e, calldataarg args, address holder) {
     assert !isIssue && !isRedeem => totalSupply() == preSupply;
 }
 
-// SPEC 3.2/3.3/4.2 ConservaÃ§Ã£o, autorizaÃ§Ã£o, jurisdiÃ§Ã£o, carÃªncia e concentraÃ§Ã£o.
+// SPEC 3.2/3.3/4.2 Conservação, autorização, jurisdição, carência e concentração.
 rule transferChecks(env e, address to, uint256 amount, address holder) {
+    require e.msg.value == 0;
+    require e.msg.sender != 0;
+    uint256 raw;
+    uint64 until;
+    (raw, until) = lockOf(holder);
     address sender = e.msg.sender;
     requireInvariant supplyEqualsTrackedSum();
     requireInvariant individualBalanceFitsSupply(sender);
@@ -126,9 +180,11 @@ rule transferChecks(env e, address to, uint256 amount, address holder) {
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(sender)) &&
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(to));
     bool live = !paused();
+    CompliantToken.Reason expectedReason = transferReason(e, sender, to, amount);
     bool preview;
     CompliantToken.Reason reason;
     (preview, reason) = canTransfer(e, sender, to, amount);
+    assert reason == expectedReason && preview == (expectedReason == CompliantToken.Reason.OK);
     transfer@withrevert(e, to, amount);
     bool success = !lastReverted;
     uint256 postBalance = balanceOf(holder);
@@ -140,10 +196,19 @@ rule transferChecks(env e, address to, uint256 amount, address holder) {
         (success && holder == to ? to_mathint(amount) : 0) -
         (success && holder == sender ? to_mathint(amount) : 0);
     assert entryBounded(p.maxBalance, preBalance, postBalance);
+    uint256 postRaw;
+    uint64 postUntil;
+    (postRaw, postUntil) = lockOf(holder);
+    assert postRaw == raw && postUntil == until;
 }
 
 // SPEC 3.2/3.3/4.2: mesmas guardas para o operador delegado e allowance.
 rule delegatedChecks(env e, address from, address to, uint256 amount, address holder) {
+    require e.msg.value == 0;
+    require e.msg.sender != 0;
+    uint256 raw;
+    uint64 until;
+    (raw, until) = lockOf(holder);
     requireInvariant supplyEqualsTrackedSum();
     requireInvariant individualBalanceFitsSupply(from);
     requireInvariant individualBalanceFitsSupply(to);
@@ -156,9 +221,14 @@ rule delegatedChecks(env e, address from, address to, uint256 amount, address ho
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(from)) &&
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(to));
     bool live = !paused();
+    CompliantToken.Reason expectedReason = transferReason(e, from, to, amount);
+    if (expectedReason == CompliantToken.Reason.OK && amount > approved) {
+        expectedReason = CompliantToken.Reason.INSUFFICIENT_ALLOWANCE;
+    }
     bool preview;
     CompliantToken.Reason reason;
     (preview, reason) = canTransferFrom(e, e.msg.sender, from, to, amount);
+    assert reason == expectedReason && preview == (expectedReason == CompliantToken.Reason.OK);
     transferFrom@withrevert(e, from, to, amount);
     bool success = !lastReverted;
     uint256 postBalance = balanceOf(holder);
@@ -170,9 +240,13 @@ rule delegatedChecks(env e, address from, address to, uint256 amount, address ho
         (success && holder == to ? to_mathint(amount) : 0) -
         (success && holder == from ? to_mathint(amount) : 0);
     assert entryBounded(p.maxBalance, preBalance, postBalance);
+    uint256 postRaw;
+    uint64 postUntil;
+    (postRaw, postUntil) = lockOf(holder);
+    assert postRaw == raw && postUntil == until;
 }
 
-// SPEC 3.2/3.3/4.1 AutorizaÃ§Ã£o, jurisdiÃ§Ã£o, carÃªncia, concentraÃ§Ã£o e conservaÃ§Ã£o.
+// SPEC 3.2/3.3/4.1 Autorização, jurisdição, carência, concentração e conservação.
 rule issueChecks(env e, address to, uint256 amount, address holder) {
     requireInvariant individualBalanceFitsSupply(to);
     uint256 supply = totalSupply();
@@ -202,63 +276,74 @@ rule issueChecks(env e, address to, uint256 amount, address holder) {
             (preUntil > e.block.timestamp ? to_mathint(preLock) : 0) &&
         postUntil >= preUntil &&
         to_mathint(postUntil) >= (to_mathint(e.block.timestamp) % 18446744073709551616) + p.lockupSeconds;
+    mathint deadline = to_mathint(e.block.timestamp) + p.lockupSeconds;
+    assert success && p.lockupSeconds > 0 && deadline <= 18446744073709551615 =>
+        to_mathint(postUntil) == (deadline > preUntil ? deadline : to_mathint(preUntil));
     assert success && p.lockupSeconds == 0 => postLock == preLock && postUntil == preUntil;
 }
 
-// SPEC 3.2/3.3/4.2: consulta de emissÃ£o e execuÃ§Ã£o no mesmo bloco.
+// SPEC 3.2/3.3/4.2: consulta de emissão e execução no mesmo bloco.
 rule issuePreviewEquivalence(env e, address to, uint256 amount) {
     require issueDependencyInScope();
+    require e.msg.value == 0;
     requireInvariant individualBalanceFitsSupply(to);
     uint256 raw;
     uint64 deadline;
     (raw, deadline) = lockOf(to);
-    require deadline > e.block.timestamp => raw <= balanceOf(to);
+    requireInvariant activeRawLockPreserved(e, to);
     bool fits = issueDeadlineFits(e.block.timestamp, policy().lockupSeconds);
     bool issuer = hasRole(ISSUER_ROLE(), e.msg.sender);
     bool preview;
     CompliantToken.Reason reason;
     (preview, reason) = canIssue@withrevert(e, to, amount);
     bool readable = !lastReverted;
+    CompliantToken.Reason expected = commonReason(e, 0, to, amount);
+    if (expected == CompliantToken.Reason.OK) { expected = expectedIssueExtension(e, amount); }
+    assert readable && reason == expected && preview == (expected == CompliantToken.Reason.OK);
     issue@withrevert(e, to, amount);
     assert readable && preview && issuer && fits => !lastReverted;
     assert !readable || !preview || !issuer || !fits => lastReverted;
 }
 
-// SPEC 3.2/3.3/5: resgate Ã© a saÃ­da administrativa, inclusive em restriÃ§Ã£o.
+// SPEC 3.2/3.3/5: resgate é a saída administrativa, inclusive em restrição.
 rule adminRedeem(env e, address from, uint256 amount, address holder) {
     uint256 supply = totalSupply();
     uint256 seen = balanceOf(from);
     uint256 preBalance = balanceOf(holder);
     mathint preBurned = burned;
     bool role = hasRole(REDEEMER_ROLE(), e.msg.sender);
+    uint256 preRaw;
+    uint64 preDeadline;
+    (preRaw, preDeadline) = lockOf(from);
     redeem@withrevert(e, from, amount);
     bool success = !lastReverted;
     uint256 raw;
     uint64 deadline;
     (raw, deadline) = lockOf(from);
-    assert success => role && from != 0 && amount <= seen && raw <= balanceOf(from);
+    uint256 afterBalance = balanceOf(from);
+    assert success => role && from != 0 && amount <= seen;
+    assert deadline == preDeadline;
+    assert raw == (success && preRaw > afterBalance ? afterBalance : preRaw);
     assert to_mathint(totalSupply()) == to_mathint(supply) - (success ? to_mathint(amount) : 0);
     assert burned == preBurned + (success ? to_mathint(amount) : 0);
     assert to_mathint(balanceOf(holder)) == to_mathint(preBalance) -
         (success && holder == from ? to_mathint(amount) : 0);
 }
 
-// SPEC 3.1/3.2/3.3 CarÃªncia: uma trava nÃ£o volta a ficar ativa com o avanÃ§o
-// do relÃ³gio. O passo compara o mesmo timestamp em ambos os estados.
-rule activeRawLockPreserved(method f, env e, calldataarg args, address holder) {
-    requireInvariant supplyEqualsTrackedSum();
-    uint256 preLock;
-    uint64 preUntil;
-    (preLock, preUntil) = lockOf(holder);
-    require preUntil > e.block.timestamp => preLock <= balanceOf(holder);
-    f@withrevert(e, args);
-    uint256 postLock;
-    uint64 postUntil;
-    (postLock, postUntil) = lockOf(holder);
-    assert postUntil > e.block.timestamp => postLock <= balanceOf(holder);
+// SPEC 3.1/3.2/3.3 Carência: uma trava não volta a ficar ativa com o avanço
+// do relógio. O passo compara o mesmo timestamp em ambos os estados.
+invariant activeRawLockPreserved(env e, address holder)
+    rawLockFits(e, holder)
+    { preserved { requireInvariant supplyEqualsTrackedSum(); } }
+
+function rawLockFits(env e, address holder) returns bool {
+    uint256 raw;
+    uint64 until;
+    (raw, until) = lockOf(holder);
+    return until <= e.block.timestamp || raw <= balanceOf(holder);
 }
 
-// SPEC 3.1/3.2/3.3 GovernanÃ§a e concentraÃ§Ã£o: reduÃ§Ã£o sem confisco.
+// SPEC 3.1/3.2/3.3 Governança e concentração: redução sem confisco.
 rule policyGovernance(env e, CompliantToken.Policy next, address holder) {
     require e.msg.value == 0;
     uint32 version = policyVersion();
@@ -274,7 +359,7 @@ rule policyGovernance(env e, CompliantToken.Policy next, address holder) {
     assert balanceOf(holder) == seen && totalSupply() == supply;
 }
 
-// SPEC 3.3 GovernanÃ§a: ambas as direÃ§Ãµes da pausa exigem o papel.
+// SPEC 3.3 Governança: ambas as direções da pausa exigem o papel.
 rule pauseGovernance(env e, bool target) {
     require e.msg.value == 0;
     bool role = hasRole(PAUSER_ROLE(), e.msg.sender);
@@ -288,7 +373,7 @@ rule pauseGovernance(env e, bool target) {
     assert success => paused() == target;
 }
 
-// SPEC 3.3/10.2 ConservaÃ§Ã£o, autorizaÃ§Ã£o e escopo paramÃ©trico: movimento positivo.
+// SPEC 3.3/10.2 Conservação, autorização e escopo paramétrico: movimento positivo.
 rule reachTransfer(env e, address to, uint256 amount) {
     require to != e.msg.sender && amount > 0;
     requireInvariant individualBalanceFitsSupply(to);
@@ -297,7 +382,7 @@ rule reachTransfer(env e, address to, uint256 amount) {
     satisfy !lastReverted && balanceOf(to) > preBalance;
 }
 
-// SPEC 3.3/10.2 AutorizaÃ§Ã£o delegada: operador distinto, movimento positivo.
+// SPEC 3.3/10.2 Autorização delegada: operador distinto, movimento positivo.
 rule reachDelegatedTransfer(env e, address from, address to, uint256 amount) {
     require e.msg.sender != from && from != to && amount > 0;
     requireInvariant individualBalanceFitsSupply(to);
@@ -306,7 +391,7 @@ rule reachDelegatedTransfer(env e, address from, address to, uint256 amount) {
     satisfy !lastReverted && balanceOf(to) > preBalance;
 }
 
-// SPEC 3.2/3.3/10.2 EmissÃ£o, trava ativa, prÃ©via e conservaÃ§Ã£o.
+// SPEC 3.2/3.3/10.2 Emissão, trava ativa, prévia e conservação.
 rule reachLockedIssue(env e, address to, uint256 amount) {
     require issueDependencyInScope();
     requireInvariant individualBalanceFitsSupply(to);
@@ -327,7 +412,7 @@ rule reachLockedIssue(env e, address to, uint256 amount) {
     satisfy success && preview && lockedBalanceOf(e, to) > 0;
 }
 
-// SPEC 3.2/3.3/10.2 SaÃ­da de carteira revogada durante pausa.
+// SPEC 3.2/3.3/10.2 Saída de carteira revogada durante pausa.
 rule reachRestrictedRedeem(env e, address from, uint256 amount) {
     require paused() && !registry.isVerified(e, from) && amount > 0;
     uint256 preBalance = balanceOf(from);
@@ -349,11 +434,96 @@ rule reachReducedCap(env admin, env sender, CompliantToken.Policy next, address 
     satisfy lastReverted && balanceOf(to) > next.maxBalance;
 }
 
-// SPEC 3.3/10.2 GovernanÃ§a: transiÃ§Ãµes nos dois sentidos.
+// SPEC 3.3/10.2 Governança: transições nos dois sentidos.
 rule reachPauseAndResume(env e) {
     require !paused();
     pause(e);
     require paused();
     unpause@withrevert(e);
     satisfy !lastReverted && !paused();
+}
+invariant tokenRoleIdsDistinct()
+    DEFAULT_ADMIN_ROLE() != POLICY_ADMIN_ROLE() && DEFAULT_ADMIN_ROLE() != PAUSER_ROLE() &&
+    DEFAULT_ADMIN_ROLE() != ISSUER_ROLE() && DEFAULT_ADMIN_ROLE() != REDEEMER_ROLE() &&
+    POLICY_ADMIN_ROLE() != PAUSER_ROLE() && POLICY_ADMIN_ROLE() != ISSUER_ROLE() &&
+    POLICY_ADMIN_ROLE() != REDEEMER_ROLE() && PAUSER_ROLE() != ISSUER_ROLE() &&
+    PAUSER_ROLE() != REDEEMER_ROLE() && ISSUER_ROLE() != REDEEMER_ROLE();
+
+rule tokenGovernanceRoutes(method f, env e, calldataarg args) {
+    CompliantToken.Policy before = policy();
+    uint32 version = policyVersion();
+    bool wasPaused = paused();
+    bool policyAdmin = hasRole(POLICY_ADMIN_ROLE(), e.msg.sender);
+    bool pauser = hasRole(PAUSER_ROLE(), e.msg.sender);
+    f@withrevert(e, args);
+    bool success = !lastReverted;
+    CompliantToken.Policy after = policy();
+    assert before.maxBalance != after.maxBalance || before.allowedGroups != after.allowedGroups ||
+        before.lockupSeconds != after.lockupSeconds || version != policyVersion() =>
+        success && policyAdmin && f.selector == sig:setPolicy(CompliantToken.Policy).selector;
+    assert wasPaused != paused() => success && pauser &&
+        (f.selector == sig:pause().selector || f.selector == sig:unpause().selector);
+}
+
+rule approveWritesOnlyChosenAllowance(env e, address spender, uint256 amount, address owner, address operator) {
+    uint256 before = allowance(owner, operator);
+    bool result = approve@withrevert(e, spender, amount);
+    bool success = !lastReverted;
+    assert success <=> e.msg.value == 0 && e.msg.sender != 0 && spender != 0;
+    assert success => result;
+    assert allowance(owner, operator) ==
+        (success && owner == e.msg.sender && operator == spender ? amount : before);
+}
+
+rule delegatedAllowanceDebit(env e, address from, address to, uint256 amount, address owner, address operator) {
+    uint256 before = allowance(owner, operator);
+    transferFrom@withrevert(e, from, to, amount);
+    bool success = !lastReverted;
+    assert to_mathint(allowance(owner, operator)) ==
+        (success && owner == from && operator == e.msg.sender ? finiteDebit(before, to_mathint(amount)) : to_mathint(before));
+}
+
+// Consulta sem papel de emissor. A mesma transação é recusada pela execução.
+rule reachIssuePreviewWithoutRole(env e, env issuer, address to, uint256 amount) {
+    require issueDependencyInScope() && e.msg.value == 0 && issuer.msg.value == 0;
+    require e.block.timestamp == issuer.block.timestamp;
+    require !hasRole(ISSUER_ROLE(), e.msg.sender) && hasRole(ISSUER_ROLE(), issuer.msg.sender);
+    bool ok;
+    CompliantToken.Reason reason;
+    (ok, reason) = canIssue(e, to, amount);
+    storage initial = lastStorage;
+    issue@withrevert(issuer, to, amount) at initial;
+    bool allowed = !lastReverted;
+    issue@withrevert(e, to, amount) at initial;
+    assert lastReverted;
+    satisfy allowed && ok && reason == CompliantToken.Reason.OK && lastReverted;
+}
+
+// Acima de uint64, o cast pode truncar o relógio. Testemunha a restrição atual.
+rule reachTruncatedIssueDeadline(env e, address to, uint256 amount) {
+    require issueDependencyInScope();
+    require e.block.timestamp > 18446744073709551615 && policy().lockupSeconds > 0;
+    issue@withrevert(e, to, amount);
+    bool success = !lastReverted;
+    uint256 raw;
+    uint64 until;
+    (raw, until) = lockOf(to);
+    satisfy success && raw > 0 && until <= e.block.timestamp;
+}
+
+rule reachIsolatedPauseRole(env e) {
+    require hasRole(PAUSER_ROLE(), e.msg.sender) && !hasRole(DEFAULT_ADMIN_ROLE(), e.msg.sender) &&
+        !hasRole(ISSUER_ROLE(), e.msg.sender) && !hasRole(REDEEMER_ROLE(), e.msg.sender) &&
+        !hasRole(POLICY_ADMIN_ROLE(), e.msg.sender) && !paused();
+    pause@withrevert(e);
+    satisfy !lastReverted && paused();
+}
+
+rule reachIsolatedPolicyRole(env e, CompliantToken.Policy next) {
+    require e.msg.value == 0 && hasRole(POLICY_ADMIN_ROLE(), e.msg.sender) &&
+        !hasRole(DEFAULT_ADMIN_ROLE(), e.msg.sender) && !hasRole(PAUSER_ROLE(), e.msg.sender) &&
+        !hasRole(ISSUER_ROLE(), e.msg.sender) && !hasRole(REDEEMER_ROLE(), e.msg.sender);
+    uint32 before = policyVersion();
+    setPolicy@withrevert(e, next);
+    satisfy !lastReverted && policyVersion() != before;
 }

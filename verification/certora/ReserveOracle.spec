@@ -2,8 +2,11 @@ import "AccessControl.spec";
 
 using OracleReference as reference;
 using OracleReserveSubject as currency;
+using SupplyOnlySubject as supplyOnly;
 
 methods {
+    function supplyOnly.totalSupply() external returns (uint256) envfree;
+    function coverageOf(address) external returns (ReserveOracle.CoverageStatus);
     function reserveOf(address) external returns (ReserveOracle.Record) envfree;
     function ATTESTOR_ROLE() external returns (bytes32) envfree;
     function domainSeparator() external returns (bytes32);
@@ -59,12 +62,13 @@ rule unauthorizedAttestorCannotSubmit(env e, ReserveOracle.Attestation a, bytes 
 
 // SPEC 3.2/3.3/5 Lastro, replay, autorização: relayer é independente do signer.
 rule attestationChecks(env e, ReserveOracle.Attestation a, bytes signature, address other) {
-    require a.token == currency && other != a.token;
+    require (a.token == currency || a.token == supplyOnly) && other != a.token;
+    require e.msg.value == 0;
     ReserveOracle.Record pre = reserveOf(a.token);
     ReserveOracle.Record previousOther = reserveOf(other);
-    uint256 redeemed = currency.totalRedeemed();
-    uint256 supply = currency.totalSupply();
-    uint256 coverage = currency.minCoverageBps();
+    uint256 redeemed = a.token == currency ? currency.totalRedeemed() : 0;
+    uint256 supply = a.token == currency ? currency.totalSupply() : supplyOnly.totalSupply();
+    uint256 coverage = a.token == currency ? currency.minCoverageBps() : 10000;
     address signer = signerFor(hashAttestation(e, a), signature);
     bool allowed = signer != 0 && hasRole(ATTESTOR_ROLE(), signer);
     bool fresh = a.sequence > pre.sequence && to_mathint(a.sequence) <= to_mathint(pre.sequence) + 1000 &&
@@ -75,7 +79,9 @@ rule attestationChecks(env e, ReserveOracle.Attestation a, bytes signature, addr
     submit@withrevert(e, a, signature);
     bool success = !lastReverted;
     ReserveOracle.Record post = reserveOf(a.token);
-    assert success => allowed && fresh;
+    assert success <=> allowed && fresh;
+    mathint gap = to_mathint(a.sequence) - pre.sequence;
+    assert gap > 1000 => !success;
     mathint remaining = to_mathint(a.reserve) - (to_mathint(redeemed) - a.redeemedMark);
     mathint effective = remaining < 0 ? 0 : remaining;
     assert success => post.sequence == a.sequence && post.issuedAt == a.issuedAt &&
@@ -185,7 +191,8 @@ rule foreignSignatureCannotAuthorize(env e, uint256 foreignChain, ReserveOracle.
     bytes32 foreignDigest = expectedDigest(foreignChain, currentContract, a);
     address foreignSigner = signerFor(foreignDigest, signature);
     require foreignSigner != 0 && hasRole(ATTESTOR_ROLE(), foreignSigner);
-    require signerFor(expectedDigest(reference.chainId(e), currentContract, a), signature) == 0;
+    address localSigner = signerFor(expectedDigest(reference.chainId(e), currentContract, a), signature);
+    require localSigner == 0 || !hasRole(ATTESTOR_ROLE(), localSigner);
     submit@withrevert(e, a, signature);
     assert lastReverted;
 }
@@ -196,9 +203,79 @@ rule reachForeignSignature(env e, uint256 foreignChain, ReserveOracle.Attestatio
     bytes32 currentDigest = expectedDigest(reference.chainId(e), currentContract, a);
     address signer = signerFor(expectedDigest(foreignChain, currentContract, a), foreign);
     require signer != 0 && hasRole(ATTESTOR_ROLE(), signer);
-    require signerFor(currentDigest, foreign) == 0 && signerFor(currentDigest, local) == signer;
+    require e.msg.value == 0;
+    address localSigner = signerFor(currentDigest, foreign);
+    require localSigner == 0 || !hasRole(ATTESTOR_ROLE(), localSigner);
+    require signerFor(currentDigest, local) == signer;
     submit@withrevert(e, a, foreign);
     require lastReverted;
     submit@withrevert(e, a, local);
-    satisfy !lastReverted;
+    satisfy !lastReverted && localSigner == 0;
+    satisfy !lastReverted && localSigner != 0;
+}
+
+
+invariant attestorDistinctFromRoot()
+    ATTESTOR_ROLE() != DEFAULT_ADMIN_ROLE();
+
+definition oracleMaxUint() returns mathint =
+    115792089237316195423570985008687907853269984665640564039457584007913129639935;
+
+rule coverageViewMatchesSnapshot(env e, address token) {
+    require e.msg.value == 0 && (token == currency || token == supplyOnly);
+    ReserveOracle.Record r = reserveOf(token);
+    ReserveOracle.CoverageStatus s = coverageOf(e, token);
+    uint256 supply = token == currency ? currency.totalSupply() : supplyOnly.totalSupply();
+    uint256 k = token == currency ? currency.minCoverageBps() : 10000;
+    uint256 redeemed = token == currency ? currency.totalRedeemed() : r.redeemedMark;
+    mathint available = to_mathint(r.reserve) + r.redeemedMark - redeemed;
+    mathint effective = redeemed < r.redeemedMark || available < 0 ? 0 : available;
+    mathint required = (to_mathint(k) * supply + 9999) / 10000;
+    bool live = r.sequence != 0 && r.validUntil > e.block.timestamp;
+    assert s.attested == (r.sequence != 0) && s.valid == live &&
+        s.sequence == r.sequence && s.validUntil == r.validUntil && s.reserve == r.reserve;
+    assert s.effectiveReserve == effective && s.supply == supply && s.minCoverageBps == k;
+    assert s.required == (required > oracleMaxUint() ? oracleMaxUint() : required);
+    assert s.covered == (live && effective >= required);
+}
+
+rule reachExactSequenceGap(env e, ReserveOracle.Attestation atLimit, ReserveOracle.Attestation overLimit,
+    bytes validSignature, bytes otherSignature) {
+    require e.msg.value == 0 && (atLimit.token == currency || atLimit.token == supplyOnly);
+    require atLimit.token == overLimit.token && atLimit.reserve == overLimit.reserve &&
+        atLimit.redeemedMark == overLimit.redeemedMark && atLimit.issuedAt == overLimit.issuedAt &&
+        atLimit.validUntil == overLimit.validUntil;
+    uint64 sequence = reserveOf(atLimit.token).sequence;
+    require to_mathint(atLimit.sequence) == to_mathint(sequence) + 1000 &&
+        to_mathint(overLimit.sequence) == to_mathint(sequence) + 1001;
+    address signer = signerFor(hashAttestation(e, atLimit), validSignature);
+    require signer != 0 && hasRole(ATTESTOR_ROLE(), signer) &&
+        signerFor(hashAttestation(e, overLimit), otherSignature) == signer;
+    storage initial = lastStorage;
+    submit@withrevert(e, atLimit, validSignature) at initial;
+    bool atLimitAccepted = !lastReverted;
+    submit@withrevert(e, overLimit, otherSignature) at initial;
+    assert atLimitAccepted => lastReverted;
+    satisfy atLimitAccepted && lastReverted;
+}
+
+rule reachHealthyDeficitRestored(env e, ReserveOracle.Attestation healthy, ReserveOracle.Attestation deficit,
+    ReserveOracle.Attestation restored, bytes first, bytes second, bytes third) {
+    require e.msg.value == 0 && healthy.token == currency;
+    require healthy.token == deficit.token && deficit.token == restored.token;
+    submit(e, healthy, first);
+    require !reserveOf(healthy.token).deficit;
+    submit(e, deficit, second);
+    require reserveOf(healthy.token).deficit;
+    submit@withrevert(e, restored, third);
+    bool success = !lastReverted;
+    satisfy success && !reserveOf(healthy.token).deficit;
+}
+
+rule reachSupplyOnlyFallback(env e, ReserveOracle.Attestation a, bytes signature) {
+    require e.msg.value == 0 && a.token == supplyOnly && a.redeemedMark == 0;
+    submit@withrevert(e, a, signature);
+    bool success = !lastReverted;
+    ReserveOracle.CoverageStatus s = coverageOf(e, supplyOnly);
+    satisfy success && s.minCoverageBps == 10000 && s.effectiveReserve == a.reserve;
 }

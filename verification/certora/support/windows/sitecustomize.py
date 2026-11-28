@@ -38,6 +38,9 @@ PATCHES = {
     ),
     "Shared.certoraUtils": (
         ("split = cmd.split()", "split = shlex.split(cmd)"),
+        ("subprocess.run(jar_cmd, shell=False, universal_newlines=True, stderr=subprocess.PIPE, stdout=stdout_stream)",
+         "subprocess.run(jar_cmd[:1] + ['-Dstderr.encoding=UTF-8', '-Dsun.stderr.encoding=UTF-8'] "
+         "+ jar_cmd[1:], shell=False, encoding='utf-8', stderr=subprocess.PIPE, stdout=stdout_stream)"),
         ("        if is_windows():\n            build_dir = Path(\".\")\n", ""),
     ),
 }

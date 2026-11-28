@@ -42,3 +42,12 @@ contract OracleReserveSubject {
         totalRedeemed = redeemed;
     }
 }
+
+// Deliberately omits the two optional getters.
+contract SupplyOnlySubject {
+    uint256 public immutable totalSupply;
+
+    constructor(uint256 supply) {
+        totalSupply = supply;
+    }
+}

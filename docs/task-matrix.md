@@ -4,7 +4,7 @@ Status: `feito` so quando ha evidencia reproduzivel (comando + saida). `parcial`
 
 | ID | Entrega | Criterio de aceite | Depende de | Status | Evidencia |
 |---|---|---|---|---|---|
-| R01 | Compliance no proprio ativo, 4 politicas | Teste positivo e negativo por politica, em transfer, transferFrom, emissao | — | parcial (aguarda revisao Codex) | `contracts/test/Policies.t.sol`; `npx hardhat test solidity` |
+| R01 | Compliance no proprio ativo, 4 politicas | Teste positivo e negativo por politica, em transfer, transferFrom, emissao | — | feito (local) | `contracts/test/Policies.t.sol`; `npx hardhat test solidity` |
 | R02 | Transferencia direta autorizada | Hash de sucesso e de falha minerada em Sepolia | R01, deploy aprovado | pendente | — |
 | R03 | Mercado cambial: oferta, proposta, aceite, historico | Fluxo completo entre duas carteiras, liquidacao atomica | R01 | pendente | — |
 | R04 | Formacao de preco transparente | Memoria de calculo com spread, penalidade, desagio; exemplo 6.1 reproduzido | — | pendente | — |
@@ -13,7 +13,7 @@ Status: `feito` so quando ha evidencia reproduzivel (comando + saida). `parcial`
 | R07 | Administracao parametrizavel e segura | Gestor altera politica; usuario comum nao; limites e versao | R01 | parcial | `test_RevertWhen_NonAdminSetsPolicy`, `test_PolicyVersionIncrements` |
 | R08 | Eficiencia de gas | Relatorio por operacao com baseline | R01, R03 | pendente | — |
 | R09 | Simulacao economica e novos clientes | Cenarios A/B/C pareados, sensibilidade, CSV bruto | R04 | pendente | — |
-| R10 | Lastro, atestacoes, bloqueio de emissao | Emissao falha apos deficit ou atestacao vencida | R01 (hook `_beforeIssue`) | pendente | — |
+| R10 | Lastro, atestacoes, bloqueio de emissao | Emissao falha apos deficit ou atestacao vencida | R01 (hook `_beforeIssue`) | feito (local) | `contracts/test/Reserve.t.sol`; exemplo SPEC 5 (5000,00 passa, 5000,01 falha); revisao R10-1 |
 | R11 | Entrega publica e documentacao | Link, README, licencas, limitacoes, video | todos | pendente | — |
 
 ## Ordem de trabalho (SPEC secao 11)

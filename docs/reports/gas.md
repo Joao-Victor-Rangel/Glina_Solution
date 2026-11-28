@@ -1,6 +1,6 @@
 # R08 — Eficiência de gas
 
-- Commit base do checkout, obtido por `git rev-parse HEAD` em tempo de execução: `290ddae0037c64dd7263bd64f93c06889adc5ac8`. Os benchmarks são executados sobre os arquivos presentes no checkout.
+- Commit base do checkout, obtido por `git rev-parse HEAD` em tempo de execução: `4ef65d1451611535829b5b8cd2f837bfb1a8f41c`. Os benchmarks são executados sobre os arquivos presentes no checkout.
 - Hardhat 3.23.0, OpenZeppelin Contracts 5.6.1, Node v24.18.0.
 - Solc 0.8.28+commit.7893614a, otimizador ativo, `runs = 200`, alvo EVM `cancun`. Configuração lida dos artefatos do benchmark.
 - Reprodução em `contracts/` com `npx hardhat test solidity` e `npm run gas`. O script roda a suíte inteira pelo CLI local do Hardhat e requer o compilador no cache. A saída integral dessa execução está abaixo.
@@ -88,8 +88,7 @@ Esta rodada mede o código de produção em sua forma atual. Um próximo experim
 
 ```text
 $ node node_modules/hardhat/dist/src/cli.js test solidity
-
-Compiled 6 Solidity files with solc 0.8.28 (evm target: cancun)
+No contracts to compile
 
 Running Solidity tests
 
@@ -114,62 +113,12 @@ R08 market.threeTransferFrom.empty.oz 107379
 R08 market.acceptProposal.empty 295358
     ✔ test_Gas_AcceptProposal()
 
-  test/Gas.t.sol:GasOrdersTest
-R08 market.submitProposal.next 195402
-    ✔ test_Gas_SubmitNextProposal()
-R08 market.submitProposal.first 212502
-    ✔ test_Gas_SubmitFirstProposal()
-R08 market.postOffer.next 96018
-    ✔ test_Gas_PostNextOffer()
-R08 market.postOffer.first 113118
-    ✔ test_Gas_PostFirstOffer()
-
   test/Gas.t.sol:GasSettlementFundedTest
 R08 market.threeTransferFrom.funded 134440
 R08 market.threeTransferFrom.funded.oz 56079
     ✔ test_Gas_ThreeTransferFrom()
 R08 market.acceptProposal.funded 244058
     ✔ test_Gas_AcceptProposal()
-
-  test/Gas.t.sol:GasCurrencyTest
-R08 currency.transfer.funded 45774
-R08 currency.transfer.funded.oz 15842
-    ✔ test_Gas_TransferFunded()
-R08 currency.transferFrom.funded 60358
-R08 currency.transferFrom.funded.oz 21503
-    ✔ test_Gas_TransferFromFunded()
-R08 currency.transferFrom.empty 77458
-R08 currency.transferFrom.empty.oz 38603
-    ✔ test_Gas_TransferFromEmpty()
-R08 currency.transfer.empty 62874
-R08 currency.transfer.empty.oz 32942
-    ✔ test_Gas_TransferEmpty()
-R08 currency.setPolicy.update 28142
-    ✔ test_Gas_SetPolicy()
-R08 currency.redeem.partial 47451
-R08 currency.redeem.partial.oz 15556
-    ✔ test_Gas_RedeemPartial()
-R08 currency.redeem.full 47451
-R08 currency.redeem.full.oz 15556
-    ✔ test_Gas_RedeemFull()
-R08 currency.issue.funded 66887
-R08 currency.issue.funded.oz 15453
-    ✔ test_Gas_IssueFunded()
-R08 currency.issue.empty 121147
-R08 currency.issue.empty.oz 32553
-    ✔ test_Gas_IssueEmpty()
-R08 currency.canTransfer.funded 37546
-    ✔ test_Gas_CanTransferFunded()
-R08 currency.canTransferFrom.funded 48828
-    ✔ test_Gas_CanTransferFromFunded()
-R08 currency.canTransferFrom.empty 48828
-    ✔ test_Gas_CanTransferFromEmpty()
-R08 currency.canTransfer.empty 37546
-    ✔ test_Gas_CanTransferEmpty()
-R08 currency.canIssue.funded 44471
-    ✔ test_Gas_CanIssueFunded()
-R08 currency.canIssue.empty 44471
-    ✔ test_Gas_CanIssueEmpty()
 
   test/Gas.t.sol:GasShareTest
 R08 share.transfer.funded 45775
@@ -211,6 +160,46 @@ R08 share.canIssue.funded 26055
 R08 share.canIssue.empty 26055
     ✔ test_Gas_CanIssueEmpty()
 
+  test/Gas.t.sol:GasCurrencyTest
+R08 currency.transfer.funded 45774
+R08 currency.transfer.funded.oz 15842
+    ✔ test_Gas_TransferFunded()
+R08 currency.transferFrom.funded 60358
+R08 currency.transferFrom.funded.oz 21503
+    ✔ test_Gas_TransferFromFunded()
+R08 currency.transferFrom.empty 77458
+R08 currency.transferFrom.empty.oz 38603
+    ✔ test_Gas_TransferFromEmpty()
+R08 currency.transfer.empty 62874
+R08 currency.transfer.empty.oz 32942
+    ✔ test_Gas_TransferEmpty()
+R08 currency.setPolicy.update 28142
+    ✔ test_Gas_SetPolicy()
+R08 currency.redeem.partial 47451
+R08 currency.redeem.partial.oz 15556
+    ✔ test_Gas_RedeemPartial()
+R08 currency.redeem.full 47451
+R08 currency.redeem.full.oz 15556
+    ✔ test_Gas_RedeemFull()
+R08 currency.issue.funded 66887
+R08 currency.issue.funded.oz 15453
+    ✔ test_Gas_IssueFunded()
+R08 currency.issue.empty 121147
+R08 currency.issue.empty.oz 32553
+    ✔ test_Gas_IssueEmpty()
+R08 currency.canTransfer.funded 37546
+    ✔ test_Gas_CanTransferFunded()
+R08 currency.canTransferFrom.funded 48828
+    ✔ test_Gas_CanTransferFromFunded()
+R08 currency.canTransferFrom.empty 48828
+    ✔ test_Gas_CanTransferFromEmpty()
+R08 currency.canTransfer.empty 37546
+    ✔ test_Gas_CanTransferEmpty()
+R08 currency.canIssue.funded 44471
+    ✔ test_Gas_CanIssueFunded()
+R08 currency.canIssue.empty 44471
+    ✔ test_Gas_CanIssueEmpty()
+
   test/Fix1.t.sol:Fix1Test
     ✔ test_SubmitRejectsTreasuryChangedSinceQuote()
     ✔ test_SubmitRejectsStaleVersionForEitherToken()
@@ -219,9 +208,6 @@ R08 share.canIssue.empty 26055
     ✔ test_MarketRequiresExclusionAndZeroInitialBalances()
     ✔ test_MarketCannotBeCredentialedOrReceiveProjectTokens()
     ✔ test_ExcludedMarketRetainsAllowanceAndAdminHandover()
-
-  test/Reserve.t.sol:ReserveFuzzTest
-    ✔ testFuzz_IssuanceRespectsCoverage(uint256,uint256,uint256,uint256,uint256,uint256,uint32) (runs: 1000)
 
   test/Policies.t.sol:PoliciesTest
     ✔ test_ValidTransfer_AfterLockup()
@@ -257,6 +243,47 @@ R08 share.canIssue.empty 26055
     ✔ test_Currency_AcceptsBothGroups()
     ✔ test_CapComparison_ExactAndAbove()
     ✔ test_CanTransferFrom_AllowanceExactAndInfinite()
+
+  test/Fuzz.t.sol:FuzzTest
+    ✔ testFuzz_CanTransferMatchesExecution(uint8,uint8,uint256,uint32) (runs: 1000)
+    ✔ testFuzz_CanTransferFromMatchesExecution(uint8,uint8,uint256,uint256,uint32) (runs: 1000)
+
+  test/MarketInvariant.t.sol:MarketInvariantTest
+Bound result 10000
+Bound result 585
+Bound result 1
+Bound result 0
+Bound result 1
+Bound result 1
+Bound result 1
+    ✔ test_HandlerSettlesAndBlocksReplay()
+    ✔ invariant_SettlementDeltasMatchModel() (runs: 64)
+    ✔ invariant_NoDoubleSettlement() (runs: 64)
+    ✔ invariant_MarketHoldsNothing() (runs: 64)
+    ✔ invariant_ExecutedMatchesModel() (runs: 64)
+    ✔ invariant_Conservation() (runs: 64)
+
+  test/Gas.t.sol:GasOrdersTest
+R08 market.submitProposal.next 195402
+    ✔ test_Gas_SubmitNextProposal()
+R08 market.submitProposal.first 212502
+    ✔ test_Gas_SubmitFirstProposal()
+R08 market.postOffer.next 96018
+    ✔ test_Gas_PostNextOffer()
+R08 market.postOffer.first 113118
+    ✔ test_Gas_PostFirstOffer()
+
+  test/Reserve.t.sol:ReserveFuzzTest
+    ✔ testFuzz_IssuanceRespectsCoverage(uint256,uint256,uint256,uint256,uint256,uint256,uint32) (runs: 1000)
+
+  test/Reserve.t.sol:ReserveInvariantTest
+    ✔ test_HandlerReachesAllOutcomes()
+    ✔ invariant_SupplyMatchesModel() (runs: 64)
+    ✔ invariant_OracleAndTokenAgree() (runs: 64)
+    ✔ invariant_NoWrongRejection() (runs: 64)
+    ✔ invariant_NoUncoveredIssuance() (runs: 64)
+    ✔ invariant_MultiWalletConservation() (runs: 64)
+    ✔ invariant_IssuanceAlwaysCovered() (runs: 64)
 
   test/Reserve.t.sol:ReserveTest
     ✔ test_ZeroReserveAccepted()
@@ -299,6 +326,9 @@ R08 share.canIssue.empty 26055
     ✔ invariant_Conservation() (runs: 64)
     ✔ invariant_Concentration() (runs: 64)
     ✔ invariant_ActiveRawLockFitsBalance() (runs: 64)
+
+  test/SettlementRollback.t.sol:SettlementRollbackTest
+    ✔ testFuzz_RollbackAfterPaymentTokenFailure(uint128,uint128,bool) (runs: 1000)
 
   test/Market.t.sol:MarketTest
     ✔ test_UnknownIds()
@@ -351,37 +381,6 @@ R08 share.canIssue.empty 26055
     ✔ testFuzz_SettlementConservesBothTokens(uint128,uint128,uint16) (runs: 1000)
     ✔ testFuzz_SettledOfferNeverSettlesAgain(uint8,bytes32,uint8,uint32) (runs: 1000)
     ✔ testFuzz_PreviewMatchesExecution(uint256,uint256,uint256,uint8,uint256) (runs: 1000)
-
-  test/SettlementRollback.t.sol:SettlementRollbackTest
-    ✔ testFuzz_RollbackAfterPaymentTokenFailure(uint128,uint128,bool) (runs: 1000)
-
-  test/MarketInvariant.t.sol:MarketInvariantTest
-Bound result 10000
-Bound result 585
-Bound result 1
-Bound result 0
-Bound result 1
-Bound result 1
-Bound result 1
-    ✔ test_HandlerSettlesAndBlocksReplay()
-    ✔ invariant_SettlementDeltasMatchModel() (runs: 64)
-    ✔ invariant_NoDoubleSettlement() (runs: 64)
-    ✔ invariant_MarketHoldsNothing() (runs: 64)
-    ✔ invariant_ExecutedMatchesModel() (runs: 64)
-    ✔ invariant_Conservation() (runs: 64)
-
-  test/Fuzz.t.sol:FuzzTest
-    ✔ testFuzz_CanTransferMatchesExecution(uint8,uint8,uint256,uint32) (runs: 1000)
-    ✔ testFuzz_CanTransferFromMatchesExecution(uint8,uint8,uint256,uint256,uint32) (runs: 1000)
-
-  test/Reserve.t.sol:ReserveInvariantTest
-    ✔ test_HandlerReachesAllOutcomes()
-    ✔ invariant_SupplyMatchesModel() (runs: 64)
-    ✔ invariant_OracleAndTokenAgree() (runs: 64)
-    ✔ invariant_NoWrongRejection() (runs: 64)
-    ✔ invariant_NoUncoveredIssuance() (runs: 64)
-    ✔ invariant_MultiWalletConservation() (runs: 64)
-    ✔ invariant_IssuanceAlwaysCovered() (runs: 64)
 
 
   189 passing

@@ -35,6 +35,18 @@ PATCHES = {
          "spec_file_to_orig_imports[spec_file.as_posix()]"),
         ("str(Path(k).relative_to(Path().resolve()))",
          "Path(k).relative_to(Path().resolve()).as_posix()"),
+        # The cloud Prover runs on Linux and opens these keys verbatim inside .certora_sources.
+        ("                    return res\n                else:\n                    return path",
+         "                    return Path(res).as_posix()\n                else:\n                    return path"),
+    ),
+    # Source paths the Linux Prover opens for reports and traces. Type ids (canonicalId) stay as compiled.
+    "CertoraProver.certoraBuildDataClasses": (
+        ('"original_file": Util.find_filename_in(Util.get_certora_sources_dir(), self.original_file) or self.original_file,',
+         '"original_file": Util.as_posix(Util.find_filename_in(Util.get_certora_sources_dir(), self.original_file) or self.original_file),'),
+        ('"file": self.report_source_file,',
+         '"file": self.report_source_file and Util.as_posix(self.report_source_file),'),
+        ('"srclist": self.report_srclist,',
+         '"srclist": {k: Util.as_posix(v) for k, v in self.report_srclist.items()},'),
     ),
     "Shared.certoraUtils": (
         ("split = cmd.split()", "split = shlex.split(cmd)"),

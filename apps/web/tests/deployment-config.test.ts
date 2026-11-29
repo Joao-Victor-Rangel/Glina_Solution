@@ -53,6 +53,20 @@ describe('Configuração pública antes da compilação', () => {
     expect(validatePublicConfig({ NEXT_PUBLIC_EXPLORER_URL: 'https://sepolia.etherscan.io/' }, manifest).errors).toEqual([]);
   });
 
+  it('aceita a origem https da API e recusa caminho, credenciais, consulta ou http remoto', () => {
+    expect(validatePublicConfig({ ...env, NEXT_PUBLIC_API_URL: 'https://api.exemplo.app/' }, manifest))
+      .toMatchObject({ errors: [], apiUrl: 'https://api.exemplo.app' });
+    expect(validatePublicConfig({ NEXT_PUBLIC_API_URL: 'http://localhost:8000' }, manifest).apiUrl)
+      .toBe('http://localhost:8000');
+    for (const value of ['http://api.exemplo.app', 'https://api.exemplo.app/v1', 'https://u:p@api.exemplo.app',
+      'https://api.exemplo.app/?x=1', 'https://api.exemplo.app/#a', 'javascript:alert(1)', 'api.exemplo.app']) {
+      const result = validatePublicConfig({ ...env, NEXT_PUBLIC_API_URL: value }, manifest);
+      expect(result.errors).toEqual(['NEXT_PUBLIC_API_URL']);
+      expect(result.apiUrl).toBeUndefined();
+      expect(result.addresses).toEqual({});
+    }
+  });
+
   it('aceita só os nomes exatos das variáveis de sistema da Vercel', () => {
     expect(validatePublicConfig({
       NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG: '{}', NEXT_PUBLIC_VERCEL_ENV: 'preview',

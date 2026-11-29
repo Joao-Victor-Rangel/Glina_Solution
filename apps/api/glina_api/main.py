@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Strict
 from pydantic_core import PydanticCustomError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import agente
+from .cadeia import Cadeia, FalhaCadeia
 from .explicacoes import (
     ERROS,
     MAX_RETORNO_HEX,
@@ -105,6 +107,11 @@ class CotacaoEntrada(Entrada):
         return CanalDireto.de_spreads(self.x, self.s_b, self.s_v, self.delta)
 
 
+class PedidoAgente(Entrada):
+    objetivo: Annotated[StrictStr, Field(min_length=3, max_length=agente.MAX_OBJETIVO)]
+    carteira: Annotated[StrictStr, Field(pattern=r"^0x[0-9a-fA-F]{40}$")] | None = None
+
+
 class LinhaCotacao(BaseModel):
     chave: str
     descricao: str
@@ -152,7 +159,8 @@ async def entrada_invalida(_pedido: Request, erro: EntradaInvalida) -> JSONRespo
     return _falha(erro.codigo, str(erro))
 
 
-_CAMPOS = PedidoExplicacao.model_fields.keys() | CotacaoEntrada.model_fields.keys() | {"exemplo"}
+_CAMPOS = (PedidoExplicacao.model_fields.keys() | CotacaoEntrada.model_fields.keys()
+           | PedidoAgente.model_fields.keys() | {"exemplo"})
 _ERROS_DE_MODELO = {"consulta_unica", "exemplo_verdadeiro", "precos_fora_da_referencia", "forma_do_canal"}
 _MENSAGENS_DE_CAMPO = {
     "missing": "Campo obrigatório",
@@ -187,6 +195,8 @@ async def esquema_invalido(pedido: Request, erro: RequestValidationError) -> JSO
             mensagens.append("Há campos que não são aceitos nesta consulta.")
         elif tipo in _ERROS_DE_MODELO:
             mensagens.append(detalhe["msg"])
+        elif campo == "carteira" and tipo == "string_pattern_mismatch":
+            mensagens.append("Informe a carteira como endereço 0x com 40 dígitos hexadecimais.")
         elif campo:
             mensagem = _MENSAGENS_DE_CAMPO.get(tipo, "Confira o tipo do valor")
             mensagens.append(f"{mensagem} no campo {campo}.")
@@ -239,6 +249,55 @@ def cotacao(pedido: CotacaoExemplo | CotacaoEntrada) -> dict:
         raise EntradaInvalida(
             "ENTRADA_INVALIDA", "Não foi possível calcular a cotação. Confira os valores informados."
         ) from erro
+
+
+_estado_agente: dict = {}
+
+
+def obter_cadeia() -> Cadeia:
+    if "cadeia" not in _estado_agente:
+        _estado_agente["cadeia"] = Cadeia()
+    return _estado_agente["cadeia"]
+
+
+def obter_modelo():
+    if "modelo" not in _estado_agente:
+        _estado_agente["modelo"] = agente.ModeloOpenAI.do_ambiente()
+    return _estado_agente["modelo"]
+
+
+def obter_limites() -> agente.Limites:
+    if "limites" not in _estado_agente:
+        _estado_agente["limites"] = agente.Limites.do_ambiente()
+    return _estado_agente["limites"]
+
+
+def _cliente(pedido: Request) -> str:
+    # A borda da Railway acrescenta o IP real ao fim do X-Forwarded-For; valores anteriores
+    # podem ter vindo do próprio cliente.
+    encaminhado = pedido.headers.get("x-forwarded-for", "")
+    if encaminhado.strip():
+        return encaminhado.split(",")[-1].strip()[:64]
+    return pedido.client.host if pedido.client else "desconhecido"
+
+
+@app.post("/agente/proposta", responses=_RESPOSTAS_DE_CONSULTA)
+def agente_proposta(entrada: PedidoAgente, pedido: Request):
+    limites = obter_limites()
+    recusa = limites.admitir(_cliente(pedido))
+    if recusa:
+        return _falha("LIMITE_DE_USO", recusa, 429, {"Retry-After": "60"})
+    try:
+        return agente.propor(entrada.objetivo, entrada.carteira, obter_cadeia(), obter_modelo(), limites)
+    except FalhaCadeia:
+        return _falha("REDE_INDISPONIVEL", "Não foi possível ler a Sepolia agora. Tente de novo.", 503)
+
+
+@app.get("/agente/status")
+def agente_status() -> dict:
+    limites = obter_limites()
+    return {"ia_configurada": obter_modelo() is not None, "com_orcamento": limites.tem_orcamento(),
+            "ferramentas": list(agente.FERRAMENTAS_LEITURA), "aviso": agente.AVISO}
 
 
 @app.get("/policies/catalogo")

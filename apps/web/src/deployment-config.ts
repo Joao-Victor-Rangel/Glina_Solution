@@ -25,6 +25,18 @@ const vercelSystemVariables = new Set<string>(['ENV', 'URL', 'BRANCH_URL', 'PROJ
   'GIT_REPO_ID', 'GIT_COMMIT_REF', 'GIT_COMMIT_SHA', 'GIT_COMMIT_MESSAGE', 'GIT_COMMIT_AUTHOR_LOGIN',
   'GIT_COMMIT_AUTHOR_NAME', 'GIT_PREVIOUS_SHA', 'GIT_PULL_REQUEST_ID'].map((name) => `NEXT_PUBLIC_VERCEL_${name}`));
 
+/** Origem pública da API (ex.: https://api.exemplo.app). `undefined` quando vazia, `null` quando inválida. */
+export function apiOrigin(value: string | undefined): string | null | undefined {
+  const text = value?.trim();
+  if (!text) return undefined;
+  let url: URL;
+  try { url = new URL(text); } catch { return null; }
+  const local = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+  if (url.protocol !== 'https:' && !local) return null;
+  if (url.username || url.password || url.search || url.hash || url.pathname !== '/') return null;
+  return text === url.origin || text === `${url.origin}/` ? url.origin : null;
+}
+
 function nonZeroAddress(value: unknown): value is `0x${string}` {
   return typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/.test(value);
 }
@@ -58,9 +70,11 @@ export function validatePublicConfig(env: Record<string, string | undefined>, ma
 
   for (const name of Object.keys(env)) {
     if (!name.startsWith('NEXT_PUBLIC_') || publicVariables.has(name) || vercelSystemVariables.has(name)) continue;
-    if ((name === 'NEXT_PUBLIC_API_URL' || name === 'NEXT_PUBLIC_RPC_URL') && !env[name]?.trim()) continue;
+    if (name === 'NEXT_PUBLIC_API_URL' || (name === 'NEXT_PUBLIC_RPC_URL' && !env[name]?.trim())) continue;
     errors.push(name);
   }
+  const api = apiOrigin(env.NEXT_PUBLIC_API_URL);
+  if (api === null) errors.push('NEXT_PUBLIC_API_URL');
 
   const addresses: Partial<Record<Contract, `0x${string}`>> = {};
   let isDemo = true;
@@ -72,5 +86,6 @@ export function validatePublicConfig(env: Record<string, string | undefined>, ma
     if (!nonZeroAddress(value) || approved?.get(key) !== value.toLowerCase()) errors.push(name);
     else addresses[contract] = value.toLowerCase() as `0x${string}`;
   }
-  return { addresses: errors.length === 0 ? addresses : {}, errors, isDemo };
+  return { addresses: errors.length === 0 ? addresses : {}, apiUrl: errors.length === 0 ? api ?? undefined : undefined,
+    errors, isDemo };
 }

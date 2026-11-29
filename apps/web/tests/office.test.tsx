@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Office from '../src/components/office';
+import { originQuery, parseOrigin } from '../src/lib/chain-origin';
 import { nash, ruleBids, type Currency } from '../src/lib/desk';
 import type { Style } from '../src/lib/negotiation';
 import {
@@ -8,7 +9,7 @@ import {
   suggestedBudget, terms,
 } from '../src/lib/office';
 
-vi.mock('../src/config', () => ({ apiUrl: '' }));
+vi.mock('../src/config', () => ({ apiUrl: '', explorerLink: (type: string, value: string) => `https://sepolia.etherscan.io/${type}/${value}` }));
 
 // Gerado com apps/api/glina_api/negociacao.py (rodar com Agentes sem modelo, só a regra).
 const PYTHON: { moeda: Currency; unidades: number; feeBps: number; teto: number; piso: number; estilo: Style; lances: [string, string, number | null][] }[] = [
@@ -83,14 +84,26 @@ describe('orçamento compartilhado', () => {
     expect(parseScenario({ semente: 'x', bps: '137' })).toEqual({ seed: 4012, bps: 100 });
   });
 
+  it('lê a origem na Sepolia do link e descarta a origem fora do formato', () => {
+    const link = { semente: '4012', bps: '100', fonte: 'ao_vivo', bloco: '12236874', tarifa_rede: '100', ofertas: '2:100:570,5:30.5:600' };
+    const origem = { fonte: 'ao_vivo', bloco: 12236874, tarifaBps: 100, ofertas: [{ id: '2', unidades: 100, preco: 570 }, { id: '5', unidades: 30.5, preco: 600 }] };
+    expect(parseScenario(link)).toEqual({ seed: 4012, bps: 100, origem });
+    expect(originQuery(parseOrigin(link)!)).toEqual({ fonte: 'ao_vivo', bloco: '12236874', tarifa_rede: '100', ofertas: '2:100:570,5:30.5:600' });
+    expect(parseOrigin({ ...link, ofertas: '' })).toMatchObject({ ofertas: [] });
+    for (const bad of [{ fonte: 'outra' }, { bloco: '0' }, { bloco: '12a' }, { tarifa_rede: '20000' }, { ofertas: '2:100:570,2:10:570' },
+      { ofertas: '2:0:570' }, { ofertas: 'x' }, { ofertas: Array.from({ length: 9 }, (_, i) => `${i}:10:570`).join(',') }]) {
+      expect(parseScenario({ ...link, ...bad })).toEqual({ seed: 4012, bps: 100 });
+    }
+  });
+
   it('a ficha canônica não depende da ordem das chaves', () => {
     expect(canonical({ b: 1, a: [{ d: 2, c: undefined }] })).toBe(canonical({ a: [{ d: 2 }], b: 1 }));
   });
 });
 
 describe('Escritório de câmbio', () => {
-  async function negotiateDefault() {
-    render(<Office scenario={scenario} twinTrades={12} twinVolume={3400} pace={0} />);
+  async function negotiateDefault(from: Parameters<typeof Office>[0]['scenario'] = scenario) {
+    render(<Office scenario={from} twinTrades={12} twinVolume={3400} pace={0} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Escritório de câmbio' })).toBeVisible();
     expect(screen.getByLabelText('Teto total com tarifas (R$)')).toHaveValue('830,00');
     fireEvent.click(screen.getByRole('button', { name: 'Montar equipe e negociar' }));
@@ -124,6 +137,34 @@ describe('Escritório de câmbio', () => {
     expect(await fingerprint(carrinho.documento)).toBe(carrinho.sha256);
     expect(carrinho.documento).toMatchObject({ mandato_intencao_sha256: intencao.sha256, versao_plano: 2, total_centavos: 82972, dentro_do_teto: true });
     expect(intencao.documento.politicas.equipe.assinatura).toBe('nunca pela IA');
+    expect(intencao.documento.cenario.origem_rede).toBeNull();
+    expect(screen.getByText(/Só sintético/)).toBeVisible();
+  });
+
+  it('leva o bloco e as ofertas da Sepolia até o mandato de intenção e a ficha', async () => {
+    const origem = { fonte: 'ao_vivo' as const, bloco: 12236874, tarifaBps: 100, ofertas: [{ id: '2', unidades: 100, preco: 570 }] };
+    await negotiateDefault({ ...scenario, origem });
+    fireEvent.click(screen.getByRole('button', { name: 'Aprovar e simular aceite' }));
+    await waitFor(() => expect(screen.getAllByText(/^[0-9a-f]{64}$/)).toHaveLength(3));
+    expect(screen.getByText(/Sepolia, bloco 12\.236\.874 \(lido ao vivo\), tarifa do contrato 1%, ofertas #2/)).toBeVisible();
+    const ficha = JSON.parse(screen.getByText(/glina-nexus\/ficha-escritorio@1/).textContent!);
+    const { intencao } = ficha.mandatos;
+    expect(await fingerprint(intencao.documento)).toBe(intencao.sha256);
+    const expected = {
+      rede: 'sepolia', chain_id: 11155111, contrato_mercado: '0xb41B316D3f1295071AB24a540174B473B7194994', bloco: 12236874,
+      fonte: 'lido ao vivo pelo RPC público', tarifa_contrato_bps: 100, ofertas_eur: [{ id: '2', unidades: 100, preco_centavos: 570 }],
+    };
+    expect(intencao.documento.cenario.origem_rede).toMatchObject(expected);
+    expect(intencao.documento.cenario.origem_rede.como_verificar).toMatch(/no bloco 12236874: feeBps\(\) deve dar 100/);
+    expect(ficha.cenario.origem_rede).toEqual(intencao.documento.cenario.origem_rede);
+  });
+
+  it('mostra a origem na Sepolia no cenário do pedido', () => {
+    const origem = { fonte: 'registro' as const, bloco: 12233589, tarifaBps: 100, ofertas: [{ id: '2', unidades: 100, preco: 570 }] };
+    render(<Office scenario={{ ...scenario, origem }} twinTrades={12} twinVolume={3400} pace={0} />);
+    expect(screen.getByRole('link', { name: 'Bloco 12.233.589' })).toHaveAttribute('href', 'https://sepolia.etherscan.io/block/12233589');
+    expect(screen.getByText('#2: 100 EUR a R$ 5,70')).toBeVisible();
+    expect(screen.getByText(/registro do deploy/)).toBeVisible();
   });
 
   it('monta uma equipe pronta e mostra as políticas de cada mesa', () => {

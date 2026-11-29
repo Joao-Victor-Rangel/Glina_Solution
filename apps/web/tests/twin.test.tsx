@@ -111,6 +111,10 @@ describe('página do Digital Twin', () => {
     expect(screen.getByText(/O RPC público da Sepolia não respondeu/)).toBeVisible();
     expect(screen.getByText(/Oferta #2: 100 EUR a R\$ 5,70 por unidade/)).toBeVisible();
     expect(screen.getByText('1%', { selector: '.tariff-control strong' })).toBeVisible();
+    const link = new URL(screen.getByRole('link', { name: 'Montar equipe com esta rodada' }).getAttribute('href')!, 'https://x.test');
+    expect(Object.fromEntries(link.searchParams)).toEqual({
+      semente: '4012', bps: '100', fonte: 'registro', bloco: '12233589', tarifa_rede: '100', ofertas: '2:100:570' });
+    expect(screen.getByText(/com o bloco 12\.233\.589 da Sepolia e as ofertas reais/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Ir para o fim' }));
     expect(screen.getByText(/Lote de 100 € (casou com um comprador no período \d+|foi ao canal direto|saiu sem negócio)/)).toBeVisible();
   });

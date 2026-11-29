@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { explorerLink } from '../config';
 import { officePath } from '../routes';
-import { readLiveState, realSellers, recordedState, rpcHost, type ChainState } from '../lib/sepolia-state';
+import { originQuery } from '../lib/chain-origin';
+import { chainOrigin, readLiveState, realSellers, recordedState, rpcHost, type ChainState } from '../lib/sepolia-state';
 import { euros, money, signedMoney, tariff, twin } from '../lib/twin-data';
 import { PATIENCE_MAX, PERIODS, population, simulate, totals, type Agent, type Outcome } from '../lib/twin-model';
 
@@ -227,8 +228,9 @@ export function TwinLab({ index, onIndex }: { index: number; onIndex: (index: nu
     </div>
     <p className="muted small">Esta rodada roda no seu navegador com uma réplica simplificada do modelo. “Experimento” mostra a média oficial de {twin.n_avaliacao} trajetórias do modelo em Python na mesma tarifa, como diferença contra A quando aplicável.</p>
     {mode === 'p2p' && <div className="actions twin-office-link"><Link className="button"
-      href={{ pathname: officePath, query: { semente: seed, bps: point.bps } }}>Montar equipe com esta rodada</Link>
-      <span className="muted small">Leva a rodada {seed} e a tarifa de {tariff(point.bps)} para o Escritório de câmbio.</span></div>}
+      href={{ pathname: officePath, query: { semente: seed, bps: point.bps, ...(chainState ? originQuery(chainOrigin(chainState)) : {}) } }}>Montar equipe com esta rodada</Link>
+      <span className="muted small">Leva a rodada {seed} e a tarifa de {tariff(point.bps)}{chainState
+        ? <>, com o bloco {chainState.bloco.toLocaleString('pt-BR')} da Sepolia e as ofertas reais,</> : ''} para o Escritório de câmbio.</span></div>}
   </section>;
 }
 

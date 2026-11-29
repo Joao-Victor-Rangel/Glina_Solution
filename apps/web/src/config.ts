@@ -45,7 +45,7 @@ export const chain = defineChain({
   blockExplorers: { default: { name: 'Etherscan', url: sepoliaExplorer } },
 });
 
-export function explorerLink(type: 'address' | 'tx', value: string) {
+export function explorerLink(type: 'address' | 'tx' | 'block', value: string) {
   return `${sepoliaExplorer}/${type}/${value}`;
 }
 

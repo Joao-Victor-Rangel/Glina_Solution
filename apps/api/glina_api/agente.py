@@ -156,8 +156,8 @@ class ModeloOpenAI:
     url = "https://api.openai.com/v1/chat/completions"
 
     def __init__(self, chave: str, modelo: str, esforco: str | None, preco_entrada: Decimal, preco_saida: Decimal,
-                 timeout: float = 40.0):
-        self.chave, self.modelo, self.esforco = chave, modelo, esforco
+                 timeout: float = 40.0, esforco_curto: str | None = "minimal"):
+        self.chave, self.modelo, self.esforco, self.esforco_curto = chave, modelo, esforco, esforco_curto
         self.preco_entrada, self.preco_saida, self.timeout = preco_entrada, preco_saida, timeout
 
     @classmethod
@@ -167,16 +167,20 @@ class ModeloOpenAI:
             return None
         return cls(chave, os.getenv("OPENAI_MODEL", "gpt-5-mini"), os.getenv("OPENAI_REASONING_EFFORT", "low") or None,
                    Decimal(os.getenv("OPENAI_PRECO_ENTRADA_USD_1M", "0.25")),
-                   Decimal(os.getenv("OPENAI_PRECO_SAIDA_USD_1M", "2.00")))
+                   Decimal(os.getenv("OPENAI_PRECO_SAIDA_USD_1M", "2.00")),
+                   esforco_curto=os.getenv("OPENAI_NEGOCIACAO_ESFORCO", "minimal") or None)
 
-    def __call__(self, mensagens: list, final: bool) -> tuple[dict, Decimal]:
-        corpo = {"model": self.modelo, "messages": mensagens, "max_completion_tokens": 2500}
+    def __call__(self, mensagens: list, final: bool, formato: dict | None = None,
+                 curto: bool = False) -> tuple[dict, Decimal]:
+        """``curto`` é o lance da mesa de negociação: menos raciocínio e menos tokens."""
+        corpo = {"model": self.modelo, "messages": mensagens, "max_completion_tokens": 1200 if curto else 2500}
         if final:
-            corpo["response_format"] = FORMATO_FINAL
+            corpo["response_format"] = formato or FORMATO_FINAL
         else:
             corpo["tools"] = FERRAMENTAS
-        if self.esforco:
-            corpo["reasoning_effort"] = self.esforco
+        esforco = self.esforco_curto if curto else self.esforco
+        if esforco:
+            corpo["reasoning_effort"] = esforco
         pedido = urllib.request.Request(self.url, data=json.dumps(corpo).encode(), headers={
             "Content-Type": "application/json", "Authorization": f"Bearer {self.chave}"})
         try:

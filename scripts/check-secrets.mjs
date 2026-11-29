@@ -47,7 +47,7 @@ function publishedHash(file, line, value) {
   if (file === "docs/reviews/build-infra.md") {
     return new RegExp(`^Envio \\| etapa=(?:Credencial|Emissão|success|failure) tx=${value}$`).test(line);
   }
-  if (/^contracts\/deployments\/sepolia-(?:evidencias|demo-mercado)\.json$/.test(file)) {
+  if (/^contracts\/deployments\/sepolia-(?:evidencias|demo-mercado|oferta-aberta)\.json$/.test(file)) {
     return line.trim() === `"hash": "${value}",` ||
       line.trim() === `"explorer": "https://sepolia.etherscan.io/tx/${value}"` ||
       line.trim() === `"explorer": "https://sepolia.etherscan.io/tx/${value}",`;
@@ -91,7 +91,8 @@ let sepoliaHashes;
 function recordedSepoliaHashes() {
   if (!sepoliaHashes) {
     sepoliaHashes = new Set();
-    for (const file of ["contracts/deployments/sepolia-evidencias.json", "contracts/deployments/sepolia-demo-mercado.json"]) {
+    for (const file of ["contracts/deployments/sepolia-evidencias.json", "contracts/deployments/sepolia-demo-mercado.json",
+      "contracts/deployments/sepolia-oferta-aberta.json"]) {
       try {
         const text = readFileSync(join(root, file), "utf8");
         for (const [, value] of text.matchAll(/"hash": "(0x[0-9a-f]{64})"/g)) sepoliaHashes.add(value);

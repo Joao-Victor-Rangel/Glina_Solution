@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Office from '../src/components/office';
-import { ruleBids, type Currency } from '../src/lib/desk';
+import { nash, ruleBids, type Currency } from '../src/lib/desk';
 import type { Style } from '../src/lib/negotiation';
 import {
-  available, canonical, committed, confirm, directLimit, nextLimit, parseIntent, parseScenario, release, reserve, ruleDeal,
+  available, canonical, committed, confirm, directLimit, fingerprint, nextLimit, parseIntent, parseScenario, release, reserve, ruleDeal,
   suggestedBudget, terms,
 } from '../src/lib/office';
 
@@ -29,6 +29,9 @@ const PYTHON: { moeda: Currency; unidades: number; feeBps: number; teto: number;
       ['comprador', 'propor', 435], ['vendedor', 'propor', 475], ['comprador', 'propor', 435], ['vendedor', 'desistir', null]] },
 ];
 
+// Mesa.nash() da API para os mesmos casos.
+const NASH = [582, 488, 467, 698, 579, null];
+
 const scenario = { seed: 4012, bps: 100 };
 
 describe('regra das mesas no navegador', () => {
@@ -36,6 +39,11 @@ describe('regra das mesas no navegador', () => {
     const bids = ruleBids({ moeda: c.moeda, unidades: c.unidades, feeBps: c.feeBps, teto: c.teto, piso: c.piso,
       estiloComprador: c.estilo, estiloVendedor: 'equilibrado' });
     expect(bids.map((b) => [b.lado, b.acao, b.preco_centavos])).toEqual(c.lances);
+  });
+
+  it('acha o mesmo ponto de Nash da API', () => {
+    expect(PYTHON.map((c) => nash({ moeda: c.moeda, unidades: c.unidades, feeBps: c.feeBps, teto: c.teto, piso: c.piso,
+      estiloComprador: c.estilo, estiloVendedor: 'equilibrado' }))).toEqual(NASH);
   });
 
   it('calcula o acordo com tarifa arredondada para cima', () => {
@@ -96,13 +104,46 @@ describe('Escritório de câmbio', () => {
     expect(review.getByText('R$ 4,73')).toBeVisible();
   }
 
-  it('negocia em paralelo, recusa o excesso, renegocia e liquida com ficha', async () => {
+  it('negocia em paralelo, recusa o excesso, renegocia e liquida com ficha e mandatos encadeados', async () => {
     await negotiateDefault();
+    const coordinator = within(screen.getByRole('group', { name: 'Coordenador da equipe' }));
+    expect(coordinator.getByText('v2')).toBeVisible();
+    const timeline = within(screen.getByRole('region', { name: 'Linha do tempo do coordenador' }));
+    expect(timeline.getByText('Recusa')).toBeVisible();
+    expect(timeline.getByText('Renegociação')).toBeVisible();
+    expect(timeline.getByText(/Mandato de intenção registrado/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Aprovar e simular aceite' }));
     expect(screen.getByRole('heading', { name: 'Plano liquidado na simulação' })).toBeVisible();
-    expect(await screen.findByText(/^[0-9a-f]{64}$/)).toBeVisible();
+    // Ficha, mandato de intenção e mandato do carrinho: três impressões digitais completas.
+    await waitFor(() => expect(screen.getAllByText(/^[0-9a-f]{64}$/)).toHaveLength(3));
     expect(screen.getByRole('link', { name: 'Baixar ficha (JSON)' })).toHaveAttribute('download', expect.stringMatching(/^ficha-escritorio-[0-9a-f]{8}\.json$/));
     expect(screen.queryByText(/55100|23000/)).not.toBeInTheDocument();
+    const ficha = JSON.parse(screen.getByText(/glina-nexus\/ficha-escritorio@1/).textContent!);
+    const { intencao, carrinho } = ficha.mandatos;
+    expect(await fingerprint(intencao.documento)).toBe(intencao.sha256);
+    expect(await fingerprint(carrinho.documento)).toBe(carrinho.sha256);
+    expect(carrinho.documento).toMatchObject({ mandato_intencao_sha256: intencao.sha256, versao_plano: 2, total_centavos: 82972, dentro_do_teto: true });
+    expect(intencao.documento.politicas.equipe.assinatura).toBe('nunca pela IA');
+  });
+
+  it('monta uma equipe pronta e mostra as políticas de cada mesa', () => {
+    render(<Office scenario={scenario} twinTrades={12} twinVolume={3400} pace={0} />);
+    fireEvent.click(screen.getByRole('button', { name: /Viagem à Europa/ }));
+    expect(screen.getByRole('button', { name: /Viagem à Europa/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(/Equipe “Viagem à Europa” montada: 2 mesas/);
+    const policies = within(screen.getByRole('table', { name: 'Políticas ativas' }));
+    expect(policies.getByRole('rowheader', { name: 'Mesa EUR R$ 1.240,00' })).toBeVisible();
+    expect(policies.getByRole('rowheader', { name: 'Mesa GBP R$ 740,00' })).toBeVisible();
+    expect(policies.getAllByText(/piso do vendedor privado/)).toHaveLength(2);
+  });
+
+  it('compara a regra com o ponto de Nash quando a API não está configurada', async () => {
+    await negotiateDefault();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver a regra contra o Nash' }));
+    const table = within(await screen.findByRole('table', { name: 'Regra e IA nas mesmas mesas' }));
+    expect(table.getAllByRole('row')).toHaveLength(3);
+    expect(screen.getByText(/Nash da mesa EUR: R\$ 5,82 · Nash da mesa USD: R\$ 4,67/)).toBeVisible();
+    expect(table.getByText('+R$ 0,03')).toBeVisible();
   });
 
   it('bloqueia o aceite com credencial revogada e não movimenta nada', async () => {

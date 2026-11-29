@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { annuity, breakEven, money, signedMoney, tariff, twin } from '../lib/twin-data';
 import { Sensitivity, TariffDilemma, ValueCalculator } from './twin-charts';
+import { FeeAdvisor } from './twin-advisor';
 import { TwinLab } from './twin-lab';
 import { TwinV1 } from './twin-v1';
 import { PageHeader } from './ui';
@@ -24,6 +25,8 @@ export default function Twin() {
       o mecanismo e dependem das hipóteses, não são previsão para a Glina. Médias de {twin.n_avaliacao} trajetórias pareadas.</p>
 
     <TwinLab index={index} onIndex={setIndex} />
+
+    <FeeAdvisor index={index} onIndex={setIndex} />
 
     <section className="panel" aria-labelledby="dilema">
       <h2 id="dilema">O dilema da tarifa</h2>

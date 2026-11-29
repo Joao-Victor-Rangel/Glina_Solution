@@ -1,10 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import Twin from '../src/components/twin';
-import { annuity, breakEven, twin, withValue } from '../src/lib/twin-data';
+import { realSellers, recordedState } from '../src/lib/sepolia-state';
+import { annuity, breakEven, recommend, twin, withValue } from '../src/lib/twin-data';
 import { population, simulate, totals } from '../src/lib/twin-model';
+
+// Sem rede nos testes: a leitura ao vivo falha e o gêmeo usa o registro do deploy.
+vi.mock('../src/lib/sepolia-state', async (original) => ({
+  ...await original<typeof import('../src/lib/sepolia-state')>(),
+  readLiveState: () => Promise.reject(new Error('sem rede')),
+}));
 
 const out = resolve(process.cwd(), '../../economics/twin/out/v2');
 function csv(name: string) {
@@ -59,7 +66,55 @@ describe('réplica do modelo no navegador', () => {
   });
 });
 
+describe('recomendação de tarifa e estado da Sepolia', () => {
+  it('otimiza o objetivo dentro da restrição e mostra o empate estatístico da margem', () => {
+    const pick = recommend('margem', 0.9);
+    expect(pick.point.bps).toBe(110);
+    expect(pick.binding).toBe(true);
+    expect(pick.unconstrained.bps).toBe(200);
+    expect(pick.ties).toEqual([50, 110]);
+    expect(recommend('margem', 0).point.bps).toBe(200);
+    expect(recommend('utilidade', 0).point.bps).toBe(0);
+    expect(recommend('volume', 0.5).ties).toBeNull();
+  });
+
+  it('coloca a oferta aberta da Sepolia no livro sem mudar os clientes sorteados', () => {
+    expect(realSellers(recordedState)).toEqual([{ lot: 100, reserve: 570, label: '#2' }]);
+    const base = population(4012);
+    const withChain = population(4012, realSellers(recordedState));
+    expect(withChain.people.slice(0, base.people.length)).toEqual(base.people);
+    const seller = withChain.people.at(-1)!;
+    expect(seller).toMatchObject({ side: 'venda', real: '#2', lot: 100, reserve: 570, arrive: 0 });
+    const market = simulate(withChain, { p2p: true, bps: 100 });
+    expect(market.find((a) => a.real === '#2')).toBeDefined();
+    // Sem negociação entre usuários, o resgate direto paga menos que o preço pedido: a oferta não sai.
+    expect(simulate(withChain, { p2p: false, bps: 0 }).find((a) => a.real === '#2')!.outcome).toBe('saida');
+  });
+});
+
 describe('página do Digital Twin', () => {
+  it('recomenda uma tarifa e aplica no laboratório', () => {
+    render(<Twin />);
+    expect(screen.getByText('1,1%', { selector: '.advisor-pick strong' })).toBeVisible();
+    expect(screen.getByText(/entre 50 e 110 bps não se distingue/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar no laboratório' }));
+    expect(screen.getByText('1,1%', { selector: '.tariff-control strong' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Já aplicada no laboratório' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ganho dos clientes' }));
+    expect(screen.getByText('0%', { selector: '.advisor-pick strong' })).toBeVisible();
+  });
+
+  it('começa do estado da Sepolia e cai no registro do deploy sem rede', async () => {
+    render(<Twin />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Começar do estado da Sepolia' }));
+    expect(await screen.findByText('Registro do deploy')).toBeVisible();
+    expect(screen.getByText(/O RPC público da Sepolia não respondeu/)).toBeVisible();
+    expect(screen.getByText(/Oferta #2: 100 EUR a R\$ 5,70 por unidade/)).toBeVisible();
+    expect(screen.getByText('1%', { selector: '.tariff-control strong' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Ir para o fim' }));
+    expect(screen.getByText(/Lote de 100 € (casou com um comprador no período \d+|foi ao canal direto|saiu sem negócio)/)).toBeVisible();
+  });
+
   it('liga a tarifa, a rodada ao vivo e a calculadora', () => {
     render(<Twin />);
     expect(screen.getByText('1%', { selector: '.tariff-control strong' })).toBeVisible();

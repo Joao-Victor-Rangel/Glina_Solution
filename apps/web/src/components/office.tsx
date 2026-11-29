@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useReducer, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { apiUrl } from '../config';
-import { DIRECT, type Currency } from '../lib/desk';
+import { DIRECT, gains, nash, type Currency, type DeskTerms } from '../lib/desk';
 import { explainReason } from '../lib/explanations';
 import { negotiate, toCents, type BidEvent, type Style } from '../lib/negotiation';
 import {
-  available, CURRENCIES, committed, confirm, dealAt, fingerprint, newDesk, nextLimit, parseIntent, release, renegotiationLimit,
-  reserve, ruleDeal, sellerFloor, suggestedBudget, terms, type Deal, type Desk, type Intent, type Mode, type Order,
-  type Reservation, type Scenario,
+  AI_LIMITS, available, cartMandate, CURRENCIES, committed, confirm, dealAt, fingerprint, intentMandate, newDesk, nextLimit,
+  parseIntent, release, reserve, ruleDeal, sellerFloor, suggestedBudget, teamPolicies, TEMPLATES, terms, type Deal, type Desk,
+  type Intent, type Mode, type Order, type Reservation, type Scenario, type Template,
 } from '../lib/office';
 import { tariff, twin } from '../lib/twin-data';
 import { ExplanationCard, PageHeader, Table } from './ui';
@@ -17,24 +17,27 @@ import { ExplanationCard, PageHeader, Table } from './ui';
 // ------------------------------------------------------------------ estado
 
 type Phase = 'pedido' | 'mesas' | 'revisao' | 'resultado';
-type Decision = { passo: number; texto: string };
+type Kind = 'plano' | 'mandato' | 'reserva' | 'recusa' | 'sem_acordo' | 'renegociacao' | 'revisao' | 'aprovacao' | 'bloqueio';
+type Decision = { passo: number; texto: string; tipo: Kind; ms: number };
 type Outcome = 'liquidado' | 'bloqueado';
+type Mandates = { intencao?: string; carrinho?: string };
 type State = {
   phase: Phase; intent: Intent; desks: Desk[]; ledger: Reservation[]; versao: number;
-  decisions: Decision[]; outcome?: Outcome; approvedAt?: string; revoked: boolean;
+  decisions: Decision[]; outcome?: Outcome; startedAt?: number; approvedAt?: string; revoked: boolean; mandates: Mandates;
 };
 
 type Action =
-  | { type: 'start'; intent: Intent; feeBps: number }
+  | { type: 'start'; intent: Intent; feeBps: number; at: number }
   | { type: 'bid'; moeda: Currency; bid: BidEvent }
   | { type: 'fee'; moeda: Currency; feeBps: number }
-  | { type: 'done'; moeda: Currency; deal?: Deal; origem: Desk['origem']; nota?: string; motivo?: string }
-  | { type: 'renegotiate'; moeda: Currency }
-  | { type: 'review' }
+  | { type: 'done'; moeda: Currency; deal?: Deal; origem: Desk['origem']; nota?: string; motivo?: string; at: number }
+  | { type: 'renegotiate'; moeda: Currency; at: number }
+  | { type: 'review'; at: number }
   | { type: 'back' }
   | { type: 'revoke'; value: boolean }
-  | { type: 'approve'; at: string }
-  | { type: 'retry' }
+  | { type: 'approve'; at: number }
+  | { type: 'retry'; at: number }
+  | { type: 'mandate'; kind: keyof Mandates; hash: string; at: number }
   | { type: 'reset' };
 
 const money = (cents: number) => (cents < 0 ? '−' : '') + `R$ ${(Math.abs(cents) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -44,9 +47,14 @@ const STATUS: Record<Desk['status'], string> = {
   sem_acordo: 'Sem acordo', fora_do_orcamento: 'Fora do orçamento',
 };
 const STEPS = ['Pedido', 'Mesas em paralelo', 'Revisão do plano', 'Resultado'];
+const KIND: Record<Kind, string> = {
+  plano: 'Plano', mandato: 'Mandato', reserva: 'Reserva', recusa: 'Recusa', sem_acordo: 'Sem acordo',
+  renegociacao: 'Renegociação', revisao: 'Revisão', aprovacao: 'Aprovação', bloqueio: 'Bloqueio',
+};
+const short = (hash?: string) => (hash ? `${hash.slice(0, 10)}…${hash.slice(-6)}` : '');
 
-function note(state: State, texto: string): Decision[] {
-  return [...state.decisions, { passo: state.decisions.length + 1, texto }];
+function note(state: State, texto: string, tipo: Kind, at: number): Decision[] {
+  return [...state.decisions, { passo: state.decisions.length + 1, texto, tipo, ms: Math.max(0, at - (state.startedAt ?? at)) }];
 }
 
 function update(state: State, moeda: Currency, change: (desk: Desk) => Desk): Desk[] {
@@ -59,7 +67,8 @@ function reducer(state: State, action: Action): State {
       const desks = action.intent.orders.map((order) => ({ ...newDesk(order, action.feeBps), status: 'negociando' as const }));
       return {
         ...state, phase: 'mesas', intent: action.intent, desks, ledger: [], versao: 1, outcome: undefined, approvedAt: undefined,
-        revoked: false, decisions: [{ passo: 1, texto: `Plano v1: ${desks.length} mesas em paralelo, teto de ${money(action.intent.teto)} com tarifas.` }],
+        revoked: false, startedAt: action.at, mandates: {},
+        decisions: [{ passo: 1, tipo: 'plano', ms: 0, texto: `Plano v1: ${desks.length} ${desks.length > 1 ? 'mesas em paralelo' : 'mesa'}, teto de ${money(action.intent.teto)} com tarifas.` }],
       };
     }
     case 'bid':
@@ -74,7 +83,7 @@ function reducer(state: State, action: Action): State {
         return {
           ...state,
           desks: update(state, action.moeda, (d) => ({ ...d, ...extra, status: 'sem_acordo', deal: undefined, motivo: action.motivo })),
-          decisions: note(state, `Mesa ${action.moeda} terminou sem acordo dentro do limite de ${money(desk.teto)}.`),
+          decisions: note(state, `Mesa ${action.moeda} terminou sem acordo dentro do limite de ${money(desk.teto)}.`, 'sem_acordo', action.at),
         };
       }
       // Leitura do saldo e gravação da reserva na mesma transição: duas mesas não reservam o mesmo saldo.
@@ -86,7 +95,8 @@ function reducer(state: State, action: Action): State {
         desks: update(state, action.moeda, (d) => ({ ...d, ...extra, deal: action.deal, status: ok ? 'acordo' : 'fora_do_orcamento' })),
         decisions: note(state, ok
           ? `Mesa ${action.moeda} fechou em ${unit(action.deal.preco)} por unidade. Reserva de ${money(action.deal.total)} aceita; restam ${money(free - action.deal.total)}.`
-          : `Mesa ${action.moeda} fechou em ${money(action.deal.total)}, mas só restavam ${money(free)}. Reserva recusada: excede em ${money(action.deal.total - free)}.`),
+          : `Mesa ${action.moeda} fechou em ${money(action.deal.total)}, mas só restavam ${money(free)}. Reserva recusada: excede em ${money(action.deal.total - free)}.`,
+        ok ? 'reserva' : 'recusa', action.at),
       };
     }
     case 'renegotiate': {
@@ -100,25 +110,36 @@ function reducer(state: State, action: Action): State {
           ...d, history: [...d.history, { tentativa: d.tentativa, teto: d.teto, bids: d.bids, deal: d.deal }],
           tentativa: d.tentativa + 1, teto, status: 'negociando', bids: [], deal: undefined, motivo: undefined, nota: undefined,
         })),
-        decisions: note(state, `Plano v${versao}: as outras mesas ficam como estão; a mesa ${action.moeda} renegocia com limite de ${money(teto)} (antes ${money(desk.teto)}).`),
+        decisions: note(state, `Plano v${versao}: as outras mesas ficam como estão; a mesa ${action.moeda} renegocia com limite de ${money(teto)} (antes ${money(desk.teto)}).`,
+          'renegociacao', action.at),
       };
     }
     case 'review':
-      return { ...state, phase: 'revisao', decisions: note(state, `Plano v${state.versao} enviado para revisão: ${money(committed(state.ledger))} de ${money(state.intent.teto)}.`) };
+      return { ...state, phase: 'revisao', decisions: note(state, `Plano v${state.versao} enviado para revisão: ${money(committed(state.ledger))} de ${money(state.intent.teto)}.`, 'revisao', action.at) };
+    case 'mandate':
+      if (state.mandates[action.kind] === action.hash) return state;
+      return {
+        ...state, mandates: { ...state.mandates, [action.kind]: action.hash },
+        decisions: note(state, action.kind === 'intencao'
+          ? `Mandato de intenção registrado (SHA-256 ${short(action.hash)}): pedido, teto e políticas que a equipe precisa respeitar.`
+          : `Mandato do carrinho do plano v${state.versao} registrado (SHA-256 ${short(action.hash)}), ligado ao mandato de intenção.`, 'mandato', action.at),
+      };
     case 'back':
       return { ...state, phase: 'mesas' };
     case 'revoke':
       return { ...state, revoked: action.value };
     case 'approve': {
+      const approvedAt = new Date(action.at).toISOString();
+      const mandates = { intencao: state.mandates.intencao };
       if (state.revoked) {
         return {
-          ...state, phase: 'resultado', outcome: 'bloqueado', approvedAt: action.at, ledger: release(state.ledger),
-          decisions: note(state, `Aceite do plano v${state.versao} bloqueado: a credencial do comprador foi revogada depois do acordo. Reservas liberadas, nada foi movimentado.`),
+          ...state, phase: 'resultado', outcome: 'bloqueado', approvedAt, mandates, ledger: release(state.ledger),
+          decisions: note(state, `Aceite do plano v${state.versao} bloqueado: a credencial do comprador foi revogada depois do acordo. Reservas liberadas, nada foi movimentado.`, 'bloqueio', action.at),
         };
       }
       return {
-        ...state, phase: 'resultado', outcome: 'liquidado', approvedAt: action.at, ledger: confirm(state.ledger),
-        decisions: note(state, `Plano v${state.versao} aprovado e liquidado na simulação: ${money(committed(state.ledger))}.`),
+        ...state, phase: 'resultado', outcome: 'liquidado', approvedAt, mandates, ledger: confirm(state.ledger),
+        decisions: note(state, `Plano v${state.versao} aprovado e liquidado na simulação: ${money(committed(state.ledger))}.`, 'aprovacao', action.at),
       };
     }
     case 'retry': {
@@ -129,8 +150,8 @@ function reducer(state: State, action: Action): State {
         if (desk.deal && desk.status === 'acordo') ledger = reserve(ledger, state.intent.teto, desk.moeda, desk.tentativa, versao, desk.deal.total);
       }
       return {
-        ...state, phase: 'revisao', revoked: false, outcome: undefined, ledger, versao,
-        decisions: note(state, `Plano v${versao}: mesmos preços, credencial válida, reservas refeitas para nova revisão.`),
+        ...state, phase: 'revisao', revoked: false, outcome: undefined, ledger, versao, mandates: { intencao: state.mandates.intencao },
+        decisions: note(state, `Plano v${versao}: mesmos preços, credencial válida, reservas refeitas para nova revisão.`, 'plano', action.at),
       };
     }
     case 'reset':
@@ -138,7 +159,7 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-const initial = (intent: Intent): State => ({ phase: 'pedido', intent, desks: [], ledger: [], versao: 0, decisions: [], revoked: false });
+const initial = (intent: Intent): State => ({ phase: 'pedido', intent, desks: [], ledger: [], versao: 0, decisions: [], revoked: false, mandates: {} });
 
 function intentText(intent: Intent) {
   const list = intent.orders.map((o) => `${o.unidades} ${o.moeda}`);
@@ -162,7 +183,7 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
   const [state, dispatch] = useReducer(reducer, start, initial);
   const runs = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [record, setRecord] = useState<{ json: string; hash: string } | null>(null);
+  const [record, setRecord] = useState<{ json: string; hash: string; cart: string } | null>(null);
 
   useEffect(() => () => runs.current?.abort(), []);
   useEffect(() => { if (state.phase !== 'pedido') heading.current?.focus(); }, [state.phase]);
@@ -185,7 +206,7 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
       if ('result' in outcome) {
         const r = outcome.result;
         const deal = r.acordo && r.preco_centavos ? dealAt({ unidades: desk.unidades, feeBps: fee }, r.preco_centavos) : undefined;
-        dispatch({ type: 'done', moeda: desk.moeda, deal, origem: r.modo, motivo: r.motivo });
+        dispatch({ type: 'done', moeda: desk.moeda, deal, origem: r.modo, motivo: r.motivo, at: Date.now() });
         return;
       }
       // Sem resposta dos agentes: a mesa segue com a regra determinística, identificada na tela.
@@ -195,7 +216,7 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
         if (signal.aborted) return;
         dispatch({ type: 'bid', moeda: desk.moeda, bid });
       }
-      dispatch({ type: 'done', moeda: desk.moeda, deal: fallback.deal, origem: 'regra',
+      dispatch({ type: 'done', moeda: desk.moeda, deal: fallback.deal, origem: 'regra', at: Date.now(),
         nota: `${outcome.failure.titulo}. A mesa seguiu a regra determinística.`, motivo: fallback.deal ? undefined : 'Sem preço comum dentro do limite.' });
       return;
     }
@@ -207,7 +228,7 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
     }
     await wait(step / 2, signal);
     if (signal.aborted) return;
-    dispatch({ type: 'done', moeda: desk.moeda, deal, origem: 'regra', motivo: deal ? undefined : 'Sem preço comum dentro do limite.' });
+    dispatch({ type: 'done', moeda: desk.moeda, deal, origem: 'regra', motivo: deal ? undefined : 'Sem preço comum dentro do limite.', at: Date.now() });
   }
 
   function launch(desks: Desk[], intent: Intent) {
@@ -219,14 +240,14 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
 
   function begin(intent: Intent) {
     setRecord(null);
-    dispatch({ type: 'start', intent, feeBps: scenario.bps });
+    dispatch({ type: 'start', intent, feeBps: scenario.bps, at: Date.now() });
     launch(intent.orders.map((order) => newDesk(order, scenario.bps)), intent);
   }
 
   function renegotiate(moeda: Currency) {
     const desk = state.desks.find((d) => d.moeda === moeda)!;
     const teto = nextLimit(state.ledger, state.intent.teto, desk);
-    dispatch({ type: 'renegotiate', moeda });
+    dispatch({ type: 'renegotiate', moeda, at: Date.now() });
     const controller = runs.current && !runs.current.signal.aborted ? runs.current : new AbortController();
     runs.current = controller;
     void run({ ...desk, teto, tentativa: desk.tentativa + 1, bids: [] }, state.intent.mode, state.intent.estilo, controller.signal);
@@ -238,14 +259,36 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
     dispatch({ type: 'reset' });
   }
 
-  // Ficha de execução: montada quando há resultado, com impressão digital SHA-256.
+  // Mandato de intenção: registrado assim que a equipe começa, antes de qualquer acordo.
+  const { startedAt, approvedAt, intent, versao, desks, phase } = state;
+  const { intencao, carrinho } = state.mandates;
   useEffect(() => {
-    if (state.phase !== 'resultado') return;
+    if (phase === 'pedido' || startedAt === undefined || intencao) return;
+    let live = true;
+    void fingerprint(intentMandate(intent, scenario, new Date(startedAt).toISOString()))
+      .then((hash) => { if (live) dispatch({ type: 'mandate', kind: 'intencao', hash, at: Date.now() }); });
+    return () => { live = false; };
+  }, [phase, startedAt, intencao, intent, scenario]);
+
+  // Mandato do carrinho: os itens exatos aprovados, ligados ao mandato de intenção.
+  useEffect(() => {
+    if (phase !== 'resultado' || !approvedAt || !intencao || carrinho) return;
+    let live = true;
+    void fingerprint(cartMandate(intencao, intent.teto, versao, desks, approvedAt))
+      .then((hash) => { if (live) dispatch({ type: 'mandate', kind: 'carrinho', hash, at: Date.now() }); });
+    return () => { live = false; };
+  }, [phase, approvedAt, intencao, carrinho, intent.teto, versao, desks]);
+
+  // Ficha de execução com impressão digital SHA-256: montada depois dos dois mandatos, para o hash não mudar depois de aparecer.
+  useEffect(() => {
+    const cart = state.mandates.carrinho;
+    if (state.phase !== 'resultado' || !cart) return;
     const ficha = executionRecord(state, scenario);
     let live = true;
-    void fingerprint(ficha).then((hash) => { if (live) setRecord({ json: JSON.stringify(ficha, null, 2), hash }); });
+    void fingerprint(ficha).then((hash) => { if (live) setRecord({ json: JSON.stringify(ficha, null, 2), hash, cart }); });
     return () => { live = false; };
   }, [state, scenario]);
+  const shownRecord = record && record.cart === state.mandates.carrinho ? record : null;
 
   const busy = state.desks.some((d) => d.status === 'negociando');
   const step = { pedido: 0, mesas: 1, revisao: 2, resultado: 3 }[state.phase];
@@ -273,20 +316,15 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
               <h2 id="office-floor-title" ref={state.phase === 'mesas' ? heading : undefined} tabIndex={-1}>Mesas da equipe</h2>
               <span className="muted small">{state.intent.mode === 'ia' ? 'Agentes de IA, com a regra como reserva' : 'Regra determinística, reproduzível'}</span>
             </div>
-            <div className="office-desks">{state.desks.map((desk) => <DeskCard key={desk.moeda} desk={desk} />)}</div>
+            <Coordinator state={state} busy={busy} />
+            <div className="office-org"><div className="office-desks">{state.desks.map((desk) => <DeskCard key={desk.moeda} desk={desk} />)}</div></div>
           </section>
-          <Budget state={state} busy={busy} onRenegotiate={renegotiate} onReview={() => dispatch({ type: 'review' })} onReset={reset} />
+          <Budget state={state} busy={busy} onRenegotiate={renegotiate} onReview={() => dispatch({ type: 'review', at: Date.now() })} onReset={reset} />
         </div>
         {state.phase === 'revisao' && <Review state={state} heading={heading} dispatch={dispatch} />}
-        {state.phase === 'resultado' && <Result state={state} heading={heading} record={record} dispatch={dispatch} onReset={reset} />}
-        <details className="panel">
-          <summary>Decisões do orçamento e reservas ({state.ledger.length})</summary>
-          <ol className="office-decisions">{state.decisions.map((d) => <li key={d.passo}>{d.texto}</li>)}</ol>
-          {state.ledger.length > 0 && <Table caption="Reservas do orçamento" columns={['Reserva', 'Mesa', 'Versão', 'Valor', 'Situação']}>
-            {state.ledger.map((r) => <tr key={r.id}><th scope="row"><code>{r.id}</code></th><td>{r.moeda}</td><td>v{r.versao}</td>
-              <td className="numeric">{money(r.valor)}</td><td>{r.estado}</td></tr>)}
-          </Table>}
-        </details>
+        {state.phase === 'resultado' && <Result state={state} heading={heading} record={shownRecord} dispatch={dispatch} onReset={reset} />}
+        {!busy && <RuleVsAi key={state.startedAt} state={state} />}
+        <Timeline state={state} />
       </>}
 
     <details className="panel">
@@ -297,8 +335,7 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
         <li>Se uma reserva é recusada, os acordos já reservados ficam como estão e só aquela mesa renegocia, com limite igual ao saldo que sobrou.</li>
         <li>Ninguém assina pela IA. Ao aprovar, o aceite confere de novo a credencial de cada carteira, como o contrato faz na Sepolia.</li>
       </ul>
-      <p className="muted small">Recibos reais na Sepolia: <a href="https://sepolia.etherscan.io/tx/0x830ccbef574e7a13410233a2d167685c1cc5b55bee00a054ef992ccfd3c3ad63">aceite atômico de 100 EUR</a> e
-        {' '}<a href="https://sepolia.etherscan.io/tx/0x018a0a306f5966b81f1d983b2c906fb7a3a602d4f8252de13faed8cf0fbd8d86">transferência recusada para carteira sem credencial</a>. Neste exercício, os valores são simulados.</p>
+      <p className="muted small">Na Sepolia, o aceite atômico de 100 EUR e a transferência recusada para carteira sem credencial ficam no histórico dos contratos listados na <Link href="/auditoria">auditoria</Link>. Neste exercício, os valores são simulados.</p>
     </details>
   </>;
 }
@@ -329,6 +366,14 @@ function IntentForm({ intent, scenario, twinTrades, twinVolume, onStart }: {
       : 'Não achei moedas no texto. Use, por exemplo, “100 EUR e 50 USD”.');
   }
 
+  function apply(template: Template) {
+    const budget = suggestedBudget(template.orders, scenario.bps, estilo);
+    setOrders(template.orders);
+    setTeto((budget / 100).toFixed(2).replace('.', ','));
+    setText(intentText({ orders: template.orders, teto: budget, estilo, mode }));
+    setHint(`Equipe “${template.nome}” montada: ${template.orders.length} ${template.orders.length > 1 ? 'mesas' : 'mesa'} e teto sugerido de ${money(budget)}.`);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (valid) onStart({ orders, teto: cents!, estilo, mode });
@@ -337,6 +382,14 @@ function IntentForm({ intent, scenario, twinTrades, twinVolume, onStart }: {
   return <div className="office-setup">
     <form className="panel form office-intent" onSubmit={submit} aria-labelledby="office-intent-title">
       <h2 id="office-intent-title">O que você quer comprar</h2>
+      <fieldset className="office-templates">
+        <legend>Equipes prontas</legend>
+        <div className="template-list">{TEMPLATES.map((template) => <button key={template.id} type="button" className="template"
+          aria-pressed={JSON.stringify(orders) === JSON.stringify(template.orders)} onClick={() => apply(template)}>
+          <strong>{template.nome}</strong>
+          <span>{template.orders.map((o) => `${o.unidades} ${o.moeda}`).join(' + ')} · {template.descricao}</span>
+        </button>)}</div>
+      </fieldset>
       <label>Pedido em texto livre<textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
       <div className="actions"><button type="button" className="secondary" onClick={read}>Interpretar o texto</button></div>
       <p role="status" className="muted small">{hint}</p>
@@ -369,6 +422,7 @@ function IntentForm({ intent, scenario, twinTrades, twinVolume, onStart }: {
       </fieldset>
       <button type="submit" disabled={!valid}>Montar equipe e negociar</button>
     </form>
+    <div className="office-side">
     <section className="panel office-scenario" aria-labelledby="office-scenario">
       <h2 id="office-scenario">Cenário de origem</h2>
       <dl className="facts">
@@ -381,7 +435,167 @@ function IntentForm({ intent, scenario, twinTrades, twinVolume, onStart }: {
       <p className="muted small">A tarifa escolhida no Twin vale para as mesas pela regra. Com IA, vale a tarifa do contrato informada pela API.
         Teto do contrato: {tariff(twin.teto_contrato_bps)}. Preços de referência por unidade: {CURRENCIES.map((c) => `${c} ${money(DIRECT[c][1])} a ${money(DIRECT[c][0])}`).join(' · ')}.</p>
     </section>
+    <section className="panel office-policies" aria-labelledby="office-policies-title">
+      <h2 id="office-policies-title">Políticas da equipe</h2>
+      <p className="muted small">O que cada agente pode fazer. Ao montar a equipe, elas entram no mandato de intenção e não mudam durante a negociação.</p>
+      <Policies intent={{ orders, teto: cents ?? 0, estilo, mode }} />
+    </section>
+    </div>
   </div>;
+}
+
+const STYLE: Record<Style, string> = { firme: 'firme', equilibrado: 'equilibrado', flexivel: 'flexível' };
+
+function Policies({ intent }: { intent: Intent }) {
+  const { equipe, mesas } = teamPolicies(intent);
+  return <Table caption="Políticas ativas" columns={['Escopo e limite', 'Regras']}>
+    <tr><th scope="row">Equipe{' '}<span className="policy-limit">{money(equipe.teto_centavos)}</span></th>
+      <td>Negocia: {equipe.quem_negocia}. Coordenador: {equipe.coordenador}. Aprovação {equipe.aprovacao}; assinatura {equipe.assinatura}.
+        Gasto de IA: {equipe.gasto_ia}.</td></tr>
+    {mesas.map((m) => <tr key={m.moeda}><th scope="row">Mesa {m.moeda}{' '}<span className="policy-limit">{money(m.limite_inicial_centavos)}</span></th>
+      <td>{m.unidades} {m.moeda}; comprador {STYLE[m.estilo_comprador]}; até {m.lances.vendedor} lances do vendedor e {m.lances.comprador} do comprador;
+        piso do vendedor {m.piso_do_vendedor}.</td></tr>)}
+  </Table>;
+}
+
+// ------------------------------------------------------------------ coordenador e linha do tempo
+
+function Coordinator({ state, busy }: { state: State; busy: boolean }) {
+  const refused = state.desks.filter((d) => d.status === 'fora_do_orcamento');
+  const active = state.ledger.filter((r) => r.estado === 'ativa' || r.estado === 'confirmada').length;
+  let line: string;
+  if (busy) line = `Acompanhando ${state.desks.filter((d) => d.status === 'negociando').length} ${state.desks.length > 1 ? 'mesas' : 'mesa'}. Cada acordo pede reserva antes de entrar no plano.`;
+  else if (state.phase === 'resultado') line = state.outcome === 'bloqueado'
+    ? 'O aceite conferiu a credencial de novo e recusou. Devolvi todas as reservas ao orçamento.'
+    : 'Plano liquidado na simulação. Reservas confirmadas.';
+  else if (refused.length) line = `Recusei a reserva da mesa ${refused.map((d) => d.moeda).join(' e ')}: passaria do teto. Os outros acordos ficam como estão.`;
+  else if (state.phase === 'revisao') line = `Plano v${state.versao} aguardando a sua aprovação.`;
+  else line = state.desks.some((d) => d.status === 'acordo') ? `Plano v${state.versao} cabe no teto e está pronto para revisão.` : 'Nenhum acordo coube no limite das mesas.';
+  return <div className="office-coordinator" role="group" aria-label="Coordenador da equipe">
+    <div className="coordinator-head"><span className="coordinator-mark" aria-hidden="true" /><strong>Coordenador</strong>
+      <span className="tag">código, não IA</span></div>
+    <p>{line}</p>
+    <dl className="coordinator-facts">
+      <div><dt>Plano</dt><dd>v{state.versao}</dd></div>
+      <div><dt>Reservas ativas</dt><dd>{active}</dd></div>
+      <div><dt>Saldo do teto</dt><dd>{money(available(state.ledger, state.intent.teto))}</dd></div>
+      <div><dt>Mandato de intenção</dt><dd><code>{state.mandates.intencao ? short(state.mandates.intencao) : 'calculando…'}</code></dd></div>
+    </dl>
+    <details><summary>Políticas ativas</summary><Policies intent={state.intent} /></details>
+  </div>;
+}
+
+const seconds = (ms: number) => `+${(ms / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+
+function Timeline({ state }: { state: State }) {
+  return <section className="panel office-timeline" aria-labelledby="office-timeline-title">
+    <h2 id="office-timeline-title">Linha do tempo do coordenador</h2>
+    <ol>{state.decisions.map((d) => <li key={d.passo} className={d.tipo}>
+      <time>{seconds(d.ms)}</time><span className="tag">{KIND[d.tipo]}</span><span>{d.texto}</span>
+    </li>)}</ol>
+    {state.ledger.length > 0 && <details>
+      <summary>Reservas do orçamento ({state.ledger.length})</summary>
+      <Table caption="Reservas do orçamento" columns={['Reserva', 'Mesa', 'Versão', 'Valor', 'Situação']}>
+        {state.ledger.map((r) => <tr key={r.id}><th scope="row"><code>{r.id}</code></th><td>{r.moeda}</td><td>v{r.versao}</td>
+          <td className="numeric">{money(r.valor)}</td><td>{r.estado}</td></tr>)}
+      </Table>
+    </details>}
+  </section>;
+}
+
+// ------------------------------------------------------------------ regra contra IA
+
+type Run = { origem: 'regra' | 'ia' | 'misto'; lances: number; deal?: Deal; aviso?: string };
+type Comparison = { moeda: Currency; terms: DeskTerms; nash: number | null; regra: Run; ia?: Run | { erro: string } };
+
+function metrics(t: DeskTerms, center: number | null, run: Run) {
+  if (!run.deal) return null;
+  const [buyer, seller] = gains(t, run.deal.preco);
+  const surplus = buyer + seller;
+  return { distance: center === null ? null : run.deal.preco - center, buyerShare: surplus > 0 ? buyer / surplus : null };
+}
+
+function RuleVsAi({ state }: { state: State }) {
+  const [rows, setRows] = useState<Comparison[]>([]);
+  const [running, setRunning] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+
+  async function compare() {
+    controller.current?.abort();
+    const current = new AbortController();
+    controller.current = current;
+    setRunning(true);
+    setRows([]);
+    const out: Comparison[] = [];
+    // Uma mesa por vez: a API aceita poucas negociações por minuto por cliente.
+    for (const desk of state.desks) {
+      let fee = desk.feeBps;
+      let ia: Comparison['ia'];
+      if (apiUrl) {
+        const outcome = await negotiate(apiUrl, {
+          moeda: desk.moeda, unidades: desk.unidades, teto_comprador_centavos: desk.teto, piso_vendedor_centavos: sellerFloor(desk),
+          estilo_comprador: state.intent.estilo, estilo_vendedor: 'equilibrado',
+        }, (event) => { if (event.tipo === 'mesa') fee = event.fee_bps; });
+        if (current.signal.aborted) return;
+        if ('result' in outcome) {
+          const r = outcome.result;
+          ia = {
+            origem: r.modo, lances: r.lances,
+            deal: r.acordo && r.preco_centavos ? dealAt({ unidades: desk.unidades, feeBps: fee }, r.preco_centavos) : undefined,
+            aviso: r.modo === 'ia' ? undefined : 'A API usou a regra em parte ou em toda a mesa (IA sem orçamento ou com falha).',
+          };
+        } else ia = { erro: outcome.failure.titulo };
+      }
+      // Mesmos termos para os dois: mesmo limite, mesmo piso e a tarifa que a API informou.
+      const t = terms(desk, fee, desk.teto, state.intent.estilo);
+      const rule = ruleDeal(t);
+      out.push({ moeda: desk.moeda, terms: t, nash: nash(t), regra: { origem: 'regra', lances: rule.bids.length, deal: rule.deal }, ia });
+      setRows([...out]);
+    }
+    setRunning(false);
+  }
+
+  const runs = rows.flatMap((row) => [{ row, run: row.regra, label: 'Regra' },
+    ...(row.ia && 'origem' in row.ia ? [{ row, run: row.ia, label: row.ia.origem === 'ia' ? 'IA' : 'IA (com regra)' }] : [])]);
+  const average = (label: 'Regra' | 'IA') => {
+    const values = runs.filter((r) => r.label === label).map((r) => metrics(r.row.terms, r.row.nash, r.run)?.distance)
+      .filter((v): v is number => typeof v === 'number').map(Math.abs);
+    return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  };
+  const [ruleGap, aiGap] = [average('Regra'), average('IA')];
+
+  return <section className="panel office-compare" aria-labelledby="office-compare-title">
+    <h2 id="office-compare-title">Regra contra IA nestas mesas</h2>
+    <p className="muted">Mesmas mesas, mesmos limites e mesmo piso do vendedor: uma vez pela regra determinística e outra pelos agentes de IA.
+      A referência é o ponto de Nash, o preço que divide o ganho de forma mais equilibrada. É o tipo de comparação que o BIS faz no Project Logos,
+      com gestores de IA e por regra num mercado simulado. Não muda o plano aprovado.</p>
+    <div className="actions">
+      <button type="button" className="secondary" onClick={() => void compare()} disabled={running}>
+        {running ? 'Comparando…' : apiUrl ? 'Comparar regra e IA' : 'Ver a regra contra o Nash'}</button>
+      <span className="muted small">{apiUrl ? `Usa ${state.desks.length} ${state.desks.length > 1 ? 'negociações' : 'negociação'} da API; ${AI_LIMITS}.`
+        : 'API de IA não configurada neste ambiente: só a regra entra na comparação.'}</span>
+    </div>
+    {rows.length > 0 && <Table caption="Regra e IA nas mesmas mesas" columns={['Mesa', 'Quem negociou', 'Preço', 'Total', 'Lances', 'Distância do Nash', 'Ganho do comprador']}>
+      {rows.flatMap((row) => {
+        const lines = [{ label: 'Regra', run: row.regra as Run | { erro: string } }];
+        if (row.ia) lines.push({ label: 'IA', run: row.ia });
+        return lines.map(({ label, run }) => {
+          if ('erro' in run) return <tr key={`${row.moeda}-${label}`}><th scope="row">{row.moeda}</th><td>IA</td><td colSpan={5}>Sem resposta: {run.erro}</td></tr>;
+          const m = metrics(row.terms, row.nash, run);
+          return <tr key={`${row.moeda}-${label}`}><th scope="row">{row.moeda}</th>
+            <td>{run.origem === 'regra' && label === 'Regra' ? 'Regra' : run.origem === 'ia' ? 'IA' : 'IA, com a regra assumindo'}{run.aviso && <small className="muted"> {run.aviso}</small>}</td>
+            <td className="numeric">{run.deal ? unit(run.deal.preco) : 'Sem acordo'}</td>
+            <td className="numeric">{run.deal ? money(run.deal.total) : '—'}</td>
+            <td className="numeric">{run.lances}</td>
+            <td className="numeric">{m?.distance == null ? '—' : m.distance === 0 ? 'no Nash' : `${m.distance > 0 ? '+' : '−'}${money(Math.abs(m.distance))}`}</td>
+            <td className="numeric">{m?.buyerShare == null ? '—' : `${Math.round(m.buyerShare * 100)}%`}</td></tr>;
+        });
+      })}
+    </Table>}
+    {rows.length > 0 && <p className="small">{rows.map((r) => `Nash da mesa ${r.moeda}: ${r.nash === null ? 'sem faixa viável' : unit(r.nash)}`).join(' · ')}.
+      {ruleGap !== null && ` Distância média do Nash: regra ${money(ruleGap)} por unidade`}{aiGap !== null && `, IA ${money(aiGap)}`}{ruleGap !== null && '.'}</p>}
+  </section>;
 }
 
 // ------------------------------------------------------------------ mesas
@@ -504,11 +718,13 @@ function Review({ state, heading, dispatch }: { state: State; heading: RefObject
     <h2 id="office-review-title" ref={heading} tabIndex={-1}>Revisão do plano v{state.versao}</h2>
     <p>Total de {money(used)} para um teto de {money(state.intent.teto)}. Sobram {money(state.intent.teto - used)}. Os preços abaixo são os acordados nas mesas.</p>
     <PlanTable state={state} caption="Plano consolidado" />
+    <p className="muted small">Ao aprovar, este plano vira o <strong>mandato do carrinho</strong>: os itens exatos, ligados ao mandato de intenção
+      {state.mandates.intencao ? <> <code>{short(state.mandates.intencao)}</code></> : ''} que você registrou no pedido.</p>
     <label className="checkbox office-revoke"><input type="checkbox" checked={state.revoked}
       onChange={(e) => dispatch({ type: 'revoke', value: e.target.checked })} />
       Simular credencial do comprador revogada entre o acordo e o aceite</label>
     <div className="actions">
-      <button type="button" disabled={used > state.intent.teto} onClick={() => dispatch({ type: 'approve', at: new Date().toISOString() })}>Aprovar e simular aceite</button>
+      <button type="button" disabled={used > state.intent.teto} onClick={() => dispatch({ type: 'approve', at: Date.now() })}>Aprovar e simular aceite</button>
       <button type="button" className="secondary" onClick={() => dispatch({ type: 'back' })}>Voltar às mesas</button>
     </div>
   </section>;
@@ -529,8 +745,15 @@ function Result({ state, heading, record, dispatch, onReset }: {
     <PlanTable state={state} caption="Movimentações por mesa" moved={!blocked} />
     <div className="office-record">
       <h3>Ficha de execução</h3>
-      <p className="muted small">Reúne cenário, pedido, configuração das mesas, lances públicos, decisões do orçamento, aprovação e resultado.
+      <p className="muted small">Reúne cenário, pedido, configuração das mesas, lances públicos, decisões do orçamento, os dois mandatos, aprovação e resultado.
         O piso privado de cada vendedor fica de fora.</p>
+      <dl className="office-mandates">
+        <div><dt>Mandato de intenção</dt><dd><code className="hash">{state.mandates.intencao ?? 'calculando…'}</code></dd></div>
+        <div><dt>Mandato do carrinho (plano v{state.versao}){blocked ? ', aprovado mas não executado' : ''}</dt>
+          <dd><code className="hash">{state.mandates.carrinho ?? 'calculando…'}</code></dd></div>
+      </dl>
+      <p className="muted small">Mesma ideia dos mandatos do AP2, o protocolo de pagamentos por agentes: o pedido e o carrinho aprovado viram
+        documentos separados e encadeados. Aqui eles são registrados com SHA-256 e entram na ficha; numa carteira real, quem aprova assinaria cada um.</p>
       {record ? <>
         <p>Impressão digital SHA-256: <code className="hash">{record.hash}</code></p>
         <div className="actions">
@@ -540,7 +763,7 @@ function Result({ state, heading, record, dispatch, onReset }: {
       </> : <p className="muted">Calculando a impressão digital…</p>}
     </div>
     <div className="actions">
-      {blocked ? <button type="button" onClick={() => dispatch({ type: 'retry' })}>Revisar de novo com credencial válida</button>
+      {blocked ? <button type="button" onClick={() => dispatch({ type: 'retry', at: Date.now() })}>Revisar de novo com credencial válida</button>
         : <Link className="button secondary" href="/auditoria">Ver evidências na auditoria</Link>}
       <button type="button" className="secondary" onClick={onReset}>Novo pedido</button>
     </div>
@@ -561,7 +784,16 @@ function executionRecord(state: State, scenario: Scenario) {
         acordo: t.deal ? { preco_centavos: t.deal.preco, total_centavos: t.deal.total } : null,
       })),
     })),
-    orcamento: { reservas: state.ledger, decisoes: state.decisions.map((d) => d.texto) },
+    mandatos: {
+      intencao: state.startedAt === undefined ? null : {
+        sha256: state.mandates.intencao ?? null, documento: intentMandate(state.intent, scenario, new Date(state.startedAt).toISOString()),
+      },
+      carrinho: state.approvedAt && state.mandates.intencao ? {
+        sha256: state.mandates.carrinho ?? null,
+        documento: cartMandate(state.mandates.intencao, state.intent.teto, state.versao, state.desks, state.approvedAt),
+      } : null,
+    },
+    orcamento: { reservas: state.ledger, decisoes: state.decisions.map((d) => ({ tipo: d.tipo, ms: d.ms, texto: d.texto })) },
     aprovacao: { versao_plano: state.versao, aprovado_em: state.approvedAt ?? null },
     resultado: { situacao: state.outcome ?? null, motivo: state.outcome === 'bloqueado' ? 'RECIPIENT_NOT_APPROVED' : null },
   };

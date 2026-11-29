@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { explorerLink } from '../config';
 import { officePath } from '../routes';
+import { readLiveState, realSellers, recordedState, rpcHost, type ChainState } from '../lib/sepolia-state';
 import { euros, money, signedMoney, tariff, twin } from '../lib/twin-data';
 import { PATIENCE_MAX, PERIODS, population, simulate, totals, type Agent, type Outcome } from '../lib/twin-model';
 
@@ -80,8 +82,10 @@ export function TwinLab({ index, onIndex }: { index: number; onIndex: (index: nu
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [reduced, setReduced] = useState(false);
+  const [chainState, setChainState] = useState<ChainState | null>(null);
+  const [reading, setReading] = useState(false);
 
-  const people = useMemo(() => population(seed), [seed]);
+  const people = useMemo(() => population(seed, chainState ? realSellers(chainState) : []), [seed, chainState]);
   const base = useMemo(() => simulate(people, { p2p: false, bps: 0 }), [people]);
   const market = useMemo(() => simulate(people, { p2p: true, bps: point.bps }), [people, point.bps]);
   const shown = mode === 'A' ? base : market;
@@ -101,6 +105,24 @@ export function TwinLab({ index, onIndex }: { index: number; onIndex: (index: nu
   useEffect(() => { if (tick >= END) setPlaying(false); }, [tick]);
 
   const restart = () => { setTick(0); setPlaying(true); };
+
+  // Começa do estado real: tarifa do contrato e ofertas abertas viram o ponto de partida do gêmeo.
+  async function toggleChain(on: boolean) {
+    if (!on) { setChainState(null); restart(); return; }
+    setReading(true);
+    let state: ChainState;
+    try {
+      state = await readLiveState();
+    } catch {
+      state = { ...recordedState, aviso: 'O RPC público da Sepolia não respondeu. Usando o estado registrado no deploy.' };
+    }
+    setReading(false);
+    setChainState(state);
+    const at = twin.grade.findIndex((p) => p.bps === state.tarifaBps);
+    if (at >= 0) onIndex(at);
+    setMode('p2p');
+    restart();
+  }
   const withBook = mode === 'p2p';
   const settled = shown.filter((agent) => moveTick(agent, withBook) <= tick);
   const now = totals(settled);
@@ -123,6 +145,14 @@ export function TwinLab({ index, onIndex }: { index: number; onIndex: (index: nu
         <button type="button" aria-pressed={mode === 'A'} onClick={() => { setMode('A'); restart(); }}>A · só canal direto</button>
         <button type="button" aria-pressed={mode === 'p2p'} onClick={() => { setMode('p2p'); restart(); }}>Negociação entre usuários</button>
       </div>
+    </div>
+
+    <div className="lab-chain">
+      <label className="checkbox"><input type="checkbox" checked={chainState !== null} disabled={reading}
+        onChange={(event) => void toggleChain(event.target.checked)} /> Começar do estado da Sepolia</label>
+      <span className="muted small">{reading ? 'Lendo o contrato do mercado na Sepolia…'
+        : `Usa a tarifa do contrato e coloca as ofertas de euro abertas no livro, junto com os clientes sorteados. Lê do RPC público ${rpcHost}, sem carteira e sem chave.`}</span>
+      {chainState && <ChainSummary state={chainState} agents={shown} tick={tick} withBook={withBook} />}
     </div>
 
     <div className="lab-controls">
@@ -167,7 +197,7 @@ export function TwinLab({ index, onIndex }: { index: number; onIndex: (index: nu
           <circle cx={(from.x + to.x) / 2} cy={(from.y + to.y) / 2} r="7" className="spark" />
         </g>)}
         {spots.map(({ agent, x, y, faded }) => <g key={agent.id} className="agent" style={{ transform: `translate(${x}px, ${y}px)`, opacity: faded ? 0 : 1 }}>
-          <circle r={radius(agent.lot)} className={agent.potential ? 'novo' : agent.side} />
+          <circle r={radius(agent.lot)} className={agent.real ? 'real' : agent.potential ? 'novo' : agent.side} />
         </g>)}
       </svg>
       <div className="lab-clock" aria-live="off">
@@ -182,6 +212,7 @@ export function TwinLab({ index, onIndex }: { index: number; onIndex: (index: nu
       <li><i className="dot venda" /> Cliente que vende euro</li>
       <li><i className="dot novo" /> Potencial novo cliente (só entra se achar preço)</li>
       <li><i className="dot sizes" /> Tamanho = lote de 10, 30 ou 100 €</li>
+      {chainState && <li><i className="dot real" /> Oferta real aberta na Sepolia</li>}
     </ul>
 
     <div className="lab-kpis" aria-live="polite" aria-atomic="false">
@@ -199,6 +230,29 @@ export function TwinLab({ index, onIndex }: { index: number; onIndex: (index: nu
       href={{ pathname: officePath, query: { semente: seed, bps: point.bps } }}>Montar equipe com esta rodada</Link>
       <span className="muted small">Leva a rodada {seed} e a tarifa de {tariff(point.bps)} para o Escritório de câmbio.</span></div>}
   </section>;
+}
+
+function ChainSummary({ state, agents, tick, withBook }: { state: ChainState; agents: Agent[]; tick: number; withBook: boolean }) {
+  const eur = state.ofertas.filter((o) => o.moeda === 'EUR');
+  const others = state.ofertas.length - eur.length;
+  const fate = (agent: Agent) => (moveTick(agent, withBook) > tick ? 'ainda no livro'
+    : agent.outcome === 'p2p' ? `casou com um comprador no período ${agent.resolve + 1}`
+      : agent.outcome === 'direto' ? 'foi ao canal direto' : 'saiu sem negócio: nenhum comprador pagou o preço pedido');
+  const last = state.ultimoNegocio;
+  return <div className="chain-summary" aria-live="polite">
+    <p><span className={`status-pill ${state.fonte === 'ao_vivo' ? 'positive' : 'warning'}`}>{state.fonte === 'ao_vivo' ? 'Lido ao vivo' : 'Registro do deploy'}</span>
+      {' '}Bloco {state.bloco.toLocaleString('pt-BR')} · tarifa do contrato {tariff(state.tarifaBps)} ·{' '}
+      <a className="text-link" href={explorerLink('address', state.mercado)}>contrato do mercado</a></p>
+    {state.aviso && <p className="muted small">{state.aviso}</p>}
+    {eur.length ? <ul>{eur.map((offer) => {
+      const lots = agents.filter((agent) => agent.real === `#${offer.id}`);
+      return <li key={offer.id}>Oferta #{offer.id}: {offer.unidades.toLocaleString('pt-BR')} EUR a {money(offer.preco / 100, 2)} por unidade.
+        {' '}{lots.map((agent) => `Lote de ${agent.lot} € ${fate(agent)}`).join('; ')}.</li>;
+    })}</ul> : <p>Nenhuma oferta de euro aberta agora. O gêmeo roda só com os clientes sorteados.</p>}
+    {others > 0 && <p className="muted small">{others} {others > 1 ? 'ofertas' : 'oferta'} de outras moedas ficam de fora: este gêmeo modela o euro.</p>}
+    {last && <p className="muted small">Último negócio registrado: {last.unidades} {last.moeda} a {money(last.preco / 100, 2)} por unidade, no bloco {last.bloco.toLocaleString('pt-BR')}.
+      O câmbio do gêmeo continua sintético (EUR/BRL começa em 6,00).</p>}
+  </div>;
 }
 
 function Kpi({ label, value, delta, official, done }: { label: string; value: string; delta?: number; official?: string; done: boolean }) {

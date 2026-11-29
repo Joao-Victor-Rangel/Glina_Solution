@@ -18,7 +18,8 @@ Execute os testes com `.\.venv\Scripts\python -m pytest` a partir de `apps/api`.
 | `POST /quote` | Recebe `{"exemplo":true}` para o exemplo 6.1 ou um cenário de cálculo. Retorna `linhas`, `resultados` e `avisos` do motor econômico. |
 | `GET /policies/catalogo` | Retorna as listas `motivos` e `erros` em português. |
 | `POST /agente/proposta` | Recebe `{"objetivo":"...","carteira":"0x..."}` (carteira opcional) e devolve uma proposta refeita a partir da Sepolia: `modo`, `proposta` (valores, pernas, passos), `divergencias`, `explicacao` e `avisos`. HTTP 429 `LIMITE_DE_USO` com `Retry-After`; 503 `REDE_INDISPONIVEL`. |
-| `GET /agente/status` | Informa se a IA está configurada e com orçamento, e lista as ferramentas de leitura. |
+| `POST /agente/negociacao` | Mesa de negociação: recebe `moeda`, `unidades`, `teto_comprador_centavos`, `piso_vendedor_centavos` (padrão: compra direta e resgate fictícios), `estilo_comprador`, `estilo_vendedor` e, opcionalmente, as duas carteiras. Responde NDJSON: um evento `mesa`, um `lance` por rodada e um `resultado` (acordo, faixa, ponto de Nash, valores, pernas e passos). Mesmos 429 e 503 da rota anterior. |
+| `GET /agente/status` | Informa se a IA está configurada e com orçamento, lista as ferramentas de leitura e os estilos da mesa. |
 
 Exemplo de cotação com entrada explícita.
 
@@ -43,6 +44,7 @@ Explicações e cotação funcionam sem conexão de blockchain. Só o assistente
 | `OPENAI_REASONING_EFFORT` | `low` | Esforço de raciocínio do modelo. |
 | `OPENAI_PRECO_ENTRADA_USD_1M` / `OPENAI_PRECO_SAIDA_USD_1M` | `0.25` / `2` | Preço por milhão de tokens, usado no teto de gasto. |
 | `AGENTE_TETO_USD` | `5` | Teto de gasto acumulado; ao atingir, cai na seleção determinística. |
+| `OPENAI_NEGOCIACAO_ESFORCO` | `minimal` | Esforço de raciocínio de cada lance da mesa (um lance por chamada). |
 | `AGENTE_GASTO_ARQUIVO` | `/tmp/glina-agente-gasto.json` | Onde o gasto fica salvo. Em `/tmp` ele zera a cada deploy, então defina também um limite de orçamento no projeto da OpenAI. |
 | `SEPOLIA_READ_RPC_URL` | RPC público da Sepolia | RPC de leitura; não use URL com chave. | O cálculo usa o arredondamento do motor econômico. O mercado calcula seus próprios valores ao liquidar.
 

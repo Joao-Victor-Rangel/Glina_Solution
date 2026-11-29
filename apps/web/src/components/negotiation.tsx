@@ -9,6 +9,8 @@ import { useSession } from './session';
 import { Panel } from './ui';
 
 type Currency = NegotiationRequest['moeda'];
+/** Acordo fechado pelos agentes, para a tela Mercado reproduzir na simulação. */
+export type Deal = { moeda: Currency; unidades: number; preco_centavos: number };
 // Limites de demonstração por 100 unidades, entre o resgate e a compra direta fictícios.
 const demo: Record<Currency, [string, string]> = { EUR: ['600,00', '560,00'], USD: ['500,00', '470,00'], GBP: ['715,00', '680,00'] };
 const styles: [Style, string][] = [['firme', 'Firme'], ['equilibrado', 'Equilibrado'], ['flexivel', 'Flexível']];
@@ -40,7 +42,7 @@ function RangeBar({ result }: { result: ResultEvent }) {
   </figure>;
 }
 
-export default function NegotiationPanel({ api }: { api: string }) {
+export default function NegotiationPanel({ api, onDeal }: { api: string; onDeal?: (deal: Deal) => void }) {
   const session = useSession();
   const [currency, setCurrency] = useState<Currency>('EUR');
   const [units, setUnits] = useState('100');
@@ -91,6 +93,8 @@ export default function NegotiationPanel({ api }: { api: string }) {
   }
 
   const next: Side = bids.length % 2 === 0 ? 'vendedor' : 'comprador';
+  const deal: Deal | undefined = result?.acordo && result.preco_centavos && table
+    ? { moeda: table.moeda as Currency, unidades: table.unidades, preco_centavos: result.preco_centavos } : undefined;
   return <Panel title="Mesa de negociação com agentes de IA">
     <p>Dois agentes de IA negociam em rodadas: um representa o vendedor e o outro o comprador. Cada um conhece
       só o próprio limite. O servidor arbitra cada lance, e no fim mostra a faixa em que os dois ganham e o ponto
@@ -188,6 +192,10 @@ export default function NegotiationPanel({ api }: { api: string }) {
           <h4>Próximos passos (cada parte assina na própria carteira)</h4>
           <ol>{result.passos.map((step) => <li key={step}>{step}</li>)}</ol>
         </>}
+        {deal && onDeal && <div className="actions">
+          <button type="button" className="secondary" onClick={() => onDeal(deal)}>Levar o acordo para a simulação</button>
+          <small className="muted">Cria a oferta e a proposta no simulador do navegador, sem carteira, para revisar e simular o aceite.</small>
+        </div>}
         {table && <ul className="muted">{table.avisos.map((item) => <li key={item}>{item}</li>)}</ul>}
       </div>}
     </div>

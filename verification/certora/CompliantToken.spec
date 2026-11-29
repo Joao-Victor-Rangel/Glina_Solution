@@ -41,8 +41,11 @@ ghost mathint minted {
 ghost mathint burned {
     init_state axiom burned == 0;
 }
+// A soma de um ghost cobre só os valores conhecidos e não é deduzida do
+// `forall`; o axioma inicial da soma explicita o mesmo estado vazio.
 ghost mapping(address => uint256) balanceBook {
     init_state axiom forall address wallet. balanceBook[wallet] == 0;
+    init_state axiom (usum address wallet. balanceBook[wallet]) == 0;
 }
 
 hook Sstore _balances[KEY address wallet] uint256 next (uint256 prior) {

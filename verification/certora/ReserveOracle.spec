@@ -26,10 +26,21 @@ methods {
 
 // SPEC 5: abstração determinística da fronteira ECDSA do OpenZeppelin.
 // Zero representa falha de recuperação. A relação criptográfica é premissa.
-ghost signerFor(bytes32, bytes) returns address;
+// Como em ECDSA.tryRecoverCalldata 5.6.1, assinatura com comprimento diferente
+// de 65 bytes não recupera signatário (InvalidSignatureLength). Só assinaturas
+// de 65 bytes chegam ao ghost, o que mantém o hash dos bytes dentro do limite.
+ghost signerOf65(bytes32, bytes) returns address;
+
+function signerFor(bytes32 hash, bytes signature) returns address {
+    if (signature.length != 65) { return 0; }
+    return signerOf65(hash, signature);
+}
 
 function recover(bytes32 hash, bytes signature) returns (address, ECDSA.RecoverError, bytes32) {
-    address signer = signerFor(hash, signature);
+    if (signature.length != 65) {
+        return (0, ECDSA.RecoverError.InvalidSignatureLength, to_bytes32(signature.length));
+    }
+    address signer = signerOf65(hash, signature);
     return (signer, signer == 0 ? ECDSA.RecoverError.InvalidSignature : ECDSA.RecoverError.NoError, to_bytes32(0));
 }
 
@@ -38,7 +49,7 @@ invariant recordedValidityBound(address token)
     to_mathint(reserveOf(token).validUntil) <= to_mathint(reserveOf(token).issuedAt) + 604800;
 
 // SPEC 3.1/3.3/5 Replay: nenhuma função diminui sequência por token.
-rule sequenceNeverDecreases(method f, env e, calldataarg args, address token) {
+rule sequenceNeverDecreases(method f, env e, calldataarg args, address token) filtered { f -> !f.isView } {
     uint64 sequence = reserveOf(token).sequence;
     f@withrevert(e, args);
     assert reserveOf(token).sequence >= sequence;

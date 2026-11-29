@@ -10,6 +10,14 @@ const evidence = [
   { value: '14/14', what: 'especificações Certora', note: 'Compilam localmente. O Prover ainda não foi executado.' },
   { value: '250', what: 'testes de produto', note: 'Economia, API e interface web.' },
 ];
+const highlights = [
+  { href: '/digital-twin', kicker: 'Simulação ao vivo', title: 'Digital Twin',
+    text: 'Um mercado de câmbio em miniatura. Mude a tarifa e veja quem ganha e quem perde.' },
+  { href: '/mercado#mesa-ia', kicker: 'Dois agentes de IA', title: 'Mesa de negociação',
+    text: 'Comprador e vendedor negociam o preço lance a lance, dentro dos limites de cada um.' },
+  { href: '/mercado', kicker: 'Sem carteira', title: 'Mercado guiado',
+    text: 'Da oferta ao aceite em quatro passos, numa simulação que roda direto no navegador.' },
+];
 const stack = ['Solidity', 'OpenZeppelin', 'Hardhat', 'Z3', 'Certora', 'Next.js', 'FastAPI'];
 
 export default function Home() {
@@ -20,6 +28,15 @@ export default function Home() {
         você sabe se a operação passa e, se não passar, o motivo e o que fazer.</p>
       <div className="actions"><Link className="button" href="/mercado">Abrir o mercado</Link>
         <Link className="button secondary" href="/carteira">Ver minha carteira</Link></div>
+    </section>
+    <section className="highlights" aria-labelledby="highlights-title">
+      <h2 id="highlights-title" className="sr-only">Comece por aqui</h2>
+      {highlights.map((item, index) => <Link key={item.href} href={item.href} className="highlight" style={{ animationDelay: `${300 + index * 90}ms` }}>
+        <span className="highlight-kicker">{item.kicker}</span>
+        <strong>{item.title}</strong>
+        <span>{item.text}</span>
+        <span className="highlight-go" aria-hidden="true">Abrir →</span>
+      </Link>)}
     </section>
     <CheckWindow />
     <QuoteTicker />

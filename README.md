@@ -36,6 +36,7 @@ Contratos na Sepolia (chain 11155111), implantados do commit `050e980` e conferi
 | API | [`apps/api`](apps/api) | FastAPI: explicações em português, decodificação de erros, cotação |
 | Web | [`apps/web`](apps/web) | Next.js + viem: carteira, mercado, compliance, lastro, Digital Twin, auditoria, explicações; lê os contratos da Sepolia pelo manifesto e cai no modo demonstração sem endereços |
 | Implantação | [`contracts/ignition`](contracts/ignition), [`contracts/scripts`](contracts/scripts), [`.github/workflows`](.github/workflows) | módulo Ignition, verificação de papéis, roteiro de evidências R02, CI; Sepolia só com confirmação explícita |
+| Digital Twin ao vivo | [`apps/web/src/components/twin-lab.tsx`](apps/web/src/components/twin-lab.tsx) | tela Digital Twin: réplica do modelo de agentes animada no navegador (mesmos clientes em A e na negociação entre usuários), tarifa de 0 a 200 bps ligada aos resultados oficiais do experimento v2, calculadora do valor de novos clientes e sensibilidade; dados gerados por `apps/web/scripts/twin-data.mjs` |
 | Mesa de negociação com IA | [`apps/api/glina_api/negociacao.py`](apps/api/glina_api/negociacao.py) | SPEC seções 6.3 e 7 na tela Mercado: agentes do vendedor e do comprador barganham, cada um com o próprio limite; o servidor arbitra os lances e mostra a faixa viável e o ponto de Nash; ninguém assina pela IA; detalhes em [`docs/uso-de-ia.md`](docs/uso-de-ia.md) |
 | Mercado sem carteira | [`apps/web/src/components/market.tsx`](apps/web/src/components/market.tsx) | Simulação guiada no navegador (oferta, proposta, aceite e recibo) para quem chega sem MetaMask, e leitura das ofertas reais da Sepolia por RPC público |
 | Decisões | [`docs/adr`](docs/adr) | ponto único de movimentação (0001); correções da auditoria (0002) |
@@ -97,7 +98,7 @@ Os números acima foram reexecutados; os comandos e saídas estão em [`docs/rev
 - **Sepolia com carteiras simples:** cada papel usa uma carteira própria (EOA) gerada para o teste; um deploy fora da rede de teste deve usar multisig (ADR 0002).
 - **Certora:** especificações escritas e revisadas por duas sessões independentes, mas só compiladas localmente. Z3 prova propriedades do **modelo abstrato**, não do bytecode. Fuzz e invariantes são amostras.
 - **Confiança declarada:** administrador raiz, registrador, emissor, atestador e custodiante fictício (ver ADR 0002 e [`docs/integracao-servicos.md`](docs/integracao-servicos.md)). Renúncia do último admin congela a governança; o deploy externo deve usar multisig.
-- **Digital Twin:** dados sintéticos; no cenário central a tarifa que maximiza só a margem da instituição elimina o P2P (resultado registrado, não forçado).
+- **Digital Twin:** dados sintéticos; no cenário central a tarifa que maximiza só a margem da instituição elimina o P2P (resultado registrado, não forçado). A animação da tela usa uma réplica simplificada em TypeScript; os números oficiais vêm do experimento em Python.
 - **Mercado:** só aceita moedas com o bytecode exato de `TokenizedCurrency` desta compilação; com tarifa positiva, brutos abaixo de 50 centavos não negociam (teto efetivo de 2%).
 - **UX:** teste com voluntários (SPEC 8) ainda não feito.
 

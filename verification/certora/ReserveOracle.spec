@@ -27,11 +27,20 @@ methods {
 }
 
 // Leituras de IReserveBacked por endereço. As chamadas são STATICCALL (interface
-// view), então não mudam estado. Contratos conhecidos seguem o próprio código:
-// SupplyOnlySubject não tem totalRedeemed nem minCoverageBps e reverte, como na
-// EVM. Receptor desconhecido devolve valor livre ou reverte, sem otimismo.
-// Substitui DISPATCHER(false), cujo ramo padrão devolvia valor livre também
-// para SupplyOnlySubject.
+// view), então não mudam estado. A moeda da cena segue o próprio código.
+// SupplyOnlySubject não tem totalRedeemed nem minCoverageBps: na EVM a chamada
+// reverte e o try/catch do oráculo usa o valor padrão. Um revert dentro do
+// summary não foi capturado por esse try/catch no job 33b85450
+// (reachSupplyOnlyFallback ficou sem testemunha), então esse modelo cortaria
+// caminhos reais. Aqui o getter ausente devolve valor livre, o que cobre os
+// padrões do catch (0, 10000, redeemedMark): totalRedeemed e minCoverageBps só
+// são chamados dentro de try/catch em ReserveOracle, e SupplyOnlySubject não
+// tem fallback. Receptor desconhecido também pode reverter, porque um retorno
+// malformado reverte o chamador fora do catch.
+function freeRead() returns uint256 {
+    uint256 value;
+    return value;
+}
 function unknownRead() returns uint256 {
     bool fails;
     if (fails) { revert("receptor desconhecido"); }
@@ -41,13 +50,13 @@ function unknownRead() returns uint256 {
 
 function redeemedAt(address target) returns uint256 {
     if (target == currency) { return currency.totalRedeemed(); }
-    if (target == supplyOnly) { revert("SupplyOnlySubject sem totalRedeemed"); }
+    if (target == supplyOnly) { return freeRead(); }
     return unknownRead();
 }
 
 function coverageAt(address target) returns uint256 {
     if (target == currency) { return currency.minCoverageBps(); }
-    if (target == supplyOnly) { revert("SupplyOnlySubject sem minCoverageBps"); }
+    if (target == supplyOnly) { return freeRead(); }
     return unknownRead();
 }
 

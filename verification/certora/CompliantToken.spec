@@ -232,9 +232,12 @@ rule delegatedChecks(env e, address from, address to, uint256 amount, address ho
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(from)) &&
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(to));
     bool live = !paused();
-    CompliantToken.Reason expectedReason = transferReason(e, from, to, amount);
-    if (expectedReason == CompliantToken.Reason.OK && amount > approved) {
+    CompliantToken.Reason transferOnly = transferReason(e, from, to, amount);
+    CompliantToken.Reason expectedReason;
+    if (transferOnly == CompliantToken.Reason.OK && amount > approved) {
         expectedReason = CompliantToken.Reason.INSUFFICIENT_ALLOWANCE;
+    } else {
+        expectedReason = transferOnly;
     }
     bool preview;
     CompliantToken.Reason reason;
@@ -308,8 +311,9 @@ rule issuePreviewEquivalence(env e, address to, uint256 amount) {
     CompliantToken.Reason reason;
     (preview, reason) = canIssue@withrevert(e, to, amount);
     bool readable = !lastReverted;
-    CompliantToken.Reason expected = commonReason(e, 0, to, amount);
-    if (expected == CompliantToken.Reason.OK) { expected = expectedIssueExtension(e, amount); }
+    CompliantToken.Reason common = commonReason(e, 0, to, amount);
+    CompliantToken.Reason expected;
+    if (common == CompliantToken.Reason.OK) { expected = expectedIssueExtension(e, amount); } else { expected = common; }
     assert readable && reason == expected && preview == (expected == CompliantToken.Reason.OK);
     issue@withrevert(e, to, amount);
     assert readable && preview && issuer && fits => !lastReverted;

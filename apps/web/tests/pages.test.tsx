@@ -75,6 +75,8 @@ describe('Dados de pesquisa e comparação', () => {
     const value = (column: string) => number(fromCsv[columns.indexOf(column)]);
     render(<Shell><Twin /></Shell>);
     expect(screen.getByText('Dados 100% sintéticos.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Laboratório ao vivo' })).toBeVisible();
+    fireEvent.click(screen.getByText(/Experimento anterior \(v1\)/));
     expect(screen.getByText(/busca apenas a margem.*grade de tarifas para em 12%/)).toBeVisible();
     const table = screen.getByRole('table', { name: 'Médias e diferenças pareadas no cenário central' });
     const row = within(table).getByRole('row', { name: /^Margem líquida da instituição/ });

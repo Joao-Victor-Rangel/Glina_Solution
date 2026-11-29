@@ -1,0 +1,573 @@
+{
+ "aviso": "Dados 100% sintéticos. Nenhum número vem da Glina ou de clientes reais. V (valor futuro de clientes) é hipotético.",
+ "comando": "cd economics && .venv\\Scripts\\python -m glina_econ.twin.v2 --config twin/config_v2.json --out twin/out/v2",
+ "n_avaliacao": 64,
+ "n_calibracao": 32,
+ "teto_contrato_bps": 200,
+ "A": {
+  "margem": 2926.9,
+  "utilidade": 4100.5
+ },
+ "anuidade": {
+  "desconto": 0.02,
+  "horizonte": 12
+ },
+ "cenarios": [
+  {
+   "nome": "V1_conservador",
+   "descricao": "Novo cliente vale R$ 5 por ciclo mantido, retenção 50%",
+   "valor": 5,
+   "retencao": 0.5
+  },
+  {
+   "nome": "V2_moderado",
+   "descricao": "Novo cliente vale R$ 15 por ciclo mantido, retenção 70%",
+   "valor": 15,
+   "retencao": 0.7
+  }
+ ],
+ "grade": [
+  {
+   "bps": 0,
+   "margem": -2497.92,
+   "margem_ic": [
+    -2586.69,
+    -2409.14
+   ],
+   "utilidade": 3326.25,
+   "volume_p2p": 4355,
+   "atendidos": 39.42,
+   "admitidos": 52.33,
+   "be_atendido": 63.36
+  },
+  {
+   "bps": 5,
+   "margem": -2481.86,
+   "margem_ic": [
+    -2570.03,
+    -2393.7
+   ],
+   "utilidade": 3307.82,
+   "volume_p2p": 4346.56,
+   "atendidos": 39.19,
+   "admitidos": 52.11,
+   "be_atendido": 63.33
+  },
+  {
+   "bps": 10,
+   "margem": -2469.94,
+   "margem_ic": [
+    -2557.52,
+    -2382.37
+   ],
+   "utilidade": 3294.41,
+   "volume_p2p": 4349.38,
+   "atendidos": 39.25,
+   "admitidos": 52,
+   "be_atendido": 62.93
+  },
+  {
+   "bps": 20,
+   "margem": -2444.05,
+   "margem_ic": [
+    -2530.6,
+    -2357.5
+   ],
+   "utilidade": 3266.3,
+   "volume_p2p": 4345.16,
+   "atendidos": 39.02,
+   "admitidos": 51.63,
+   "be_atendido": 62.64
+  },
+  {
+   "bps": 30,
+   "margem": -2421.27,
+   "margem_ic": [
+    -2507.8,
+    -2334.74
+   ],
+   "utilidade": 3238.08,
+   "volume_p2p": 4344.06,
+   "atendidos": 38.77,
+   "admitidos": 51.3,
+   "be_atendido": 62.46
+  },
+  {
+   "bps": 40,
+   "margem": -2394.78,
+   "margem_ic": [
+    -2479.87,
+    -2309.7
+   ],
+   "utilidade": 3206.83,
+   "volume_p2p": 4336.72,
+   "atendidos": 38.41,
+   "admitidos": 50.97,
+   "be_atendido": 62.35
+  },
+  {
+   "bps": 50,
+   "margem": -2370.17,
+   "margem_ic": [
+    -2454.84,
+    -2285.51
+   ],
+   "utilidade": 3178.32,
+   "volume_p2p": 4337.34,
+   "atendidos": 38.41,
+   "admitidos": 50.75,
+   "be_atendido": 61.71
+  },
+  {
+   "bps": 60,
+   "margem": -2347.04,
+   "margem_ic": [
+    -2430.08,
+    -2264.01
+   ],
+   "utilidade": 3151.36,
+   "volume_p2p": 4335.47,
+   "atendidos": 38.19,
+   "admitidos": 50.47,
+   "be_atendido": 61.46
+  },
+  {
+   "bps": 70,
+   "margem": -2322.53,
+   "margem_ic": [
+    -2404.74,
+    -2240.31
+   ],
+   "utilidade": 3121.88,
+   "volume_p2p": 4333.59,
+   "atendidos": 37.84,
+   "admitidos": 50.05,
+   "be_atendido": 61.37
+  },
+  {
+   "bps": 80,
+   "margem": -2298.31,
+   "margem_ic": [
+    -2380.09,
+    -2216.52
+   ],
+   "utilidade": 3088.69,
+   "volume_p2p": 4329.53,
+   "atendidos": 37.58,
+   "admitidos": 49.72,
+   "be_atendido": 61.16
+  },
+  {
+   "bps": 90,
+   "margem": -2272.51,
+   "margem_ic": [
+    -2352.64,
+    -2192.39
+   ],
+   "utilidade": 3060.51,
+   "volume_p2p": 4320.78,
+   "atendidos": 37.27,
+   "admitidos": 49.28,
+   "be_atendido": 60.98
+  },
+  {
+   "bps": 100,
+   "margem": -2248.01,
+   "margem_ic": [
+    -2327.01,
+    -2169.02
+   ],
+   "utilidade": 3033.57,
+   "volume_p2p": 4318.59,
+   "atendidos": 37.14,
+   "admitidos": 48.97,
+   "be_atendido": 60.53
+  },
+  {
+   "bps": 110,
+   "margem": -2222.45,
+   "margem_ic": [
+    -2301.35,
+    -2143.55
+   ],
+   "utilidade": 3001.55,
+   "volume_p2p": 4313.44,
+   "atendidos": 36.81,
+   "admitidos": 48.48,
+   "be_atendido": 60.37
+  },
+  {
+   "bps": 120,
+   "margem": -2199.4,
+   "margem_ic": [
+    -2277.29,
+    -2121.51
+   ],
+   "utilidade": 2975,
+   "volume_p2p": 4312.34,
+   "atendidos": 36.47,
+   "admitidos": 48,
+   "be_atendido": 60.31
+  },
+  {
+   "bps": 130,
+   "margem": -2176.1,
+   "margem_ic": [
+    -2254.08,
+    -2098.13
+   ],
+   "utilidade": 2946.6,
+   "volume_p2p": 4310,
+   "atendidos": 36.23,
+   "admitidos": 47.64,
+   "be_atendido": 60.06
+  },
+  {
+   "bps": 140,
+   "margem": -2151.81,
+   "margem_ic": [
+    -2228.85,
+    -2074.78
+   ],
+   "utilidade": 2916.97,
+   "volume_p2p": 4305.62,
+   "atendidos": 35.84,
+   "admitidos": 47.19,
+   "be_atendido": 60.03
+  },
+  {
+   "bps": 150,
+   "margem": -2125.33,
+   "margem_ic": [
+    -2200.8,
+    -2049.85
+   ],
+   "utilidade": 2882.46,
+   "volume_p2p": 4296.88,
+   "atendidos": 35.59,
+   "admitidos": 46.83,
+   "be_atendido": 59.71
+  },
+  {
+   "bps": 160,
+   "margem": -2099.85,
+   "margem_ic": [
+    -2175.33,
+    -2024.37
+   ],
+   "utilidade": 2853.01,
+   "volume_p2p": 4293.12,
+   "atendidos": 35.44,
+   "admitidos": 46.59,
+   "be_atendido": 59.26
+  },
+  {
+   "bps": 170,
+   "margem": -2076.96,
+   "margem_ic": [
+    -2151.16,
+    -2002.76
+   ],
+   "utilidade": 2821.47,
+   "volume_p2p": 4291.25,
+   "atendidos": 35.09,
+   "admitidos": 46.03,
+   "be_atendido": 59.18
+  },
+  {
+   "bps": 180,
+   "margem": -2052.13,
+   "margem_ic": [
+    -2126.95,
+    -1977.3
+   ],
+   "utilidade": 2794.02,
+   "volume_p2p": 4285.16,
+   "atendidos": 34.92,
+   "admitidos": 45.73,
+   "be_atendido": 58.76
+  },
+  {
+   "bps": 190,
+   "margem": -2028.04,
+   "margem_ic": [
+    -2100.73,
+    -1955.35
+   ],
+   "utilidade": 2760.46,
+   "volume_p2p": 4279.69,
+   "atendidos": 34.58,
+   "admitidos": 45.28,
+   "be_atendido": 58.65
+  },
+  {
+   "bps": 195,
+   "margem": -2016.6,
+   "margem_ic": [
+    -2090.17,
+    -1943.03
+   ],
+   "utilidade": 2746.7,
+   "volume_p2p": 4278.91,
+   "atendidos": 34.45,
+   "admitidos": 45.09,
+   "be_atendido": 58.53
+  },
+  {
+   "bps": 199,
+   "margem": -2005.09,
+   "margem_ic": [
+    -2077.98,
+    -1932.2
+   ],
+   "utilidade": 2735.18,
+   "volume_p2p": 4276.56,
+   "atendidos": 34.42,
+   "admitidos": 44.92,
+   "be_atendido": 58.25
+  },
+  {
+   "bps": 200,
+   "margem": -2003.55,
+   "margem_ic": [
+    -2075.53,
+    -1931.57
+   ],
+   "utilidade": 2732.24,
+   "volume_p2p": 4275,
+   "atendidos": 34.55,
+   "admitidos": 44.83,
+   "be_atendido": 58
+  }
+ ],
+ "sensibilidade": {
+  "bps": 200,
+  "modelo": {
+   "periodos": 20,
+   "cambio_inicial": 6,
+   "volatilidade": 0.012,
+   "chegada_compra": 5,
+   "chegada_venda": 5,
+   "chegada_potencial": 4,
+   "taxa_chegada": 1,
+   "lotes_eur": [
+    10,
+    30,
+    100
+   ],
+   "horizonte_max": 6,
+   "paciencia_max": 3,
+   "spread_compra": 0.03333333333333333,
+   "spread_venda": 0.03333333333333333,
+   "penalidade": 0.05,
+   "preferencia_max": 0.008,
+   "custo_espera_max": 0.002,
+   "elasticidade": 24,
+   "peso_vendedor": 0.5,
+   "custo_primario_brl": 1.5,
+   "custo_p2p_brl": 0.75
+  },
+  "linhas": [
+   {
+    "parametro": "spread_compra",
+    "valor": 0.02,
+    "margem": -1788.66,
+    "margem_ic": [
+     -1872.16,
+     -1705.16
+    ],
+    "utilidade": 2331.11
+   },
+   {
+    "parametro": "spread_compra",
+    "valor": 0.05,
+    "margem": -2238.45,
+    "margem_ic": [
+     -2355.8,
+     -2121.1
+    ],
+    "utilidade": 3257.32
+   },
+   {
+    "parametro": "spread_venda",
+    "valor": 0.02,
+    "margem": -1687.85,
+    "margem_ic": [
+     -1773.11,
+     -1602.58
+    ],
+    "utilidade": 2345.58
+   },
+   {
+    "parametro": "spread_venda",
+    "valor": 0.05,
+    "margem": -2410.39,
+    "margem_ic": [
+     -2527.14,
+     -2293.63
+    ],
+    "utilidade": 3233
+   },
+   {
+    "parametro": "penalidade",
+    "valor": 0,
+    "margem": -763.12,
+    "margem_ic": [
+     -806.65,
+     -719.59
+    ],
+    "utilidade": 1367.62
+   },
+   {
+    "parametro": "penalidade",
+    "valor": 0.1,
+    "margem": -3286.26,
+    "margem_ic": [
+     -3442.1,
+     -3130.42
+    ],
+    "utilidade": 4140.47
+   },
+   {
+    "parametro": "custo_primario_brl",
+    "valor": 0.5,
+    "margem": -2152.25,
+    "margem_ic": [
+     -2256.53,
+     -2047.98
+    ],
+    "utilidade": 2752.37
+   },
+   {
+    "parametro": "custo_primario_brl",
+    "valor": 3,
+    "margem": -1781.63,
+    "margem_ic": [
+     -1875.94,
+     -1687.31
+    ],
+    "utilidade": 2752.37
+   },
+   {
+    "parametro": "custo_p2p_brl",
+    "valor": 0.25,
+    "margem": -1958.2,
+    "margem_ic": [
+     -2057.29,
+     -1859.12
+    ],
+    "utilidade": 2752.37
+   },
+   {
+    "parametro": "custo_p2p_brl",
+    "valor": 2,
+    "margem": -2118.49,
+    "margem_ic": [
+     -2221.51,
+     -2015.48
+    ],
+    "utilidade": 2752.37
+   },
+   {
+    "parametro": "elasticidade",
+    "valor": 0,
+    "margem": -1976.36,
+    "margem_ic": [
+     -2073.08,
+     -1879.64
+    ],
+    "utilidade": 2130.59
+   },
+   {
+    "parametro": "elasticidade",
+    "valor": 48,
+    "margem": -1961.02,
+    "margem_ic": [
+     -2062.83,
+     -1859.21
+    ],
+    "utilidade": 2956.59
+   },
+   {
+    "parametro": "volatilidade",
+    "valor": 0,
+    "margem": -2021.71,
+    "margem_ic": [
+     -2118.41,
+     -1925.01
+    ],
+    "utilidade": 2761.76
+   },
+   {
+    "parametro": "volatilidade",
+    "valor": 0.025,
+    "margem": -1996.24,
+    "margem_ic": [
+     -2105.66,
+     -1886.81
+    ],
+    "utilidade": 2759.87
+   },
+   {
+    "parametro": "taxa_chegada",
+    "valor": 0.5,
+    "margem": -924.44,
+    "margem_ic": [
+     -1001.43,
+     -847.46
+    ],
+    "utilidade": 1277.16
+   },
+   {
+    "parametro": "taxa_chegada",
+    "valor": 1.5,
+    "margem": -3158.47,
+    "margem_ic": [
+     -3276.11,
+     -3040.84
+    ],
+    "utilidade": 4281.31
+   },
+   {
+    "parametro": "chegada_venda",
+    "valor": 2.5,
+    "margem": -990.27,
+    "margem_ic": [
+     -1087.39,
+     -893.15
+    ],
+    "utilidade": 1639.29
+   },
+   {
+    "parametro": "chegada_venda",
+    "valor": 7.5,
+    "margem": -2765.25,
+    "margem_ic": [
+     -2865.73,
+     -2664.77
+    ],
+    "utilidade": 3574.52
+   },
+   {
+    "parametro": "peso_vendedor",
+    "valor": 0.25,
+    "margem": -2015.02,
+    "margem_ic": [
+     -2115.69,
+     -1914.35
+    ],
+    "utilidade": 2763.39
+   },
+   {
+    "parametro": "peso_vendedor",
+    "valor": 0.75,
+    "margem": -1993.09,
+    "margem_ic": [
+     -2092.82,
+     -1893.36
+    ],
+    "utilidade": 2741.46
+   }
+  ]
+ }
+}

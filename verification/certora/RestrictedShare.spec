@@ -26,6 +26,7 @@ use invariant activeRawLockPreserved;
 use invariant tokenRoleIdsDistinct;
 use rule revocationInvalidatesAllowance;
 use rule onlyMovementRoutes;
+use rule onlyMovementRoutesOnRedeem;
 use rule transferChecks;
 use rule delegatedChecks;
 use rule issueChecks;

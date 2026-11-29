@@ -49,7 +49,11 @@ invariant coverageParameterRange()
 // SPEC 3.1/3.3/5 Conservação: contador concreto igual às queimas acumuladas.
 invariant redeemedEqualsBurned()
     to_mathint(totalRedeemed()) == burned
-    { preserved { requireInvariant supplyEqualsTrackedSum(); } }
+    {
+        preserved redeem(address from, uint256 amount) with (env e) {
+            requireInvariant individualBalanceFitsSupply(from);
+        }
+    }
 
 // SPEC 3.2/3.3/5 Lastro: inteiro matemático, incluindo reserva insuficiente
 // e atestação vencida. R*10000 >= k*(L+q) equivale a R >= ceil(k*(L+q)/10000).
@@ -103,7 +107,7 @@ rule redeemIndependentOfReserve(env e, address from, uint256 amount) {
 rule redeemCannotWorsenDeficit(env e, address from, uint256 amount) {
     require reserveOracle() == oracle;
     requireInvariant coverageParameterRange();
-    requireInvariant supplyEqualsTrackedSum();
+    requireInvariant individualBalanceFitsSupply(from);
     ReserveOracle.Record r = oracle.reserveOf(currentContract);
     uint256 k = minCoverageBps();
     mathint preGap = to_mathint(k) * totalSupply() -
@@ -215,7 +219,7 @@ rule reachReserveGovernance(env e) {
 }
 
 
-rule reserveGovernanceRoutes(method f, env e, calldataarg args) {
+rule reserveGovernanceRoutes(method f, env e, calldataarg args) filtered { f -> !f.isView } {
     address previousOracle = reserveOracle();
     uint256 previousK = minCoverageBps();
     bool root = hasRole(DEFAULT_ADMIN_ROLE(), e.msg.sender);
@@ -348,6 +352,7 @@ use invariant activeRawLockPreserved;
 use invariant tokenRoleIdsDistinct;
 use rule revocationInvalidatesAllowance;
 use rule onlyMovementRoutes;
+use rule onlyMovementRoutesOnRedeem;
 use rule transferChecks;
 use rule delegatedChecks;
 use rule issueChecks;

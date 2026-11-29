@@ -4,6 +4,7 @@
 import { createPublicClient, getAddress, http, type Address } from 'viem';
 import { chain } from '../config';
 import snapshot from '../data/sepolia-estado.json';
+import type { ChainOrigin } from './chain-origin';
 import { abis } from './contracts';
 
 export type ChainCurrency = 'EUR' | 'USD' | 'GBP';
@@ -60,8 +61,21 @@ export async function readLiveState(url = rpcUrl): Promise<ChainState> {
   };
 }
 
+/** A origem que o Escritório registra: só as ofertas de euro, que são as que entram no gêmeo. */
+export function chainOrigin(state: ChainState): ChainOrigin {
+  return {
+    fonte: state.fonte, bloco: state.bloco, tarifaBps: state.tarifaBps,
+    ofertas: state.ofertas.filter((o) => o.moeda === 'EUR').map((o) => ({ id: o.id, unidades: o.unidades, preco: o.preco })),
+  };
+}
+
+/** Vendedores do gêmeo a partir da origem registrada no link. */
+export function originSellers(origin: ChainOrigin) {
+  return realSellers({ ofertas: origin.ofertas.map((o) => ({ ...o, moeda: 'EUR' as const })) });
+}
+
 /** Ofertas de euro viram vendedores do gêmeo, em lotes de 100, 30 e 10 € (os lotes do modelo). */
-export function realSellers(state: ChainState) {
+export function realSellers(state: { ofertas: Pick<ChainOffer, 'id' | 'moeda' | 'unidades' | 'preco'>[] }) {
   const sellers: { lot: number; reserve: number; label: string }[] = [];
   for (const offer of state.ofertas.filter((o) => o.moeda === 'EUR')) {
     let left = Math.floor(offer.unidades);

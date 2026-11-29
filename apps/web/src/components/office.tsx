@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useReducer, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { apiUrl } from '../config';
+import { apiUrl, explorerLink } from '../config';
+import { marketAddress, originRecord } from '../lib/chain-origin';
 import { DIRECT, gains, nash, type Currency, type DeskTerms } from '../lib/desk';
 import { explainReason } from '../lib/explanations';
 import { negotiate, toCents, type BidEvent, type Style } from '../lib/negotiation';
@@ -298,7 +299,8 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
       todas trabalham ao mesmo tempo e dividem um único orçamento. Você revisa o plano antes de aprovar.</PageHeader>
     <div className="office-context">
       <p><span className="status-pill positive">Simulação sem carteira</span>
-        <span className="muted"> Cenário do Digital Twin v2 · rodada {scenario.seed} · tarifa {tariff(scenario.bps)}</span></p>
+        <span className="muted"> Cenário do Digital Twin v2 · rodada {scenario.seed} · tarifa {tariff(scenario.bps)}
+          {scenario.origem && ` · Sepolia, bloco ${scenario.origem.bloco.toLocaleString('pt-BR')}`}</span></p>
       <p className="actions"><Link className="text-link" href="/digital-twin#lab-title">Escolher outra rodada no Twin</Link>
         <Link className="text-link" href="/mercado">Voltar ao mercado</Link></p>
     </div>
@@ -322,7 +324,7 @@ export default function Office({ scenario, twinTrades, twinVolume, pace = 650 }:
           <Budget state={state} busy={busy} onRenegotiate={renegotiate} onReview={() => dispatch({ type: 'review', at: Date.now() })} onReset={reset} />
         </div>
         {state.phase === 'revisao' && <Review state={state} heading={heading} dispatch={dispatch} />}
-        {state.phase === 'resultado' && <Result state={state} heading={heading} record={shownRecord} dispatch={dispatch} onReset={reset} />}
+        {state.phase === 'resultado' && <Result state={state} origem={scenario.origem} heading={heading} record={shownRecord} dispatch={dispatch} onReset={reset} />}
         {!busy && <RuleVsAi key={state.startedAt} state={state} />}
         <Timeline state={state} />
       </>}
@@ -431,7 +433,17 @@ function IntentForm({ intent, scenario, twinTrades, twinVolume, onStart }: {
         <div><dt>Tarifa das mesas</dt><dd>{tariff(scenario.bps)} ({scenario.bps} bps)</dd></div>
         <div><dt>Negociações entre usuários na rodada</dt><dd>{twinTrades}</dd></div>
         <div><dt>Volume negociado na rodada</dt><dd>€ {twinVolume.toLocaleString('pt-BR')}</dd></div>
+        {scenario.origem && <>
+          <div><dt>Estado da Sepolia</dt><dd><a className="text-link" href={explorerLink('block', String(scenario.origem.bloco))}>Bloco
+            {' '}{scenario.origem.bloco.toLocaleString('pt-BR')}</a> · {scenario.origem.fonte === 'ao_vivo' ? 'lido ao vivo' : 'registro do deploy'}</dd></div>
+          <div><dt>Tarifa do contrato</dt><dd>{tariff(scenario.origem.tarifaBps)} ({scenario.origem.tarifaBps} bps)</dd></div>
+          <div><dt>Ofertas reais na rodada</dt><dd>{scenario.origem.ofertas.length
+            ? scenario.origem.ofertas.map((o) => `#${o.id}: ${o.unidades.toLocaleString('pt-BR')} EUR a ${money(o.preco)}`).join(' · ')
+            : 'nenhuma oferta de euro aberta'}</dd></div>
+        </>}
       </dl>
+      {scenario.origem && <p className="muted small">Esta origem entra no mandato de intenção e na ficha. Para conferir, leia feeBps() e getOffer(id)
+        no <a className="text-link" href={explorerLink('address', marketAddress)}>contrato do mercado</a> nesse bloco.</p>}
       <p className="muted small">A tarifa escolhida no Twin vale para as mesas pela regra. Com IA, vale a tarifa do contrato informada pela API.
         Teto do contrato: {tariff(twin.teto_contrato_bps)}. Preços de referência por unidade: {CURRENCIES.map((c) => `${c} ${money(DIRECT[c][1])} a ${money(DIRECT[c][0])}`).join(' · ')}.</p>
     </section>
@@ -730,8 +742,8 @@ function Review({ state, heading, dispatch }: { state: State; heading: RefObject
   </section>;
 }
 
-function Result({ state, heading, record, dispatch, onReset }: {
-  state: State; heading: RefObject<HTMLHeadingElement | null>; record: { json: string; hash: string } | null;
+function Result({ state, origem, heading, record, dispatch, onReset }: {
+  state: State; origem: Scenario['origem']; heading: RefObject<HTMLHeadingElement | null>; record: { json: string; hash: string } | null;
   dispatch: (a: Action) => void; onReset: () => void;
 }) {
   const blocked = state.outcome === 'bloqueado';
@@ -751,6 +763,10 @@ function Result({ state, heading, record, dispatch, onReset }: {
         <div><dt>Mandato de intenção</dt><dd><code className="hash">{state.mandates.intencao ?? 'calculando…'}</code></dd></div>
         <div><dt>Mandato do carrinho (plano v{state.versao}){blocked ? ', aprovado mas não executado' : ''}</dt>
           <dd><code className="hash">{state.mandates.carrinho ?? 'calculando…'}</code></dd></div>
+        <div><dt>Origem do cenário</dt><dd>{origem
+          ? `Sepolia, bloco ${origem.bloco.toLocaleString('pt-BR')} (${origem.fonte === 'ao_vivo' ? 'lido ao vivo' : 'registro do deploy'}), `
+            + `tarifa do contrato ${tariff(origem.tarifaBps)}, ${origem.ofertas.length ? `ofertas ${origem.ofertas.map((o) => `#${o.id}`).join(', ')}` : 'sem ofertas de euro abertas'}`
+          : 'Só sintético (rodada sem estado da Sepolia)'}</dd></div>
       </dl>
       <p className="muted small">Mesma ideia dos mandatos do AP2, o protocolo de pagamentos por agentes: o pedido e o carrinho aprovado viram
         documentos separados e encadeados. Aqui eles são registrados com SHA-256 e entram na ficha; numa carteira real, quem aprova assinaria cada um.</p>
@@ -774,7 +790,10 @@ function executionRecord(state: State, scenario: Scenario) {
   return {
     formato: 'glina-nexus/ficha-escritorio@1',
     ambiente: 'Simulação sem carteira (dados fictícios)',
-    cenario: { modelo: 'Digital Twin v2', rodada: scenario.seed, tarifa_bps: scenario.bps, reproduzir: twin.comando },
+    cenario: {
+      modelo: 'Digital Twin v2', rodada: scenario.seed, tarifa_bps: scenario.bps, reproduzir: twin.comando,
+      origem_rede: originRecord(scenario.origem),
+    },
     pedido: { ordens: state.intent.orders, teto_centavos: state.intent.teto, estilo: state.intent.estilo, negociacao: state.intent.mode },
     mesas: state.desks.map((d) => ({
       moeda: d.moeda, unidades: d.unidades, tarifa_bps: d.feeBps, origem: d.origem ?? null,

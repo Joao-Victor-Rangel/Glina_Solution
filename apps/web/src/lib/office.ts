@@ -2,6 +2,7 @@
 // código determinístico: reserva o total de cada acordo em centavos inteiros, recusa a reserva que
 // passa do teto e informa o limite disponível para renegociar. Os agentes só negociam.
 
+import { originRecord, parseOrigin, type ChainOrigin } from './chain-origin';
 import { BUYER_BIDS, DIRECT, ruleBids, SELLER_BIDS, total, type Currency, type DeskTerms } from './desk';
 import type { BidEvent, Style } from './negotiation';
 import { twin } from './twin-data';
@@ -12,7 +13,7 @@ export const DEFAULT_BPS = 100;
 export type Mode = 'regra' | 'ia';
 export type Order = { moeda: Currency; unidades: number };
 export type Intent = { orders: Order[]; teto: number; estilo: Style; mode: Mode };
-export type Scenario = { seed: number; bps: number };
+export type Scenario = { seed: number; bps: number; origem?: ChainOrigin };
 
 export type Deal = { preco: number; bruto: number; tarifa: number; total: number };
 export type DeskStatus = 'aguardando' | 'negociando' | 'acordo' | 'sem_acordo' | 'fora_do_orcamento';
@@ -52,9 +53,11 @@ export function parseScenario(query: Record<string, string | string[] | undefine
   const read = (value: string | string[] | undefined) => (typeof value === 'string' && /^\d{1,10}$/.test(value) ? Number(value) : undefined);
   const seed = read(query.semente);
   const bps = read(query.bps);
+  const origem = parseOrigin(query);
   return {
     seed: seed !== undefined && seed <= 0xffffffff ? seed : DEFAULT_SEED,
     bps: bps !== undefined && twin.grade.some((point) => point.bps === bps) ? bps : DEFAULT_BPS,
+    ...(origem ? { origem } : {}),
   };
 }
 
@@ -184,7 +187,7 @@ export function intentMandate(intent: Intent, scenario: Scenario, criadoEm: stri
   return {
     formato: 'glina-nexus/mandato-intencao@1',
     criado_em: criadoEm,
-    cenario: { rodada: scenario.seed, tarifa_bps: scenario.bps },
+    cenario: { rodada: scenario.seed, tarifa_bps: scenario.bps, origem_rede: originRecord(scenario.origem) },
     pedido: { ordens: intent.orders, teto_centavos: intent.teto, estilo: intent.estilo, negociacao: intent.mode },
     politicas: teamPolicies(intent),
   };

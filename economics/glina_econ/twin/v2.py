@@ -14,6 +14,7 @@ Todas as políticas de uma semente compartilham a mesma entrada (números aleat�
 import argparse
 import csv
 import json
+import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -198,7 +199,10 @@ def rodar(tarefas, processos=None):
     # processo e pode esgotar a memória. Um thread por processo não muda nenhum resultado.
     for variavel in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ.setdefault(variavel, "1")
-    with ProcessPoolExecutor(max_workers=processos) as pool:
+    # "spawn" em todo sistema: no Linux o padrão "fork" copia um processo que já tem threads do
+    # OpenBLAS ativas (numpy importado), o que pode travar os filhos. O Windows já usa "spawn".
+    contexto = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=processos, mp_context=contexto) as pool:
         return [linha for linhas in pool.map(rodar_semente, tarefas) for linha in linhas]
 
 

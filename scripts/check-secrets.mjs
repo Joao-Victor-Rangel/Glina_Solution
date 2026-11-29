@@ -52,8 +52,8 @@ function publishedHash(file, line, value) {
       line.trim() === `"explorer": "https://sepolia.etherscan.io/tx/${value}"` ||
       line.trim() === `"explorer": "https://sepolia.etherscan.io/tx/${value}",`;
   }
-  // Documentação: só links do Etherscan para transações já registradas nas evidências Sepolia.
-  if (file === "README.md" || file === "docs/task-matrix.md") {
+  // Documentação e recibos citados no Escritório: só links do Etherscan para transações já registradas nas evidências Sepolia.
+  if (file === "README.md" || file === "docs/task-matrix.md" || file === "apps/web/src/components/office.tsx") {
     return line.includes(`https://sepolia.etherscan.io/tx/${value}`) && recordedSepoliaHashes().has(value);
   }
   // Codehash de cada contrato no manifesto do deployment.

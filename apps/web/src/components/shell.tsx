@@ -45,7 +45,7 @@ function Frame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { account, network } = useSession();
   return <>
-    <a className="skip" href="#conteudo">Pular para o conteúdo</a>
+    <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
     {isDemo && <aside className="environment"><div><strong>{demoLabel}</strong>
       <span>Operações simuladas, sem envio à rede.</span></div></aside>}
     <header className="site-header">
@@ -54,7 +54,7 @@ function Frame({ children }: { children: ReactNode }) {
           <span className="brand-mark" aria-hidden="true" />Glina<span className="brand-sub">Nexus</span></Link>
         <nav aria-label="Menu principal" className="nav">
           {routes.slice(1).map((route) => <Link key={route.href} href={route.href}
-            aria-current={pathname === route.href ? 'page' : undefined}>{route.label}</Link>)}
+            aria-current={pathname === route.href ? 'page' : pathname.startsWith(`${route.href}/`) ? 'location' : undefined}>{route.label}</Link>)}
         </nav>
       </div>
     </header>

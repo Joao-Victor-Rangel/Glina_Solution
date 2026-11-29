@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/components/shell';
 import Home from '../src/app/page';
@@ -34,6 +34,14 @@ describe('Páginas em demonstração sem endereços', () => {
     render(<Shell><Page /></Shell>);
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getByText('Demonstração (dados fictícios)')).toBeVisible();
+  });
+
+  it('leva da página inicial e do mercado ao Escritório de câmbio', () => {
+    render(<Shell><Home /></Shell>);
+    expect(screen.getByRole('link', { name: 'Testar o Escritório' })).toHaveAttribute('href', '/mercado/escritorio');
+    cleanup();
+    render(<Shell><Market /></Shell>);
+    expect(screen.getByRole('link', { name: 'Montar equipe no Escritório' })).toHaveAttribute('href', '/mercado/escritorio');
   });
 
   function proposal(maxFee?: string) {

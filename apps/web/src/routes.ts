@@ -1,3 +1,5 @@
+export const officePath = '/mercado/escritorio';
+
 export const routes = [
   { href: '/', label: 'Início', description: 'Conheça o projeto e escolha uma operação.' },
   { href: '/carteira', label: 'Carteira', description: 'Consulte seus ativos e verifique uma transferência.' },

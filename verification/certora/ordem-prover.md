@@ -1,6 +1,6 @@
-# Ordem de submissão ao Certora Prover (preparada, não executada)
+# Ordem de submissão ao Certora Prover
 
-Nenhuma configuração foi enviada ao Prover. Cobrança zero no **Prover clássico** e aprovação escrita do usuário para a configuração e o commit são pré-condições de cada chamada. O AutoProver comercial está fora do roteiro. Todos os rótulos CVL continuam `compila-local` até haver resultados do Prover por regra. [Matriz de evidências](../matriz-evidencias.md) · [README Certora](README.md)
+Executada em 2026-11-29 no **Prover clássico**, na franquia gratuita, com saldo pré-pago zero e `0 billed` em todos os jobs. As seis cenas rodaram nesta ordem. Dos oito mutantes, três rodaram; os outros cinco não, porque a regra-alvo não foi provada na cena original. Resultados por regra, links dos relatórios e limitações estão na [rodada Prover-1](../../docs/reviews/round-prover-1.md). Cobrança zero no Prover clássico e aprovação escrita do usuário para a configuração e o commit continuam sendo pré-condições de cada chamada. AutoProver, AutoFuzzer e AI Auditor ficam fora do roteiro. [Matriz de evidências](../matriz-evidencias.md) · [README Certora](README.md)
 
 ## Checklist antes de cada submissão
 
@@ -57,5 +57,6 @@ As regras esperadas para cada mutante estão na tabela de [README.md](README.md#
 ## Leitura dos resultados
 
 - `verificada-prover` exige a regra verde **e** a sanidade sem vacuidade. Uma regra verde com `satisfy` inalcançável ou sanidade vazia é vacuidade, não prova.
+- Um "Unwinding condition in a loop" sem `optimistic_loop` ou uma falha de hash de `bytes` de tamanho simbólico fica registrado como `inconclusiva`. Não é contraexemplo da propriedade nem prova.
 - Um `timeout` fica registrado como `timeout`, sem reinterpretação. Ajustes de `loop_iter`, `optimistic_loop` ou summaries mudam as hipóteses e exigem nova linha na matriz.
 - Um `contraexemplo` vem com a testemunha do Prover e a identificação do modelo e da versão.

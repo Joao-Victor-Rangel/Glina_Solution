@@ -2,6 +2,7 @@
 
 import { addresses, assetAddress, assets, chain, contractNames, isDemo } from '../config';
 import { demoAssets } from '../data/demo';
+import { proverMutants, proverRuns } from '../data/prover';
 import { read } from '../lib/chain';
 import { assetAbi } from '../lib/contracts';
 import { RequireConnection } from './shell';
@@ -40,12 +41,24 @@ export default function Audit() {
         </Table>}
       </Panel>
     </div>
+    <Panel title="Verificação formal no Certora Prover">
+      <p>Primeira rodada no Prover clássico, em 29/11/2026. Uma regra só conta como provada quando a checagem de sanidade também passa.
+        As demais terminaram com contraexemplo, timeout, limite de laço ou de hash, ou prova vácua. O registro explica cada caso.</p>
+      <Table caption="Regras e invariantes provados por cena" columns={['Cena', 'Provadas', 'Commit', 'Relatório']}>
+        {proverRuns.map((run) => <tr key={run.conf}><th scope="row">{run.scene} <code>{run.conf}</code></th>
+          <td>{run.proven} de {run.checked}</td><td><code>{run.commit}</code></td>
+          <td><a href={run.report} target="_blank" rel="noreferrer">Abrir no Certora</a></td></tr>)}
+      </Table>
+      <p>Mutantes: {proverMutants.killed} de {proverMutants.total} mortos pelo Prover. Os outros cinco não rodaram porque a regra que deveria detectá-los não foi provada na versão original.
+        Os relatórios exigem login na Certora. <a href="/docs/reviews/round-prover-1.md">Registro completo da rodada</a></p>
+    </Panel>
     <div className="card-grid">
       <Panel title="Relatórios">
         <ul className="link-list">
           <li><a href="/docs/reports/gas.md">Medições de gas</a></li>
           <li><a href="/docs/review-log.md">Registro de revisões</a></li>
           <li><a href="/docs/privacidade-onchain.md">Inventário de privacidade na rede</a></li>
+          <li><a href="/docs/reviews/round-prover-1.md">Rodada do Certora Prover</a></li>
         </ul>
         <details><summary>Comandos para reproduzir</summary>
           <pre>{`# Na raiz do repositório
@@ -63,6 +76,7 @@ npm --prefix apps/web test
           <li>Endereços, saldos e registros de operação podem ser consultados na blockchain pública.</li>
           <li>Uma verificação antecipada reflete o estado consultado. A rede aplica as regras vigentes quando executa a operação.</li>
           <li>A comprovação de lastro registra a declaração de um custodiante simulado.</li>
+          <li>No Certora Prover, conservação de saldo, lastro na emissão, atomicidade com rollback e assinatura do oráculo ainda não estão provados.</li>
         </ul>
       </Panel>
     </div>

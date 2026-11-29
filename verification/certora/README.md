@@ -1,13 +1,16 @@
 # Certora CVL
 
-As 14 configurações da rodada CVL-2 passaram na compilação e tipagem local. São seis cenas e oito variantes de cobertura, cada uma com um `.conf` próprio. A transcrição registra os códigos de saída e a matriz relaciona SPEC, Z3, Hardhat e CVL. [Rodada e transcrição](../../docs/reviews/round-cvl2.md) · [Matriz de verificação](../../docs/verificacao-formal.md)
+As 14 configurações da rodada CVL-2 passaram na compilação e tipagem local. São seis cenas e oito variantes de cobertura, cada uma com um `.conf` próprio. A transcrição registra os códigos de saída e a matriz relaciona SPEC, Z3, Hardhat e CVL. Em 2026-11-29, as seis cenas e três mutantes rodaram no Certora Prover clássico. [Rodada e transcrição](../../docs/reviews/round-cvl2.md) · [Rodada Prover-1](../../docs/reviews/round-prover-1.md) · [Matriz de verificação](../../docs/verificacao-formal.md)
 
 | Rótulo | Evidência necessária |
 |---|---|
 | `especificada` | Propriedade formulada com escopo e hipótese registrados. |
 | `compila-local` | Código Solidity compilado e CVL aceito pelo typechecker em `--compilation_steps_only`. |
-| `verificada-prover` | Resultado bem-sucedido do Prover para a regra, com configuração e hipóteses registradas. |
+| `verificada-prover` | Resultado bem-sucedido do Prover para a regra, com sanidade sem falha e com configuração e hipóteses registradas. |
 | `contraexemplo` | Violação observada com testemunha e identificação da ferramenta e do modelo. |
+| `inconclusiva` | O Prover atingiu o limite de desenrolamento de laço ou de hash de `bytes` de tamanho simbólico, sem hipótese otimista. Não é prova nem contraexemplo. |
+| `timeout` | O Prover esgotou o tempo da regra. |
+| `sanidade` | A regra passou, mas a checagem de sanidade acusou prova vácua, asserção tautológica, `require` redundante ou invariante verdadeiro em qualquer estado. |
 
 ## Preparar um clone limpo no Windows
 
@@ -47,7 +50,7 @@ O runner remove `CERTORAKEY` do ambiente durante as chamadas locais, configura `
 
 O adaptador em `support/windows/sitecustomize.py` corrige caminhos do CLI 8.20.3 em memória. Ele normaliza metadados de imports CVL e chaves do solc, aceita letras de drive, preserva espaços nas chamadas do compilador e coloca os artefatos em `.certora_internal/`. O runner copia o pacote OpenZeppelin para a área ignorada `verification/.tools/certora-deps/` quando `node_modules` é uma junção. A cópia permite que o solc encontre os mesmos fontes dentro da raiz autorizada. Os pacotes do CLI, os JARs e os fontes de produção permanecem intactos.
 
-## Submissão futura ao Prover
+## Submissão ao Prover
 
 Cada chamada envia os fontes de uma configuração. Confirme cobrança zero e aprovação escrita para a configuração e o commit antes de carregar `CERTORAKEY` no ambiente do processo. O formato de `-ApprovalFile` e a sequência de pré-checagens estão na [ordem de submissão](ordem-prover.md).
 
@@ -59,30 +62,30 @@ O script exige `-Confirm`, `-ApprovalFile`, uma chave presente e um caminho de c
 
 ## Cenas e hipóteses
 
-- **Ativos.** `RestrictedShare.spec` e `TokenizedCurrency.spec` importam as regras da base comum e do AccessControl. O vínculo `identity` resolve chamadas no `IdentityRegistry` real. A cena da moeda tem dois oráculos reais e um dublê que reverte. As regras de lastro leem a fotografia do oráculo selecionado e exercitam a troca com e sem fotografia vigente. Configurar um endereço com código é uma fronteira de confiança do admin raiz.
+- **Ativos.** `RestrictedShare.spec` e `TokenizedCurrency.spec` importam as regras da base comum e do AccessControl e as ativam com `use rule` e `use invariant`. Sem `use`, o CVL não verifica regras importadas. As demais cenas importam `AccessControl.spec` sem `use`, e nelas essas regras não rodam. O vínculo `identity` resolve chamadas no `IdentityRegistry` real. A cena da moeda tem dois oráculos reais e um dublê que reverte. As regras de lastro leem a fotografia do oráculo selecionado e exercitam a troca com e sem fotografia vigente. Configurar um endereço com código é uma fronteira de confiança do admin raiz.
 - **Contabilidade.** Os hooks do ERC-20 OZ 5.6.1 acompanham `_balances` por carteira e `_totalSupply`. A soma incremental e o mapa fantasma começam em zero por `init_state axiom`. A igualdade entre o mapa e o saldo concreto é uma invariante. A soma não negativa `usum` dá base para os limites por conta e para deltas matemáticos. As regras de fluxo ligam aumentos e reduções de supply a `issue` e `redeem` e verificam o contador concreto de resgates. `approve`, débito finito e preservação de allowance infinita têm pós-condições próprias.
 - **Relógio e prévias.** Uma chamada e sua prévia usam o mesmo bloco. Os motivos (endereço, pausa, elegibilidade, jurisdição, saldo, carência, teto e allowance) têm ordem especificada. A preservação da trava bruta usa o mesmo timestamp em pré e pós-estado e pressupõe avanço monótono entre transações. O getter da trava efetiva usa o mínimo entre trava bruta e saldo. Uma trava bruta vencida pode exceder o saldo. `canIssue` avalia guardas do token e do lastro. A execução também depende do papel de emissor e da aritmética do prazo em `uint64`. A autorização de emissor é uma condição separada para a interface.
 - **Oráculo.** O summary substitui `ECDSA.tryRecoverCalldata` por um ghost determinístico indexado por digest e assinatura. Zero significa falha de recuperação. Assume a correspondência entre assinatura, digest e signatário. Comprimento, malleabilidade, segurança criptográfica e custódia real ficam fora do CVL. O código de produção ainda calcula o digest e consulta o papel do signatário. `OracleReference` testa a codificação EIP-712 e lê `block.chainid` em Solidity. A separação de domínios usa a hipótese de resistência a colisões do Keccak. `OracleReserveSubject` expõe três getters sem caminho de escrita pós-construção, exclusivamente na cena do oráculo e no seu mutante.
 - **Mercado com tokens reais.** As instâncias de cena `AssetCurrency` e `PaymentCurrency` executam a lógica das moedas com registro compartilhado. `MarketReference` codifica os hashes e implementa a referência de admissão. Envio e aceite comparam os compromissos à cotação e verificam o teto efetivo de 2%. A regra de cotação mantém o testemunho do valor calculado quando a tarifa vigente torna uma proposta iliquidável. A custódia começa em saldo zero e exige exclusão na admissão. No cenário nominal, o hash imutável é simbólico para admitir instâncias de cena com metadados distintos. Os testes EVM exercitam o hash concreto de produção.
 - **Falhas tardias e SEC-1.** `settlement.conf` usa o mercado real com dublês. As regras de rollback e delta partem de um pré-estado de injeção com os dublês vinculados. Uma chamada de controle completa as três pernas e os ghosts distinguem falhas tardias do rollback do recibo. `rejectsNonconformingAssetAtAdmission` roda a API de produção com o hash canônico e afirma que o ativo não conforme é recusado na listagem. O teste Solidity também exercita a recusa de BRL não conforme no construtor.
 - **Parâmetros de prova.** `currency.conf`, `market.conf` e `settlement.conf` usam `rule_sanity: "advanced"`. As demais cenas e variantes usam `"basic"`. `parametric_contracts` limita regras `method f` e passos indutivos aos seletores do contrato principal. Os contratos auxiliares continuam disponíveis nas chamadas vinculadas. `optimistic_loop` e `loop_iter` estão ausentes. Um limite atingido deve ser inspecionado no Prover. A instrumentação de funções internas continua ativa para o summary ECDSA. Os source finders de variáveis locais foram desabilitados após `Stack too deep` em bytecode instrumentado.
-- **Alcançabilidade.** As regras `reach*` contêm `satisfy` e os cenários encadeados executam chamadas reais do modelo. Estados iniciais de uma regra podem ser simbólicos, sujeitos aos `require` e invariantes invocados. A execução local ainda não confirmou testemunhas, base ou passo indutivo.
+- **Alcançabilidade.** As regras `reach*` contêm `satisfy` e os cenários encadeados executam chamadas reais do modelo. Estados iniciais de uma regra podem ser simbólicos, sujeitos aos `require` e invariantes invocados. O resultado de cada testemunha no Prover está na [rodada Prover-1](../../docs/reviews/round-prover-1.md).
 
 ## Matriz de mutantes
 
-As cópias preservam a API e têm uma alteração funcional por configuração. As importações foram ajustadas para sua localização. A tabela identifica as violações esperadas no Prover. O status local registra a compilação da versão mutada.
+As cópias preservam a API e têm uma alteração funcional por configuração. As importações foram ajustadas para sua localização. A tabela identifica as violações esperadas no Prover e o resultado da rodada Prover-1. Um mutante só é morto quando a regra-alvo é provada na cena original e violada no mutante.
 
 | Configuração em `mutantes/` | Alteração | Regra que deve acusar a violação | Estado |
 |---|---|---|---|
-| `motivo-trocado/mutant.conf` | A prévia troca destinatário não aprovado por carência ativa. | `transferChecks`, `delegatedChecks` | `compila-local` |
-| `sem-debito-allowance/mutant.conf` | Mantém a checagem de allowance suficiente e omite o débito finito. | `delegatedAllowanceDebit` | `compila-local` |
-| `sem-teto/mutant.conf` | Suprime o teto em entradas de cota. | `onlyMovementRoutes`, `transferChecks`, `delegatedChecks`, `issueChecks` | `compila-local` |
-| `sem-carencia/mutant.conf` | Permite usar saldo em carência. | `transferChecks`, `delegatedChecks`, `activeRawLockPreserved` | `compila-local` |
-| `sem-cobertura/mutant.conf` | Suprime a rejeição por reserva efetiva insuficiente. | `issueUsesLiveCoverage` | `compila-local` |
-| `sem-perna-tarifa/mutant.conf` | Consome a oferta e confirma a liquidação sem a perna da tarifa positiva. | `acceptIsAtomic` | `compila-local` |
-| `replay-oraculo/mutant.conf` | Aceita sequência igual à corrente. | `successfulSubmissionAdvancesSequence`, `attestationChecks`, `rejectReplay` | `compila-local` |
-| `sem-validade-maxima/mutant.conf` | Retira a validade máxima de credencial. | `credentialIssuance` | `compila-local` |
+| `motivo-trocado/mutant.conf` | A prévia troca destinatário não aprovado por carência ativa. | `transferChecks`, `delegatedChecks` | não executada: alvos violados no original |
+| `sem-debito-allowance/mutant.conf` | Mantém a checagem de allowance suficiente e omite o débito finito. | `delegatedAllowanceDebit` | **morto** (`delegatedAllowanceDebit`) |
+| `sem-teto/mutant.conf` | Suprime o teto em entradas de cota. | `onlyMovementRoutes`, `transferChecks`, `delegatedChecks`, `issueChecks` | **morto** (`issueChecks`, `issuePreviewEquivalence`) |
+| `sem-carencia/mutant.conf` | Permite usar saldo em carência. | `transferChecks`, `delegatedChecks`, `activeRawLockPreserved` | não executada: alvos violados no original |
+| `sem-cobertura/mutant.conf` | Suprime a rejeição por reserva efetiva insuficiente. | `issueUsesLiveCoverage` | não executada: alvo em timeout no original |
+| `sem-perna-tarifa/mutant.conf` | Consome a oferta e confirma a liquidação sem a perna da tarifa positiva. | `acceptIsAtomic` | não executada: alvo violado por havoc no original |
+| `replay-oraculo/mutant.conf` | Aceita sequência igual à corrente. | `successfulSubmissionAdvancesSequence`, `attestationChecks`, `rejectReplay` | não executada: alvos inconclusivos no original |
+| `sem-validade-maxima/mutant.conf` | Retira a validade máxima de credencial. | `credentialIssuance` | **morto** (`credentialIssuance`) |
 
-As quatro variantes de cota carregam o spec inteiro porque a seleção de regras importadas falhou com o CLI 8.20.3 na checagem inicial. As outras quatro selecionam as regras da matriz.
+As quatro variantes de cota carregam o spec inteiro porque a seleção de regras importadas falhou com o CLI 8.20.3 na checagem inicial. As outras quatro selecionam as regras da matriz. Em `sem-teto`, só `issueChecks` e `issuePreviewEquivalence` mudaram de status; `onlyMovementRoutes`, `transferChecks` e `delegatedChecks` já eram violadas no original.
 
 O registro expõe somente endereço, grupo opaco e validade nos parâmetros e eventos de credencial, com o sinal ativo no armazenamento. Essa inspeção é estrutural. O CVL não classifica o significado de valores escolhidos por usuários nem cobre correlação de endereços ou tratamento off-chain. [Esquema de credencial](../../contracts/src/IdentityRegistry.sol) · [Privacidade on-chain](../../docs/privacidade-onchain.md)

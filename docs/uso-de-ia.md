@@ -34,6 +34,8 @@ A tela Mercado tem um assistente que recebe um objetivo em texto ("quero comprar
 - **Quem assina é a pessoa.** O painel mostra valores, regras e passos, sem botão de assinatura. A proposta só existe depois que a pessoa a envia pela carteira, e o contrato confere tudo de novo na execução.
 - **Limites de uso e custo.** 4 pedidos por minuto e 30 por dia por cliente, 120 por hora no total, até 5 rodadas de ferramentas e um teto de gasto (`AGENTE_TETO_USD`, padrão US$ 5) calculado pelo uso de tokens. Sem chave, sem orçamento ou com falha do provedor, a resposta cai numa seleção determinística (oferta aberta mais barata em relação ao canal direto) e informa `modo: "deterministico"`.
 
+Para a demonstração ao vivo, `contracts/scripts/post-offer.ts --confirm-sepolia` publica uma oferta aberta a partir de uma carteira de demonstração (confere as três pernas por leitura antes, pede `PUBLICAR` e cada envio passa pelo `ENVIAR`); os hashes ficam em `contracts/deployments/sepolia-oferta-aberta.json`.
+
 Os testes em `apps/api/tests/test_agente.py` cobrem injeção no objetivo (pedido para aceitar, carteira no texto, preço abaixo do pedido), ferramentas inexistentes, divergências, pernas bloqueadas, orçamento esgotado e limites de uso.
 
 ## Responsabilidade científica

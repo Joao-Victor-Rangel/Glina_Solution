@@ -1,0 +1,33 @@
+{
+  "scope": {
+    "chainId": 11155111,
+    "market": "0xb41B316D3f1295071AB24a540174B473B7194994"
+  },
+  "offers": [
+    {
+      "asset": "EUR",
+      "assetAddress": "0xf9648770649Ee65691a020735Af0F27252fE1a29",
+      "seller": "0xc8F184BdFc4ed7106eBA8EFe8D5a75005196C1C9",
+      "quantity": "10000",
+      "askPrice": "570",
+      "expiry": "1798506264",
+      "steps": [
+        {
+          "step": "aprovacao-ativo",
+          "hash": "0xe18f40b828eb05c48246338c06f27cbea2b707a07c700c60992291281abb8728",
+          "status": "success",
+          "explorer": "https://sepolia.etherscan.io/tx/0xe18f40b828eb05c48246338c06f27cbea2b707a07c700c60992291281abb8728",
+          "block": "12233576"
+        },
+        {
+          "step": "oferta",
+          "hash": "0xf2a6fa8817a4ef817019878d63cd4b778e7612828ff5559bf3f49e7d5fa0717c",
+          "status": "success",
+          "explorer": "https://sepolia.etherscan.io/tx/0xf2a6fa8817a4ef817019878d63cd4b778e7612828ff5559bf3f49e7d5fa0717c",
+          "block": "12233589"
+        }
+      ],
+      "offerId": "2"
+    }
+  ]
+}

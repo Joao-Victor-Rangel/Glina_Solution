@@ -10,6 +10,7 @@ COPY apps/api/glina_api/*.py ./glina_api/
 COPY economics/glina_econ/*.py /app/economics/glina_econ/
 COPY economics/glina_econ/twin/*.py /app/economics/glina_econ/twin/
 COPY contracts/src/*.sol /app/contracts/src/
+COPY contracts/deployments/sepolia-manifest.json /app/contracts/deployments/
 
 USER 10001:10001
 EXPOSE 8000

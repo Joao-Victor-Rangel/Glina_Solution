@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Address } from 'viem';
-import { addresses, isDemo, tradedCurrencies } from '../config';
+import { addresses, apiUrl, isDemo, tradedCurrencies } from '../config';
 import { demoDate, demoFeeBps, demoMarketOffers, demoRefs } from '../data/demo';
 import pricing from '../data/preco-exemplo.json';
 import { read } from '../lib/chain';
@@ -12,6 +12,7 @@ import { brl, dateTime, readUnits, units } from '../lib/format';
 import { cancelled, comparison, effectiveFeeTooHigh, executed, marketContract, marketData, marketReferences, open,
   orderStatus, proposalAmounts, referenceBlockWindow,
   type Offer, type Proposal, type TradedCurrency } from '../lib/market';
+import AgentPanel from './agent';
 import { RequireConnection } from './shell';
 import { useReading, useSession, useTransaction } from './session';
 import { ExplanationCard, PageHeader, Panel, Table, TransactionFeedback } from './ui';
@@ -172,6 +173,7 @@ export default function Market() {
       })}</dl>
       {feeBps !== undefined && <p>Tarifa vigente: {units(feeBps)}% sobre o valor negociado em BRL de teste.</p>}
     </Panel>
+    {!isDemo && apiUrl && <AgentPanel api={apiUrl} />}
     {ttl !== undefined && canSign && <details className="panel"><summary>Publicar oferta de venda</summary>
       <OfferForm currencies={isDemo ? tradedCurrencies : data!.listed} ttl={ttl} busy={transaction.busy} publish={publish} />
     </details>}

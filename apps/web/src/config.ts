@@ -12,6 +12,7 @@ export type Asset = (typeof assets)[number];
 export type Currency = (typeof currencies)[number];
 
 const config = validatePublicConfig({
+  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID,
   NEXT_PUBLIC_EXPLORER_URL: process.env.NEXT_PUBLIC_EXPLORER_URL,
   NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS: process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS,
@@ -30,6 +31,8 @@ export const addresses = Object.fromEntries(contractNames.map((name) => {
 })) as Record<Contract, ReturnType<typeof getAddress> | undefined>;
 export const invalidAddresses = contractNames.filter((name) => config.errors.includes(contractConfig[name][0]));
 export const isDemo = config.isDemo;
+/** Origem da API do assistente de proposta; sem ela o painel do agente não aparece. */
+export const apiUrl = config.apiUrl;
 export const onChainEnabled = !isDemo && config.errors.length === 0;
 export const validChain = !config.errors.includes('NEXT_PUBLIC_CHAIN_ID');
 export const demoLabel = 'Demonstração (dados fictícios)';

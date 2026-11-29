@@ -1,0 +1,89 @@
+{
+  "note": "Carteiras exclusivas de teste na Sepolia. Chaves no keystore do Hardhat deste computador.",
+  "wallets": {
+    "deployer": {
+      "address": "0x4d920Dc1017553037E3e38BdD42B46784e316788",
+      "keystore": "SEPOLIA_PRIVATE_KEY",
+      "role": "implanta os contratos (renuncia aos papéis no fim)",
+      "fundEth": "0.5"
+    },
+    "admin": {
+      "address": "0xF284Ccb45F104BbAa5B1aD6Ac572Bd838a180266",
+      "keystore": "SEPOLIA_ADMIN_PRIVATE_KEY",
+      "role": "administração raiz",
+      "fundEth": "0"
+    },
+    "policyAdmin": {
+      "address": "0x340125D4A0AF34fe209E78Ed8b3C40881777d1be",
+      "keystore": "SEPOLIA_POLICY_ADMIN_PRIVATE_KEY",
+      "role": "gestor de políticas e tarifas",
+      "fundEth": "0"
+    },
+    "issuer": {
+      "address": "0x5bfFc53287918678E2dB53f5da45b9C09b8fff03",
+      "keystore": "SEPOLIA_ISSUER_PRIVATE_KEY",
+      "role": "emissor",
+      "fundEth": "0.03"
+    },
+    "redeemer": {
+      "address": "0xa1D1860Fa0B0D58412047f4df41A738cb3AD492b",
+      "keystore": "SEPOLIA_REDEEMER_PRIVATE_KEY",
+      "role": "resgate",
+      "fundEth": "0"
+    },
+    "pauser": {
+      "address": "0x9d34c69768ed928049FE311aDF751B0FA24Ab27f",
+      "keystore": "SEPOLIA_PAUSER_PRIVATE_KEY",
+      "role": "pausa e listagem do mercado",
+      "fundEth": "0"
+    },
+    "registrar": {
+      "address": "0xeb278Eb24F58585717F4Ed7D09f0cf6c47806D28",
+      "keystore": "SEPOLIA_REGISTRAR_PRIVATE_KEY",
+      "role": "registrador de credenciais",
+      "fundEth": "0.03"
+    },
+    "attestor": {
+      "address": "0x269BF16a0476C5aaEbc5014Dc567809131A418e3",
+      "keystore": "SEPOLIA_ATTESTOR_PRIVATE_KEY",
+      "role": "atestador de reservas",
+      "fundEth": "0.03"
+    },
+    "treasury": {
+      "address": "0xf742e8fC45b7EBD4267400f4A9a5314e910838eA",
+      "keystore": "SEPOLIA_TREASURY_PRIVATE_KEY",
+      "role": "tesouraria (recebe a tarifa)",
+      "fundEth": "0"
+    },
+    "smokeSender": {
+      "address": "0xFe979E5c84A9100f3cb1B758a578271b2a88Ab70",
+      "keystore": "SEPOLIA_SMOKE_SENDER_PRIVATE_KEY",
+      "role": "R02: remetente",
+      "fundEth": "0.01"
+    },
+    "smokeRecipient": {
+      "address": "0x3Dd9a24d72949c409cF42EA823a7103090ca352E",
+      "keystore": "SEPOLIA_SMOKE_RECIPIENT_PRIVATE_KEY",
+      "role": "R02: destinatário credenciado",
+      "fundEth": "0"
+    },
+    "smokeBlocked": {
+      "address": "0xB9BE12f36E8D858DFafda7eeE39Bb1c99DF0C54D",
+      "keystore": "SEPOLIA_SMOKE_BLOCKED_PRIVATE_KEY",
+      "role": "R02: destinatário sem credencial",
+      "fundEth": "0"
+    },
+    "demoSeller": {
+      "address": "0x3Ce915A1fB5Cb4f4bC7E5a852F18b725E81864c5",
+      "keystore": "SEPOLIA_DEMO_SELLER_PRIVATE_KEY",
+      "role": "demo: vendedor",
+      "fundEth": "0.02"
+    },
+    "demoBuyer": {
+      "address": "0xc8F184BdFc4ed7106eBA8EFe8D5a75005196C1C9",
+      "keystore": "SEPOLIA_DEMO_BUYER_PRIVATE_KEY",
+      "role": "demo: comprador",
+      "fundEth": "0.02"
+    }
+  }
+}

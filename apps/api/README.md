@@ -36,6 +36,8 @@ O serviço funciona sem conexão de blockchain e oferece somente explicações e
 
 Crie um projeto e um serviço vazios. Deixe a fonte Git desconectada durante a configuração. Configure contexto na raiz do repositório, Dockerfile `apps/api/Dockerfile`, configuração `/apps/api/railway.json` e `CORS_ORIGINS` vazia. Se houver um cliente de navegador, use a lista de origens HTTP(S) na forma que o navegador serializa, com host minúsculo, sem porta padrão, barra, consulta ou fragmento.
 
+Em serviços novos a Railway recusa `railway.json` (config as code foi substituída por `.railway/railway.ts`). Nesse caso, defina no serviço os mesmos valores: Dockerfile `apps/api/Dockerfile`, health check `/health` e timeout de 60 s. O serviço publicado (`https://api-production-929dd47c.up.railway.app`) foi configurado assim e recebeu o código por `railway up`, sem fonte Git.
+
 Publique manualmente o SHA autorizado com o Git desconectado. Se usar integração Git, desligue deploys por push e confirme o ajuste **antes** de conectar. Se o painel só oferecer o ajuste após conectar, proteja antes um branch dedicado, como `deploy/api`, e permita alterações apenas pelo fluxo de release com autorização explícita para cada SHA. Conecte somente esse branch, com autorização para o primeiro deploy. Se a proteção estiver indisponível, mantenha a fonte desconectada.
 
 O roteiro detalha a conferência do SHA, do contexto Docker e do smoke. [Infraestrutura pública T2](../../docs/reports/t2-infra-publica.md#railway-api)

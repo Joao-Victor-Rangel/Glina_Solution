@@ -4,6 +4,27 @@ Projeto para o Hacklab Glina 2026, Desafio 9 (ativos tokenizados). Cotas de inve
 
 > **Dados fictícios.** Identidades, reservas, cotações e clientes são sintéticos. Nada aqui é oferta de investimento.
 
+## Links públicos
+
+| O quê | Onde |
+|---|---|
+| Site (Vercel, lê os contratos da Sepolia) | https://glina-nexus.vercel.app |
+| API (Railway, FastAPI) | https://api-production-929dd47c.up.railway.app/health |
+| Manifesto do deployment Sepolia | [`contracts/deployments/sepolia-manifest.json`](contracts/deployments/sepolia-manifest.json) |
+
+Contratos na Sepolia (chain 11155111), implantados do commit `050e980` e conferidos por `check-deploy` (papéis, políticas, oráculo, listagens e bytecode exato):
+
+| Contrato | Endereço |
+|---|---|
+| IdentityRegistry | [0x19988cd58879e14E502E9CDc12B00Dc39701e31C](https://sepolia.etherscan.io/address/0x19988cd58879e14E502E9CDc12B00Dc39701e31C) |
+| RestrictedShare | [0xC27Cc9955DeB7621b9A561f3a307088573e680F0](https://sepolia.etherscan.io/address/0xC27Cc9955DeB7621b9A561f3a307088573e680F0) |
+| BRL | [0x80f72cdD8137672d1DFE18bCC77dbCE3f7f40Ad0](https://sepolia.etherscan.io/address/0x80f72cdD8137672d1DFE18bCC77dbCE3f7f40Ad0) |
+| EUR | [0xf9648770649Ee65691a020735Af0F27252fE1a29](https://sepolia.etherscan.io/address/0xf9648770649Ee65691a020735Af0F27252fE1a29) |
+| USD | [0x595975c215fdaaF97d4B24A0A657618E25b2dC29](https://sepolia.etherscan.io/address/0x595975c215fdaaF97d4B24A0A657618E25b2dC29) |
+| GBP | [0x43B051915B58291364DC60BC0Fc7F8Ec3781eC75](https://sepolia.etherscan.io/address/0x43B051915B58291364DC60BC0Fc7F8Ec3781eC75) |
+| ReserveOracle | [0x6AF1E92C3a59f9f60F75407C00BD9a7081aB27B7](https://sepolia.etherscan.io/address/0x6AF1E92C3a59f9f60F75407C00BD9a7081aB27B7) |
+| SecondaryMarket | [0xb41B316D3f1295071AB24a540174B473B7194994](https://sepolia.etherscan.io/address/0xb41B316D3f1295071AB24a540174B473B7194994) |
+
 ## O que existe
 
 | Área | Onde | Resumo |
@@ -13,7 +34,7 @@ Projeto para o Hacklab Glina 2026, Desafio 9 (ativos tokenizados). Cotas de inve
 | Verificação formal | [`verification`](verification) | modelo Z3 indutivo e especificações Certora CVL (ver [`docs/verificacao-formal.md`](docs/verificacao-formal.md)) |
 | Economia | [`economics`](economics) | preço transparente (exemplo 6.1), deságio, barganha de Nash, matching, Digital Twin A/B/C |
 | API | [`apps/api`](apps/api) | FastAPI: explicações em português, decodificação de erros, cotação |
-| Web | [`apps/web`](apps/web) | Next.js + viem: carteira, mercado, compliance, lastro, Digital Twin, auditoria, explicações; modo demonstração sem contratos |
+| Web | [`apps/web`](apps/web) | Next.js + viem: carteira, mercado, compliance, lastro, Digital Twin, auditoria, explicações; lê os contratos da Sepolia pelo manifesto e cai no modo demonstração sem endereços |
 | Implantação | [`contracts/ignition`](contracts/ignition), [`contracts/scripts`](contracts/scripts), [`.github/workflows`](.github/workflows) | módulo Ignition, verificação de papéis, roteiro de evidências R02, CI; Sepolia só com confirmação explícita |
 | Decisões | [`docs/adr`](docs/adr) | ponto único de movimentação (0001); correções da auditoria (0002) |
 | Revisões | [`docs/review-log.md`](docs/review-log.md) | cada rodada de implementação e revisão adversarial |
@@ -63,12 +84,15 @@ Variáveis de ambiente: [`.env.example`](.env.example) (sem valores reais). A ch
 | Certora | 14/14 configurações compilam e tipam localmente; **nenhuma regra executada no Prover** (acesso pendente) |
 | Economia / API / web | 142 / 61 / 47 testes; build da web ok |
 | Ensaio R02 local | sucesso e falha minerada na rede local (chain 31337) |
+| R02 em Sepolia | [transferência permitida](https://sepolia.etherscan.io/tx/0x93748ffb008c35368921aea2e706e08b2c2023b1a0f66eb89681289d645e1473) e [transferência para carteira sem credencial, revertida](https://sepolia.etherscan.io/tx/0x018a0a306f5966b81f1d983b2c906fb7a3a602d4f8252de13faed8cf0fbd8d86) ([evidências](contracts/deployments/sepolia-evidencias.json)) |
+| Mercado e lastro em Sepolia (EUR) | [aceite atômico](https://sepolia.etherscan.io/tx/0x830ccbef574e7a13410233a2d167685c1cc5b55bee00a054ef992ccfd3c3ad63) de 100,00 EUR a 5,85 (bruto 585,00 BRL, tarifa 5,85); [atestação de déficit](https://sepolia.etherscan.io/tx/0xe2fcffd9f728bb5fc65bf2de904baae9eabbdaa91d8426ee9492e4439df00503), [emissão revertida](https://sepolia.etherscan.io/tx/0xea6442a4cefe2537fbdfab0c30aab2da84fd7bf31cef59c46cb8b67f4bbeec66) (motivo 15) e [cobertura restaurada](https://sepolia.etherscan.io/tx/0x2ddf53ec97c483b7c95721a142854e7986ad0b477795f2458f2f4b2d7ec0ea47) ([evidências](contracts/deployments/sepolia-demo-mercado.json)) |
+| API publicada | `node scripts/smoke-api.mjs https://api-production-929dd47c.up.railway.app` → 12/12 verificações |
 
 Os números acima foram reexecutados; os comandos e saídas estão em [`docs/review-log.md`](docs/review-log.md) e [`docs/reviews`](docs/reviews).
 
 ## Limitações
 
-- **R02 em Sepolia ainda não executado:** os scripts estão prontos e protegidos; falta implantação autorizada e os dois hashes (sucesso e falha minerada).
+- **Sepolia com carteiras simples:** cada papel usa uma carteira própria (EOA) gerada para o teste; um deploy fora da rede de teste deve usar multisig (ADR 0002).
 - **Certora:** especificações escritas e revisadas por duas sessões independentes, mas só compiladas localmente. Z3 prova propriedades do **modelo abstrato**, não do bytecode. Fuzz e invariantes são amostras.
 - **Confiança declarada:** administrador raiz, registrador, emissor, atestador e custodiante fictício (ver ADR 0002 e [`docs/integracao-servicos.md`](docs/integracao-servicos.md)). Renúncia do último admin congela a governança; o deploy externo deve usar multisig.
 - **Digital Twin:** dados sintéticos; no cenário central a tarifa que maximiza só a margem da instituição elimina o P2P (resultado registrado, não forçado).

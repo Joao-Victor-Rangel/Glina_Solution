@@ -52,4 +52,12 @@ describe('Configuração pública antes da compilação', () => {
     }, manifest).errors).toEqual(['NEXT_PUBLIC_EXPLORER_URL', 'NEXT_PUBLIC_DESCONHECIDA', 'NEXT_PUBLIC_RPC_URL']);
     expect(validatePublicConfig({ NEXT_PUBLIC_EXPLORER_URL: 'https://sepolia.etherscan.io/' }, manifest).errors).toEqual([]);
   });
+
+  it('aceita só os nomes exatos das variáveis de sistema da Vercel', () => {
+    expect(validatePublicConfig({
+      NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG: '{}', NEXT_PUBLIC_VERCEL_ENV: 'preview',
+      NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA: 'abc',
+    }, manifest).errors).toEqual([]);
+    expect(validatePublicConfig({ NEXT_PUBLIC_VERCEL_SEGREDO: 'x' }, manifest).errors).toEqual(['NEXT_PUBLIC_VERCEL_SEGREDO']);
+  });
 });

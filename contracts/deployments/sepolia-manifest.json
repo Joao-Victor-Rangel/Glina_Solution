@@ -1,0 +1,69 @@
+{
+  "chainId": 11155111,
+  "network": "sepolia",
+  "checkedAtBlock": "12233266",
+  "source": {
+    "commit": "050e980cb252b41f9bf97552cb1dfadf5282d1a5",
+    "dirty": false
+  },
+  "deployer": "0x4d920Dc1017553037E3e38BdD42B46784e316788",
+  "addresses": {
+    "identity": "0x19988cd58879e14E502E9CDc12B00Dc39701e31C",
+    "share": "0xC27Cc9955DeB7621b9A561f3a307088573e680F0",
+    "brl": "0x80f72cdD8137672d1DFE18bCC77dbCE3f7f40Ad0",
+    "eur": "0xf9648770649Ee65691a020735Af0F27252fE1a29",
+    "usd": "0x595975c215fdaaF97d4B24A0A657618E25b2dC29",
+    "gbp": "0x43B051915B58291364DC60BC0Fc7F8Ec3781eC75",
+    "oracle": "0x6AF1E92C3a59f9f60F75407C00BD9a7081aB27B7",
+    "market": "0xb41B316D3f1295071AB24a540174B473B7194994"
+  },
+  "codehashes": {
+    "identity": "0x9ab8b09af9671b50d0817bd3ba880a1389f8511e77b3de687f5eccd6cff88f0a",
+    "share": "0xa0eca438fa5ab065a7c8f9cc51befba7fd8675ef388d92a276d5b2946e178fc3",
+    "brl": "0xf1c7c9245dc9a2e99c826cac5a9134d230f03d851786463154d26969ec0f9135",
+    "eur": "0xf1c7c9245dc9a2e99c826cac5a9134d230f03d851786463154d26969ec0f9135",
+    "usd": "0xf1c7c9245dc9a2e99c826cac5a9134d230f03d851786463154d26969ec0f9135",
+    "gbp": "0xf1c7c9245dc9a2e99c826cac5a9134d230f03d851786463154d26969ec0f9135",
+    "oracle": "0x34fe0f155ce50f4b694c45bb82967a451fccd7ce896a344a16ec7df5efa3870d",
+    "market": "0x38a9c76079d51f82f1f2145b42f97a6fd0d2c812c961e0a062287205fe1c0ed1"
+  },
+  "roles": {
+    "admin": "0xF284Ccb45F104BbAa5B1aD6Ac572Bd838a180266",
+    "policyAdmin": "0x340125D4A0AF34fe209E78Ed8b3C40881777d1be",
+    "issuer": "0x5bfFc53287918678E2dB53f5da45b9C09b8fff03",
+    "redeemer": "0xa1D1860Fa0B0D58412047f4df41A738cb3AD492b",
+    "pauser": "0x9d34c69768ed928049FE311aDF751B0FA24Ab27f",
+    "registrar": "0xeb278Eb24F58585717F4Ed7D09f0cf6c47806D28",
+    "attestor": "0x269BF16a0476C5aaEbc5014Dc567809131A418e3",
+    "treasury": "0xf742e8fC45b7EBD4267400f4A9a5314e910838eA"
+  },
+  "policies": {
+    "sharePolicy": {
+      "maxBalance": "1000",
+      "allowedGroups": "2",
+      "lockupSeconds": "0"
+    },
+    "brlPolicy": {
+      "maxBalance": "1000000",
+      "allowedGroups": "2",
+      "lockupSeconds": "0"
+    },
+    "eurPolicy": {
+      "maxBalance": "1000000",
+      "allowedGroups": "2",
+      "lockupSeconds": "0"
+    },
+    "usdPolicy": {
+      "maxBalance": "1000000",
+      "allowedGroups": "2",
+      "lockupSeconds": "0"
+    },
+    "gbpPolicy": {
+      "maxBalance": "1000000",
+      "allowedGroups": "2",
+      "lockupSeconds": "0"
+    }
+  },
+  "feeBps": 100,
+  "minimumCoverageBps": 10000
+}

@@ -11,6 +11,8 @@ cache/
 /contracts/deployments/local-*.json
 /contracts/deployments/*-evidencias.json.*.tmp
 /contracts/deployments/sepolia-evidencias.json.lock
+/contracts/deployments/*.lock
+/contracts/deployments/*.tmp
 __pycache__/
 .venv/
 .openclaw/
@@ -36,3 +38,4 @@ verification/.pytest-tmp/
 verification/.tools/
 .certora_internal/
 **/.certora_internal/
+.vercel/

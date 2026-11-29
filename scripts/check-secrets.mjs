@@ -39,13 +39,81 @@ function publishedHash(file, line, value) {
   if (publicConstantFiles.has(file) && publicConstants.has(value.toLowerCase())) return true;
   if (file === "contracts/test/Reserve.t.sol" && value === curveOrder &&
       line.trim() === `uint256 internal constant SECP256K1_N = ${curveOrder};`) return true;
+  // Entrada do compilador: só vale hex dentro do texto-fonte compilado (bibliotecas e projeto).
+  if (/^contracts\/ignition\/deployments\/chain-11155111\/build-info\/[^/]+\.json$/.test(file)) {
+    return buildInfoSourceValues(file).has(value);
+  }
   if (!/^0x[0-9a-f]{64}$/.test(value)) return false;
   if (file === "docs/reviews/build-infra.md") {
     return new RegExp(`^Envio \\| etapa=(?:Credencial|Emissão|success|failure) tx=${value}$`).test(line);
   }
-  return file === "contracts/deployments/sepolia-evidencias.json" &&
-    (line.trim() === `"hash": "${value}",` ||
-     line.trim() === `"explorer": "https://sepolia.etherscan.io/tx/${value}"`);
+  if (/^contracts\/deployments\/sepolia-(?:evidencias|demo-mercado)\.json$/.test(file)) {
+    return line.trim() === `"hash": "${value}",` ||
+      line.trim() === `"explorer": "https://sepolia.etherscan.io/tx/${value}"` ||
+      line.trim() === `"explorer": "https://sepolia.etherscan.io/tx/${value}",`;
+  }
+  // Documentação: só links do Etherscan para transações já registradas nas evidências Sepolia.
+  if (file === "README.md" || file === "docs/task-matrix.md") {
+    return line.includes(`https://sepolia.etherscan.io/tx/${value}`) && recordedSepoliaHashes().has(value);
+  }
+  // Codehash de cada contrato no manifesto do deployment.
+  if (file === "contracts/deployments/sepolia-manifest.json") {
+    return new RegExp(`^"(?:identity|share|brl|eur|usd|gbp|oracle|market)": "${value}",?$`).test(line.trim());
+  }
+  // Registro do Ignition: hashes de transação e bloco, tópicos e dados de eventos e argumentos
+  // de chamada (identificadores de papel). Valores fora desses campos continuam suspeitos.
+  if (/^contracts\/ignition\/deployments\/chain-11155111\/journal\.jsonl$/.test(file)) {
+    return ignitionJournalValues(line).has(value);
+  }
+  return false;
+}
+
+function hexValues(text, into) {
+  for (const [value] of text.matchAll(hex64)) into.add(value);
+}
+
+function ignitionJournalValues(line) {
+  const values = new Set();
+  let entry;
+  try { entry = JSON.parse(line); } catch { return values; }
+  for (const text of [entry.hash, entry.transaction?.hash, entry.receipt?.blockHash]) {
+    if (typeof text === "string") hexValues(text, values);
+  }
+  for (const log of entry.receipt?.logs ?? []) {
+    for (const topic of log.topics ?? []) if (typeof topic === "string") hexValues(topic, values);
+    if (typeof log.data === "string") hexValues(log.data, values);
+  }
+  for (const arg of Array.isArray(entry.args) ? entry.args : []) if (typeof arg === "string") hexValues(arg, values);
+  return values;
+}
+
+let sepoliaHashes;
+function recordedSepoliaHashes() {
+  if (!sepoliaHashes) {
+    sepoliaHashes = new Set();
+    for (const file of ["contracts/deployments/sepolia-evidencias.json", "contracts/deployments/sepolia-demo-mercado.json"]) {
+      try {
+        const text = readFileSync(join(root, file), "utf8");
+        for (const [, value] of text.matchAll(/"hash": "(0x[0-9a-f]{64})"/g)) sepoliaHashes.add(value);
+      } catch { /* sem evidência: nenhum link liberado */ }
+    }
+  }
+  return sepoliaHashes;
+}
+
+const buildInfoCache = new Map();
+function buildInfoSourceValues(file) {
+  if (!buildInfoCache.has(file)) {
+    const values = new Set();
+    try {
+      const sources = JSON.parse(readFileSync(join(root, file), "utf8")).input?.sources ?? {};
+      for (const source of Object.values(sources)) {
+        if (typeof source?.content === "string") hexValues(source.content, values);
+      }
+    } catch { /* arquivo ilegível: nada liberado */ }
+    buildInfoCache.set(file, values);
+  }
+  return buildInfoCache.get(file);
 }
 
 let scanned = 0;

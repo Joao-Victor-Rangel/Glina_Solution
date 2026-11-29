@@ -40,6 +40,13 @@ methods {
     function _.currencyCode() external => DISPATCHER(false);
     function _.identity() external => DISPATCHER(false);
     function _.record(uint8) external => DISPATCHER(false);
+    // SafeERC20 5.6.1 monta transferFrom em assembly e o seletor sai sem
+    // resolução estática. Lista pessimista: endereço e seletor conhecidos
+    // executam o código real; o resto mantém HAVOC_ECF, o mesmo padrão de AUTO.
+    unresolved external in SecondaryMarket._ => DISPATCH [
+        FaultAsset.transferFrom(address,address,uint256),
+        FaultPayment.transferFrom(address,address,uint256)
+    ] default HAVOC_ECF;
 }
 
 persistent ghost bool assetDelivered;

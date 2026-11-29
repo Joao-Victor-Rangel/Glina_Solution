@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CheckWindow, QuoteBoard, QuoteTicker } from '../components/guard-demo';
 import { Connection } from '../components/shell';
-import { routes } from '../routes';
+import { officePath, routes } from '../routes';
 
 // Números do README (verificação local de 2026-11-28). Atualize os dois juntos.
 const evidence = [
@@ -11,12 +11,12 @@ const evidence = [
   { value: '250', what: 'testes de produto', note: 'Economia, API e interface web.' },
 ];
 const highlights = [
+  { href: officePath, kicker: 'Equipe de agentes', title: 'Escritório de câmbio',
+    text: 'Duas mesas negociam ao mesmo tempo com um só orçamento. Veja o teto estourar e a equipe se ajustar.' },
   { href: '/digital-twin', kicker: 'Simulação ao vivo', title: 'Digital Twin',
     text: 'Um mercado de câmbio em miniatura. Mude a tarifa e veja quem ganha e quem perde.' },
   { href: '/mercado#mesa-ia', kicker: 'Dois agentes de IA', title: 'Mesa de negociação',
     text: 'Comprador e vendedor negociam o preço lance a lance, dentro dos limites de cada um.' },
-  { href: '/mercado', kicker: 'Sem carteira', title: 'Mercado guiado',
-    text: 'Da oferta ao aceite em quatro passos, numa simulação que roda direto no navegador.' },
 ];
 const stack = ['Solidity', 'OpenZeppelin', 'Hardhat', 'Z3', 'Certora', 'Next.js', 'FastAPI'];
 
@@ -26,8 +26,8 @@ export default function Home() {
       <h1 id="page-title">Toda transferência passa pelas regras do ativo</h1>
       <p className="hero-sub">Cotas de investimento e câmbio de teste negociados entre pessoas. Antes de assinar,
         você sabe se a operação passa e, se não passar, o motivo e o que fazer.</p>
-      <div className="actions"><Link className="button" href="/mercado">Abrir o mercado</Link>
-        <Link className="button secondary" href="/carteira">Ver minha carteira</Link></div>
+      <div className="actions"><Link className="button" href={officePath}>Testar o Escritório</Link>
+        <Link className="button secondary" href="/mercado">Abrir o mercado</Link></div>
     </section>
     <section className="highlights" aria-labelledby="highlights-title">
       <h2 id="highlights-title" className="sr-only">Comece por aqui</h2>

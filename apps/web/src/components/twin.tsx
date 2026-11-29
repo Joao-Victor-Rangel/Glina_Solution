@@ -52,7 +52,8 @@ export default function Twin() {
     </section>
 
     <details className="panel">
-      <summary>Experimento anterior (v1): A, B e C com tarifa calibrada até 12%</summary>
+      <summary>Experimento anterior (v1): A, B e C com tarifa calibrada até 12% (contrafactual histórico)</summary>
+      <p className="notice">Contrafactual histórico: a grade da v1 vai até 12%, mas o contrato aceita tarifa efetiva de no máximo {tariff(twin.teto_contrato_bps)}.</p>
       <TwinV1 />
     </details>
   </>;

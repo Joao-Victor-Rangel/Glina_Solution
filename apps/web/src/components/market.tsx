@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Address } from 'viem';
 import { addresses, apiUrl, isDemo, tradedCurrencies } from '../config';
@@ -12,6 +13,7 @@ import { brl, dateTime, readUnits, units } from '../lib/format';
 import { cancelled, comparison, effectiveFeeTooHigh, executed, marketContract, marketData, marketReferences, open,
   orderStatus, proposalAmounts, referenceBlockWindow,
   type Offer, type Proposal, type TradedCurrency } from '../lib/market';
+import { officePath } from '../routes';
 import NegotiationPanel, { type Deal } from './negotiation';
 import { WalletControls } from './shell';
 import { useReading, useSession, useTransaction } from './session';
@@ -211,6 +213,8 @@ export default function Market() {
   </div>;
   return <>
     <PageHeader section="Câmbio entre usuários" title="Mercado">Veja ofertas de EUR, USD e GBP de teste e confira o custo total antes de negociar.</PageHeader>
+    <p className="notice office-callout"><strong>Precisa de mais de uma moeda?</strong> No Escritório, uma equipe de agentes negocia
+      várias mesas ao mesmo tempo com um só orçamento. <Link className="text-link" href={officePath}>Montar equipe no Escritório</Link></p>
     {!isDemo && <div className="mode-switch" role="group" aria-label="Como usar o mercado">
       <button type="button" aria-pressed={mode === 'simulacao'} onClick={() => choose('simulacao')}>
         <strong>Simulação sem carteira</strong><span>Oferta, proposta e aceite no navegador</span></button>

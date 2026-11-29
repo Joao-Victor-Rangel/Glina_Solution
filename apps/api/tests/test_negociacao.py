@@ -136,13 +136,23 @@ def test_recuo_e_aceite_invalido_sao_corrigidos():
     assert (lances[-1]["acao"], lances[-1]["preco_centavos"]) == ("aceitar", 580)
 
 
-def test_desistencia_cedo_vira_manutencao_e_ultima_palavra_so_aceita_ou_encerra():
-    modelo = ModeloRoteirizado(lance("desistir"), *[lance("propor", 600 if i % 2 else 560) for i in range(8)])
-    ev = eventos(mesa(teto_comprador=56_600, piso_vendedor=56_000), modelo)
+def test_desistencia_antes_do_fim_vira_manutencao_e_ultima_palavra_aceita_o_que_cabe():
+    # Vendedor pede 6,00 e não cede; comprador fica em 5,60 e tenta desistir no seu último lance.
+    vendedor = [lance("propor", 600)] * 4 + [lance("desistir", None, "Não fecho.")]
+    comprador = [lance("propor", 560)] * 3 + [lance("desistir", None, "Desisto.")]
+    roteiro = [x for par in zip(vendedor, comprador + [None]) for x in par if x is not None]
+    ev = eventos(mesa(), ModeloRoteirizado(*roteiro))
     lances = [e for e in ev if e["tipo"] == "lance"]
-    assert lances[0]["acao"] == "propor" and "desistência" in lances[0]["ajuste"]
-    assert len(lances) <= negociacao.LANCES_VENDEDOR + negociacao.LANCES_COMPRADOR
-    assert lances[-1]["lado"] == "vendedor" or lances[-1]["acao"] == "aceitar"
+    assert len(lances) == negociacao.LANCES_VENDEDOR + negociacao.LANCES_COMPRADOR
+    assert lances[7]["acao"] == "propor" and "desistência só vale na última palavra" in lances[7]["ajuste"]
+    # Última palavra do vendedor: 5,60 cabe no piso de 5,60, então o servidor fecha em vez de encerrar.
+    assert (lances[-1]["acao"], lances[-1]["preco_centavos"]) == ("aceitar", 560)
+    assert "vale mais que nenhum acordo" in lances[-1]["ajuste"]
+    assert ev[-1]["acordo"] is True
+    # Sem faixa, a última palavra encerra.
+    sem = eventos(mesa(teto_comprador=55_000), ModeloRoteirizado(*[lance("propor", 600 if i % 2 == 0 else 540)
+                                                                    for i in range(8)], lance("aceitar")))
+    assert sem[-2]["acao"] == "desistir" and sem[-1]["acordo"] is False
 
 
 def test_falha_da_ia_continua_pela_regra():

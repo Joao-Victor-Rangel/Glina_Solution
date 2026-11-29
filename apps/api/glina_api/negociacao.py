@@ -24,7 +24,6 @@ ESTILOS = ("firme", "equilibrado", "flexivel")
 EXPOENTE = {"firme": Decimal(3), "equilibrado": Decimal(1), "flexivel": Decimal("0.5")}
 LANCES_VENDEDOR = 5   # o vendedor abre e tem a última palavra
 LANCES_COMPRADOR = 4
-RODADA_MINIMA_PARA_DESISTIR = 3
 MAX_MENSAGEM = 240
 PRECO_MAXIMO = 10_000_000
 
@@ -53,6 +52,9 @@ def instrucoes(lado: str, mesa: "Mesa") -> str:
     lances = LANCES_VENDEDOR if lado == "vendedor" else LANCES_COMPRADOR
     compra, recompra = CANAL_DIRETO[mesa.moeda]
     nunca = "abaixo" if lado == "vendedor" else "acima"
+    abertura = (f"Não abra acima de {_brl(compra)}: por mais que isso o comprador compraria direto na instituição."
+                if lado == "vendedor" else
+                f"Não abra abaixo de {_brl(recompra)}: por menos que isso o vendedor resgataria na instituição.")
     return f"""Você é {quem} numa negociação P2P do Glina Nexus (moedas de teste na Sepolia).
 Sua parte quer {verbo} {mesa.unidades} {mesa.moeda} inteiros. O preço é por unidade, em centavos de BRL no campo
 preco_centavos (R$ 5,90 por unidade = 590).
@@ -63,11 +65,13 @@ parte fica com a alternativa da instituição, que é pior.
 {TOM[mesa.estilo_vendedor if lado == "vendedor" else mesa.estilo_comprador]}
 
 Regras:
-- Ações: "propor" (com preco_centavos inteiro), "aceitar" (o último preço da outra parte, preco_centavos nulo)
-  ou "desistir". Só desista se o último preço da outra parte estiver fora do seu limite e não houver mais lances.
+- Ações: "propor" (com preco_centavos inteiro) ou "aceitar" (o último preço da outra parte, preco_centavos nulo).
+  "desistir" só vale na última palavra do vendedor, quando o preço do comprador ficar fora do limite.
 - Se o último preço da outra parte cabe no seu limite e é a última palavra, aceite.
-- Abra com folga para conceder depois: o primeiro lance não deve ficar colado no preço da outra parte.
-- Você tem {lances} lances no total. Não recue: cada proposta sua deve ser igual ou melhor para a outra parte que a anterior.
+- Abra com folga para conceder depois. {abertura}
+- Você tem {lances} lances no total (veja lances_restantes). Conceda a cada lance; no seu último lance,
+  ofereça o melhor preço que puder dentro do limite.
+- Não recue: cada proposta sua deve ser igual ou melhor para a outra parte que a anterior.
 - A tarifa do mercado ({mesa.fee_bps / 100:g}% sobre o valor) é paga pelo comprador, além do preço.
 - Referências públicas fictícias da instituição: compra direta a {_brl(compra)} e resgate a {_brl(recompra)} por
   unidade. Elas não mudam o seu limite.
@@ -192,17 +196,18 @@ def arbitrar(mesa: Mesa, lado: str, pedido: dict, proprio: int | None, outro: in
             return "aceitar", outro, None
         acao, preco = "propor", manter
         ajuste = "aceite recusado pelo servidor: não há preço da outra parte dentro do seu limite"
-    elif acao == "desistir":
-        if ultimo or rodada >= RODADA_MINIMA_PARA_DESISTIR:
-            return "desistir", None, None
-        acao, preco, ajuste = "propor", manter, "desistência antes da 3ª rodada vira manutenção do lance"
+    elif acao == "desistir" and not ultimo:
+        acao, preco, ajuste = "propor", manter, "desistência só vale na última palavra; o servidor manteve o lance"
     else:
         ajuste = None
     if ultimo:
-        # Última palavra: só aceitar ou encerrar.
+        # Última palavra: aceitar ou encerrar. Um preço dentro do limite vale mais que nenhum acordo.
         if outro is not None and mesa.aceitavel(lado, outro):
-            return "aceitar", outro, "última palavra: o servidor converteu a contraproposta em aceite"
-        return "desistir", None, "última palavra: sem preço aceitável, a negociação foi encerrada"
+            return "aceitar", outro, (None if acao == "aceitar" else
+                                      "última palavra: o preço da outra parte cabe no seu limite, e acordo "
+                                      "dentro do limite vale mais que nenhum acordo")
+        return "desistir", None, (None if acao == "desistir" else
+                                  "última palavra: sem preço aceitável, a negociação foi encerrada")
     if not isinstance(preco, int) or isinstance(preco, bool) or not 0 < preco <= PRECO_MAXIMO:
         preco, ajuste = manter, ajuste or "preço fora do formato; o servidor manteve o lance anterior"
     limite = mesa.limite(lado)
@@ -241,7 +246,8 @@ class Agentes:
             "seus_lances_anteriores_centavos": meus,
             "ultimo_preco_da_outra_parte_centavos": outro,
             "esse_preco_cabe_no_seu_limite": None if outro is None else self.mesa.aceitavel(lado, outro),
-            "seu_lance": f"{indice + 1} de {total}", "ultima_palavra": ultimo,
+            "seu_lance": f"{indice + 1} de {total}", "lances_restantes": total - indice - 1,
+            "ultima_palavra": ultimo,
             "historico": [{"lado": l.lado, "acao": l.acao, "preco_centavos": l.preco_centavos,
                            "mensagem": l.mensagem} for l in historico],
         }

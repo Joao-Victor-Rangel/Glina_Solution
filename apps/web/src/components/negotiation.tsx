@@ -35,7 +35,7 @@ function RangeBar({ result }: { result: ResultEvent }) {
     </div>
     <div className="range-legend">
       <span>mínimo do vendedor</span>
-      <span><i className="dot deal" /> acordo</span>
+      {result.preco_centavos !== undefined && <span><i className="dot deal" /> acordo</span>}
       <span><i className="dot nash" /> ponto de Nash</span>
       <span>máximo do comprador</span>
     </div>

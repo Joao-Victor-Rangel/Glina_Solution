@@ -13,15 +13,48 @@ methods {
     function hashAttestation(ReserveOracle.Attestation) external returns (bytes32);
     function reference.chainId() external returns (uint256);
     function reference.domain(uint256,address) external returns (bytes32) envfree;
+    function reference.nameHash() external returns (bytes32) envfree;
+    function reference.versionHash() external returns (bytes32) envfree;
     function reference.digest(uint256,address,address,uint256,uint256,uint64,uint64,uint64) external returns (bytes32) envfree;
     function currency.totalRedeemed() external returns (uint256) envfree;
     function currency.totalSupply() external returns (uint256) envfree;
     function currency.minCoverageBps() external returns (uint256) envfree;
-    function _.totalRedeemed() external => DISPATCHER(false);
-    function _.totalSupply() external => DISPATCHER(false);
-    function _.minCoverageBps() external => DISPATCHER(false);
+    function _.totalRedeemed() external => redeemedAt(calledContract) expect (uint256);
+    function _.totalSupply() external => supplyAt(calledContract) expect (uint256);
+    function _.minCoverageBps() external => coverageAt(calledContract) expect (uint256);
     function ECDSA.tryRecoverCalldata(bytes32 hash, bytes calldata signature) internal
         returns (address, ECDSA.RecoverError, bytes32) => recover(hash, signature);
+}
+
+// Leituras de IReserveBacked por endereço. As chamadas são STATICCALL (interface
+// view), então não mudam estado. Contratos conhecidos seguem o próprio código:
+// SupplyOnlySubject não tem totalRedeemed nem minCoverageBps e reverte, como na
+// EVM. Receptor desconhecido devolve valor livre ou reverte, sem otimismo.
+// Substitui DISPATCHER(false), cujo ramo padrão devolvia valor livre também
+// para SupplyOnlySubject.
+function unknownRead() returns uint256 {
+    bool fails;
+    if (fails) { revert("receptor desconhecido"); }
+    uint256 value;
+    return value;
+}
+
+function redeemedAt(address target) returns uint256 {
+    if (target == currency) { return currency.totalRedeemed(); }
+    if (target == supplyOnly) { revert("SupplyOnlySubject sem totalRedeemed"); }
+    return unknownRead();
+}
+
+function coverageAt(address target) returns uint256 {
+    if (target == currency) { return currency.minCoverageBps(); }
+    if (target == supplyOnly) { revert("SupplyOnlySubject sem minCoverageBps"); }
+    return unknownRead();
+}
+
+function supplyAt(address target) returns uint256 {
+    if (target == currency) { return currency.totalSupply(); }
+    if (target == supplyOnly) { return supplyOnly.totalSupply(); }
+    return unknownRead();
 }
 
 // SPEC 5: abstração determinística da fronteira ECDSA do OpenZeppelin.
@@ -121,7 +154,22 @@ function expectedDigest(uint256 chain, address verifier, ReserveOracle.Attestati
     return reference.digest(chain, verifier, a.token, a.reserve, a.redeemedMark, a.sequence, a.issuedAt, a.validUntil);
 }
 
+// Premissa de implantação. O Prover não executa o construtor e deixa os
+// imutáveis do EIP712 do OpenZeppelin livres. O construtor de ReserveOracle
+// chama EIP712("Glina ReserveOracle", "1") sem proxy, o que fixa os hashes de
+// nome e versão, o endereço em cache e o separador em cache para a chain da
+// implantação. A chain em cache continua livre, então as duas ramificações de
+// _domainSeparatorV4 seguem cobertas.
+function deployedEip712() {
+    require currentContract._hashedName == reference.nameHash();
+    require currentContract._hashedVersion == reference.versionHash();
+    require currentContract._cachedThis == currentContract;
+    require currentContract._cachedDomainSeparator ==
+        reference.domain(currentContract._cachedChainId, currentContract);
+}
+
 rule exactEip712Domain(env e, ReserveOracle.Attestation a) {
+    deployedEip712();
     assert domainSeparator(e) == reference.domain(reference.chainId(e), currentContract);
     assert hashAttestation(e, a) == expectedDigest(reference.chainId(e), currentContract, a);
 }
@@ -129,6 +177,7 @@ rule exactEip712Domain(env e, ReserveOracle.Attestation a) {
 // SPEC 3.3/5 Replay entre domínios: chain, verificador e token são vinculados.
 rule domainAndTokenSeparation(env e, uint256 foreignChain, ReserveOracle.Attestation a,
     ReserveOracle.Attestation alternate, address foreignVerifier) {
+    deployedEip712();
     require reference.chainId(e) != foreignChain && foreignVerifier != currentContract;
     require a.token != alternate.token && a.reserve == alternate.reserve &&
         a.redeemedMark == alternate.redeemedMark && a.sequence == alternate.sequence &&
@@ -192,12 +241,14 @@ rule reachRevokedReplay(env e, env admin, ReserveOracle.Attestation a, bytes sig
 
 // SPEC 3.3/5/10.2: há domínio distinto para o mesmo payload.
 rule reachDistinctDomains(env e, uint256 foreignChain, ReserveOracle.Attestation a) {
+    deployedEip712();
     require reference.chainId(e) != foreignChain;
     satisfy hashAttestation(e, a) != expectedDigest(foreignChain, currentContract, a);
 }
 
 // SPEC 3.3/5: assinatura autorizada apenas no domínio de outra chain.
 rule foreignSignatureCannotAuthorize(env e, uint256 foreignChain, ReserveOracle.Attestation a, bytes signature) {
+    deployedEip712();
     require a.token == currency && reference.chainId(e) != foreignChain;
     bytes32 foreignDigest = expectedDigest(foreignChain, currentContract, a);
     address foreignSigner = signerFor(foreignDigest, signature);
@@ -210,6 +261,7 @@ rule foreignSignatureCannotAuthorize(env e, uint256 foreignChain, ReserveOracle.
 
 // SPEC 3.3/5/10.2: o payload correto pode ser registrado após rejeitar a assinatura estrangeira.
 rule reachForeignSignature(env e, uint256 foreignChain, ReserveOracle.Attestation a, bytes foreign, bytes local) {
+    deployedEip712();
     require a.token == currency && reference.chainId(e) != foreignChain;
     bytes32 currentDigest = expectedDigest(reference.chainId(e), currentContract, a);
     address signer = signerFor(expectedDigest(foreignChain, currentContract, a), foreign);

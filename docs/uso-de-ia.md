@@ -24,9 +24,21 @@ A autorização das operações é responsabilidade dos contratos inteligentes e
 
 A integração com inteligência artificial possui caráter exclusivamente assistivo, sem autoridade sobre transações, chaves criptográficas ou políticas financeiras.
 
-### Assistente de proposta (SPEC seção 7)
+### Mesa de negociação com agentes de IA (SPEC seções 6.3 e 7)
 
-A tela Mercado tem um assistente que recebe um objetivo em texto ("quero comprar euros pagando menos que no canal direto") e devolve uma proposta para uma oferta aberta. Ele roda na API (`POST /agente/proposta`, código em `apps/api/glina_api/agente.py`) com um modelo da OpenAI (padrão `gpt-5-mini`).
+Na tela Mercado, dois agentes de IA negociam em rodadas: um representa o vendedor e o outro o comprador. A pessoa informa a moeda, a quantidade, o mínimo líquido do vendedor, o máximo do comprador (com tarifa) e o estilo de cada lado (firme, equilibrado ou flexível). Roda na API (`POST /agente/negociacao`, código em `apps/api/glina_api/negociacao.py`), com resposta em NDJSON para os lances aparecerem ao vivo.
+
+- **Cada agente só conhece o próprio limite.** O limite entra nas instruções do lado dono dele e nunca no histórico do outro. Se a fala de um agente citar o próprio limite, o servidor troca o número por `•••` antes de repassar.
+- **O servidor arbitra cada lance.** Preço além do próprio limite vai para o limite; recuo em relação ao lance anterior mantém o anterior; lance que cruza o da outra parte vira aceite pelo preço dela; aceite fora do limite é recusado; desistência antes da 3ª rodada vira manutenção. Cada ajuste aparece na tela com o motivo, e a fala do modelo é trocada pela fala padrão quando o preço muda.
+- **Resultado explicado.** No fim, o servidor mostra a faixa em que os dois ganham, o ponto de Nash (preço inteiro que maximiza o produto dos ganhos, seção 6.3), a distância do acordo até ele, a comparação com o canal direto e, se as duas carteiras forem informadas, as três pernas na Sepolia. Se já houver oferta aberta do vendedor que sirva, os passos apontam para ela. Sem faixa viável, a resposta diz que não há acordo possível com aquela tarifa.
+- **Sem IA, a mesa continua.** Sem chave, sem orçamento ou com falha do provedor, o lado afetado passa a uma regra de concessão dependente do tempo (sai do canal direto da outra ponta e chega ao próprio limite no último lance). A resposta informa `modo` `ia`, `regra` ou `misto`.
+- **Do acordo ao aceite, sem carteira.** O botão “Levar o acordo para a simulação” cria a oferta e a proposta no simulador do navegador, para revisar e simular o aceite.
+
+Os testes em `apps/api/tests/test_negociacao.py` cobrem faixa e ponto de Nash, limites, recuo, cruzamento, aceite inválido, limite vazado na fala, desistência, falha do provedor, orçamento esgotado, pernas, oferta existente e a rota NDJSON.
+
+### Assistente de proposta (API)
+
+A rota `POST /agente/proposta` (código em `apps/api/glina_api/agente.py`) continua disponível: recebe um objetivo em texto ("quero comprar euros pagando menos que no canal direto") e devolve uma proposta para uma oferta aberta, com um modelo da OpenAI (padrão `gpt-5-mini`). Na tela, ela foi substituída pela mesa de negociação.
 
 - **Só leitura.** O modelo recebe quatro ferramentas: `listar_ofertas`, `simular_proposta`, `verificar_minha_carteira` e `explicar_motivo`. Todas leem a Sepolia por `eth_call`; o cliente RPC recusa qualquer outro método (`apps/api/glina_api/cadeia.py`). Não há chave privada na API.
 - **O servidor refaz a proposta.** A saída do modelo é só `{oferta_id, preco_centavos, explicacao}`. O servidor confere na rede que a oferta está aberta e que o preço não fica abaixo do pedido, recalcula bruto, tarifa e total e checa as três pernas (ativo, pagamento, tarifa) com `canTransferFrom`, como o contrato faz no aceite. O que não confere vira `divergencias` e não é proposto.

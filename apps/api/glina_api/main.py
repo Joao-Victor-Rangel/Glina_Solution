@@ -1,18 +1,19 @@
 """API de consulta para as explicações dos contratos e o exemplo econômico."""
 
+import json
 from decimal import Decimal, DecimalException, localcontext
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from glina_econ.pricing import CanalDireto, quote
 from glina_econ.quote_example import exemplo_6_1
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
 from pydantic_core import PydanticCustomError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import agente
+from . import agente, negociacao
 from .cadeia import Cadeia, FalhaCadeia
 from .explicacoes import (
     ERROS,
@@ -112,6 +113,28 @@ class PedidoAgente(Entrada):
     carteira: Annotated[StrictStr, Field(pattern=r"^0x[0-9a-fA-F]{40}$")] | None = None
 
 
+Carteira = Annotated[StrictStr, Field(pattern=r"^0x[0-9a-fA-F]{40}$")]
+Centavos = Annotated[StrictInt, Field(ge=1_000, le=10_000_000_000)]
+
+
+class PedidoNegociacao(Entrada):
+    moeda: Literal["EUR", "USD", "GBP"] = "EUR"
+    unidades: Annotated[StrictInt, Field(ge=1, le=100_000)] = 100
+    teto_comprador_centavos: Centavos | None = None
+    piso_vendedor_centavos: Centavos | None = None
+    estilo_comprador: Literal["firme", "equilibrado", "flexivel"] = "equilibrado"
+    estilo_vendedor: Literal["firme", "equilibrado", "flexivel"] = "equilibrado"
+    carteira_comprador: Carteira | None = None
+    carteira_vendedor: Carteira | None = None
+
+    @model_validator(mode="after")
+    def carteiras_distintas(self):
+        if (self.carteira_comprador and self.carteira_vendedor
+                and self.carteira_comprador.lower() == self.carteira_vendedor.lower()):
+            raise PydanticCustomError("mesma_carteira", "Comprador e vendedor precisam de carteiras diferentes.")
+        return self
+
+
 class LinhaCotacao(BaseModel):
     chave: str
     descricao: str
@@ -160,8 +183,9 @@ async def entrada_invalida(_pedido: Request, erro: EntradaInvalida) -> JSONRespo
 
 
 _CAMPOS = (PedidoExplicacao.model_fields.keys() | CotacaoEntrada.model_fields.keys()
-           | PedidoAgente.model_fields.keys() | {"exemplo"})
-_ERROS_DE_MODELO = {"consulta_unica", "exemplo_verdadeiro", "precos_fora_da_referencia", "forma_do_canal"}
+           | PedidoAgente.model_fields.keys() | PedidoNegociacao.model_fields.keys() | {"exemplo"})
+_ERROS_DE_MODELO = {"consulta_unica", "exemplo_verdadeiro", "precos_fora_da_referencia", "forma_do_canal",
+                    "mesma_carteira"}
 _MENSAGENS_DE_CAMPO = {
     "missing": "Campo obrigatório",
     "decimal_type": "Informe um número decimal",
@@ -195,7 +219,7 @@ async def esquema_invalido(pedido: Request, erro: RequestValidationError) -> JSO
             mensagens.append("Há campos que não são aceitos nesta consulta.")
         elif tipo in _ERROS_DE_MODELO:
             mensagens.append(detalhe["msg"])
-        elif campo == "carteira" and tipo == "string_pattern_mismatch":
+        elif str(campo).startswith("carteira") and tipo == "string_pattern_mismatch":
             mensagens.append("Informe a carteira como endereço 0x com 40 dígitos hexadecimais.")
         elif campo:
             mensagem = _MENSAGENS_DE_CAMPO.get(tipo, "Confira o tipo do valor")
@@ -293,11 +317,40 @@ def agente_proposta(entrada: PedidoAgente, pedido: Request):
         return _falha("REDE_INDISPONIVEL", "Não foi possível ler a Sepolia agora. Tente de novo.", 503)
 
 
+@app.post("/agente/negociacao", responses=_RESPOSTAS_DE_CONSULTA)
+def agente_negociacao(entrada: PedidoNegociacao, pedido: Request):
+    """Dois agentes negociam; a resposta é NDJSON (mesa, um evento por lance, resultado)."""
+    limites = obter_limites()
+    recusa = limites.admitir(_cliente(pedido))
+    if recusa:
+        return _falha("LIMITE_DE_USO", recusa, 429, {"Retry-After": "60"})
+    cadeia = obter_cadeia()
+    try:
+        estado, abertas = cadeia.ofertas_abertas(entrada.moeda)
+    except FalhaCadeia:
+        return _falha("REDE_INDISPONIVEL", "Não foi possível ler a Sepolia agora. Tente de novo.", 503)
+    compra, recompra = agente.CANAL_DIRETO[entrada.moeda]
+    mesa = negociacao.Mesa(
+        entrada.moeda, entrada.unidades, estado["fee_bps"],
+        entrada.teto_comprador_centavos or entrada.unidades * compra,
+        entrada.piso_vendedor_centavos or entrada.unidades * recompra,
+        entrada.estilo_comprador, entrada.estilo_vendedor)
+    eventos = negociacao.negociar(
+        mesa, obter_modelo(), limites, cadeia, estado, abertas,
+        entrada.carteira_vendedor.lower() if entrada.carteira_vendedor else None,
+        entrada.carteira_comprador.lower() if entrada.carteira_comprador else None)
+    linhas = (json.dumps(evento, ensure_ascii=False) + "\n" for evento in eventos)
+    return StreamingResponse(linhas, media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
 @app.get("/agente/status")
 def agente_status() -> dict:
     limites = obter_limites()
     return {"ia_configurada": obter_modelo() is not None, "com_orcamento": limites.tem_orcamento(),
-            "ferramentas": list(agente.FERRAMENTAS_LEITURA), "aviso": agente.AVISO}
+            "ferramentas": list(agente.FERRAMENTAS_LEITURA), "aviso": agente.AVISO,
+            "negociacao": {"lances_maximos": negociacao.LANCES_VENDEDOR + negociacao.LANCES_COMPRADOR,
+                           "estilos": list(negociacao.ESTILOS), "aviso": negociacao.AVISO}}
 
 
 @app.get("/policies/catalogo")

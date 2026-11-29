@@ -51,7 +51,7 @@ describe('Páginas em demonstração sem endereços', () => {
     expect(review.getByText('R$ 29,15')).toBeVisible();
     expect(review.getByText('R$ 34,00')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Simular aceite' }));
-    expect(screen.getByText(/Negociação simulada concluída/)).toBeVisible();
+    expect(screen.getByText(/Negociação concluída na simulação/)).toBeVisible();
     expect(screen.getAllByText(/· Executada/)).toHaveLength(2);
   });
 
@@ -60,7 +60,7 @@ describe('Páginas em demonstração sem endereços', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simular aceite' }));
     expect(screen.getByRole('heading', { name: 'Tarifa acima do limite da proposta' })).toBeVisible();
     expect(screen.getByText(/confira o custo atualizado/i)).toBeVisible();
-    expect(screen.queryByText(/Negociação simulada concluída/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Negociação concluída na simulação/)).not.toBeInTheDocument();
   });
 });
 

@@ -1,13 +1,25 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { getAddress, type Address, type Hash } from 'viem';
+import { createPublicClient, getAddress, http, type Address, type Hash } from 'viem';
 import { chain, onChainEnabled } from '../config';
 import { clients, transact, type Call, type Clients, type Receipt } from '../lib/chain';
 import { explainFailure, type Explanation } from '../lib/explanations';
 
+// RPC público só de leitura, para quem chega sem carteira ver ofertas, lastro e auditoria. Nenhuma
+// chave: as escritas continuam saindo apenas pela carteira do usuário.
+export const publicRpcUrl = 'https://ethereum-sepolia-rpc.publicnode.com';
+let publicReader: Clients['rpc'] | undefined;
+function reader() {
+  // O cliente HTTP expõe as mesmas leituras que o cliente da carteira; só o transporte muda.
+  publicReader ??= createPublicClient({ chain, transport: http(publicRpcUrl, { retryCount: 1 }) }) as unknown as Clients['rpc'];
+  return publicReader;
+}
+
 type Session = {
   network?: number; account?: Address; available: boolean; connected: boolean; clients?: Clients;
+  /** Leitura da Sepolia: a carteira quando está na rede certa; senão, o RPC público. */
+  reader?: Clients['rpc'];
   connect: () => Promise<void>; switchNetwork: () => Promise<void>; message?: Explanation;
   revision: number; refresh: () => void;
 };
@@ -96,6 +108,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionContext.Provider value={{
     account: connection?.account, network: connection?.network, available: !!connection,
     connected: ready && !!connection?.account, clients: ready ? connection?.clients : undefined,
+    reader: !onChainEnabled ? undefined : ready && connection ? connection.clients.rpc : reader(),
     connect, switchNetwork, message, revision, refresh,
   }}>{children}</SessionContext.Provider>;
 }

@@ -36,7 +36,8 @@ Contratos na Sepolia (chain 11155111), implantados do commit `050e980` e conferi
 | API | [`apps/api`](apps/api) | FastAPI: explicações em português, decodificação de erros, cotação |
 | Web | [`apps/web`](apps/web) | Next.js + viem: carteira, mercado, compliance, lastro, Digital Twin, auditoria, explicações; lê os contratos da Sepolia pelo manifesto e cai no modo demonstração sem endereços |
 | Implantação | [`contracts/ignition`](contracts/ignition), [`contracts/scripts`](contracts/scripts), [`.github/workflows`](.github/workflows) | módulo Ignition, verificação de papéis, roteiro de evidências R02, CI; Sepolia só com confirmação explícita |
-| Assistente de proposta | [`apps/api/glina_api/agente.py`](apps/api/glina_api/agente.py) | IA da SPEC seção 7 na tela Mercado: só lê a Sepolia, o servidor refaz a proposta e a pessoa assina; detalhes em [`docs/uso-de-ia.md`](docs/uso-de-ia.md) |
+| Mesa de negociação com IA | [`apps/api/glina_api/negociacao.py`](apps/api/glina_api/negociacao.py) | SPEC seções 6.3 e 7 na tela Mercado: agentes do vendedor e do comprador barganham, cada um com o próprio limite; o servidor arbitra os lances e mostra a faixa viável e o ponto de Nash; ninguém assina pela IA; detalhes em [`docs/uso-de-ia.md`](docs/uso-de-ia.md) |
+| Mercado sem carteira | [`apps/web/src/components/market.tsx`](apps/web/src/components/market.tsx) | Simulação guiada no navegador (oferta, proposta, aceite e recibo) para quem chega sem MetaMask, e leitura das ofertas reais da Sepolia por RPC público |
 | Decisões | [`docs/adr`](docs/adr) | ponto único de movimentação (0001); correções da auditoria (0002) |
 | Revisões | [`docs/review-log.md`](docs/review-log.md) | cada rodada de implementação e revisão adversarial |
 | Requisitos | [`docs/task-matrix.md`](docs/task-matrix.md) | R01–R11 com critério de aceite e evidência |

@@ -22,7 +22,7 @@ export function Connection() {
   </div>;
 }
 
-function WalletControls() {
+export function WalletControls() {
   const session = useSession();
   return <>
     <div className="actions">

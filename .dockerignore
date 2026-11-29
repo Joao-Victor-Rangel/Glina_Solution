@@ -23,3 +23,6 @@ contracts/**
 !contracts/src/
 contracts/src/**
 !contracts/src/*.sol
+!contracts/deployments/
+contracts/deployments/**
+!contracts/deployments/sepolia-manifest.json

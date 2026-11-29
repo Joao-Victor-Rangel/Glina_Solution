@@ -1,0 +1,29 @@
+{
+ "aviso": "Gerado de contracts/deployments (registro do deploy na Sepolia). Não edite à mão.",
+ "rede": "sepolia",
+ "mercado": "0xb41B316D3f1295071AB24a540174B473B7194994",
+ "moedas": {
+  "EUR": "0xf9648770649ee65691a020735af0f27252fe1a29",
+  "USD": "0x595975c215fdaaf97d4b24a0a657618e25b2dc29",
+  "GBP": "0x43b051915b58291364dc60bc0fc7f8ec3781ec75"
+ },
+ "tarifa_bps": 100,
+ "bloco": 12233589,
+ "ofertas": [
+  {
+   "id": "2",
+   "moeda": "EUR",
+   "unidades": 100,
+   "preco_centavos": 570,
+   "expira": 1798506264,
+   "bloco": 12233589
+  }
+ ],
+ "ultimo_negocio": {
+  "moeda": "EUR",
+  "unidades": 100,
+  "preco_centavos": 585,
+  "tarifa_centavos": 585,
+  "bloco": 12233239
+ }
+}

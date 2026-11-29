@@ -2,7 +2,7 @@
 // código determinístico: reserva o total de cada acordo em centavos inteiros, recusa a reserva que
 // passa do teto e informa o limite disponível para renegociar. Os agentes só negociam.
 
-import { DIRECT, ruleBids, total, type Currency, type DeskTerms } from './desk';
+import { BUYER_BIDS, DIRECT, ruleBids, SELLER_BIDS, total, type Currency, type DeskTerms } from './desk';
 import type { BidEvent, Style } from './negotiation';
 import { twin } from './twin-data';
 
@@ -140,6 +140,73 @@ export const renegotiationLimit = (ledger: Reservation[], teto: number, moeda: C
 /** Limite da próxima tentativa: o saldo da equipe, sem passar do custo da compra direta. */
 export const nextLimit = (ledger: Reservation[], teto: number, order: Order) =>
   Math.min(renegotiationLimit(release(ledger, order.moeda), teto, order.moeda), directLimit(order));
+
+// ------------------------------------------------------------------ equipes prontas e políticas
+
+export type Template = { id: string; nome: string; descricao: string; orders: Order[] };
+/** Equipes prontas: um clique monta as mesas (como os times-modelo de um centro de agentes). */
+export const TEMPLATES: Template[] = [
+  { id: 'intercambio', nome: 'Intercâmbio', descricao: 'Euro para a viagem e dólar para o curso',
+    orders: [{ moeda: 'EUR', unidades: 100 }, { moeda: 'USD', unidades: 50 }] },
+  { id: 'europa', nome: 'Viagem à Europa', descricao: 'Euro e libra para o roteiro',
+    orders: [{ moeda: 'EUR', unidades: 200 }, { moeda: 'GBP', unidades: 100 }] },
+  { id: 'importador', nome: 'Importador', descricao: 'Uma mesa só, para pagar um fornecedor',
+    orders: [{ moeda: 'USD', unidades: 500 }] },
+  { id: 'tres-moedas', nome: 'Três moedas', descricao: 'Uma mesa por moeda, todas ao mesmo tempo',
+    orders: [{ moeda: 'EUR', unidades: 100 }, { moeda: 'USD', unidades: 50 }, { moeda: 'GBP', unidades: 50 }] },
+];
+
+/** Limites da API para os agentes de IA (apps/api/glina_api/agente.py, classe Limites). */
+export const AI_LIMITS = 'no máximo 4 negociações por minuto e 30 por dia por cliente, e teto de gasto em US$ no servidor';
+
+/** Políticas ativas da equipe: o que cada agente pode e não pode fazer. Entram no mandato de intenção. */
+export function teamPolicies(intent: Intent) {
+  return {
+    equipe: {
+      teto_centavos: intent.teto,
+      quem_negocia: intent.mode === 'ia' ? 'agentes de IA, com a regra como reserva' : 'regra determinística',
+      coordenador: 'código determinístico: reserva em centavos e recusa o que passa do teto',
+      aprovacao: 'humana, por versão do plano',
+      assinatura: 'nunca pela IA',
+      gasto_ia: intent.mode === 'ia' ? AI_LIMITS : 'sem chamadas de IA',
+    },
+    mesas: intent.orders.map((order) => ({
+      moeda: order.moeda, unidades: order.unidades, limite_inicial_centavos: directLimit(order), estilo_comprador: intent.estilo,
+      lances: { vendedor: SELLER_BIDS, comprador: BUYER_BIDS }, piso_do_vendedor: 'privado, fora da equipe e da ficha',
+    })),
+  };
+}
+
+// ------------------------------------------------------------------ mandatos (no estilo do AP2)
+
+/** Mandato de intenção: o pedido e as regras que a equipe precisa respeitar, registrado antes de negociar. */
+export function intentMandate(intent: Intent, scenario: Scenario, criadoEm: string) {
+  return {
+    formato: 'glina-nexus/mandato-intencao@1',
+    criado_em: criadoEm,
+    cenario: { rodada: scenario.seed, tarifa_bps: scenario.bps },
+    pedido: { ordens: intent.orders, teto_centavos: intent.teto, estilo: intent.estilo, negociacao: intent.mode },
+    politicas: teamPolicies(intent),
+  };
+}
+
+/** Mandato do carrinho: os itens exatos que a pessoa aprovou, ligados ao mandato de intenção pelo hash. */
+export function cartMandate(intentHash: string, teto: number, versao: number, desks: Desk[], aprovadoEm: string) {
+  const itens = desks.flatMap((d) => (d.status === 'acordo' && d.deal ? [{
+    moeda: d.moeda, unidades: d.unidades, preco_centavos: d.deal.preco, bruto_centavos: d.deal.bruto,
+    tarifa_centavos: d.deal.tarifa, total_centavos: d.deal.total,
+  }] : []));
+  const soma = itens.reduce((sum, item) => sum + item.total_centavos, 0);
+  return {
+    formato: 'glina-nexus/mandato-carrinho@1',
+    mandato_intencao_sha256: intentHash,
+    versao_plano: versao,
+    itens,
+    total_centavos: soma,
+    dentro_do_teto: soma <= teto,
+    aprovado_em: aprovadoEm,
+  };
+}
 
 // ------------------------------------------------------------------ ficha de execução
 

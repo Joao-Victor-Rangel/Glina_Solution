@@ -11,6 +11,7 @@ export type Agent = {
   id: number;
   side: Side;
   potential: boolean; // potencial novo cliente (só entra se houver negociação entre usuários)
+  real?: string; // oferta real da Sepolia que este vendedor representa (ex.: "#2")
   lot: number;
   arrive: number;
   resolve: number;
@@ -62,7 +63,7 @@ function gaussian(random: Random) {
 }
 
 type Person = {
-  id: number; side: Side; potential: boolean; lot: number; arrive: number;
+  id: number; side: Side; potential: boolean; real?: string; lot: number; arrive: number;
   horizon: number; patience: number; reserve: number; preference: number; waitCost: number;
 };
 
@@ -71,8 +72,14 @@ export type Population = { fx: number[]; people: Person[] };
 const buyDirect = (lot: number, fx: number) => lot * fx * (1 + SPREAD);
 const redeemDirect = (lot: number, fx: number, early: boolean) => lot * fx * (1 - SPREAD) * (early ? 1 - PENALTY : 1);
 
-/** Mesma semente gera a mesma população, qualquer que seja a regra. */
-export function population(seed: number): Population {
+/** Vendedor que já está no livro no início: lote, preço mínimo total em R$ e a oferta real de origem. */
+export type RealSeller = { lot: number; reserve: number; label: string };
+
+/**
+ * Mesma semente gera a mesma população, qualquer que seja a regra. Ofertas reais entram depois do
+ * sorteio, no período 0 e com a paciência máxima: os clientes sorteados não mudam.
+ */
+export function population(seed: number, real: RealSeller[] = []): Population {
   const random = generator(seed);
   const fx = [6];
   for (let t = 1; t < PERIODS + PATIENCE_MAX; t += 1) {
@@ -101,6 +108,12 @@ export function population(seed: number): Population {
       }
     }
   }
+  for (const seller of real) {
+    people.push({
+      id: people.length, side: 'venda', potential: false, real: seller.label, lot: seller.lot, arrive: 0,
+      horizon: HORIZON_MAX, patience: PATIENCE_MAX, reserve: seller.reserve, preference: 0, waitCost: 0,
+    });
+  }
   return { fx, people };
 }
 
@@ -118,7 +131,8 @@ function fallback(person: Person, t: number, fx: number): Omit<Agent, keyof Pers
 }
 
 const toAgent = (person: Person, result: ReturnType<typeof fallback> & { partner?: number }): Agent => ({
-  id: person.id, side: person.side, potential: person.potential, lot: person.lot, arrive: person.arrive, ...result,
+  id: person.id, side: person.side, potential: person.potential, lot: person.lot, arrive: person.arrive,
+  ...(person.real ? { real: person.real } : {}), ...result,
 });
 
 export function simulate({ fx, people }: Population, policy: Policy): Agent[] {

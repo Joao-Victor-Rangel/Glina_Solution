@@ -31,6 +31,25 @@ export function buyerMax(t: DeskTerms) {
   return p;
 }
 export const sellerMin = (t: DeskTerms) => Math.ceil(t.piso / t.unidades);
+
+/** Ganho de cada lado a um preço: folga do comprador até o teto e do vendedor acima do piso. */
+export const gains = (t: DeskTerms, price: number): [number, number] => [t.teto - total(t, price), gross(t.unidades, price) - t.piso];
+
+/** Preço inteiro que maximiza o produto dos ganhos (Mesa.nash da API, pesos iguais). */
+export function nash(t: DeskTerms): number | null {
+  const low = sellerMin(t);
+  const high = buyerMax(t);
+  if (!(low > 0 && low <= high)) return null;
+  const middle = Math.floor((low + high) / 2);
+  let best: number | null = null;
+  let key: [number, number] = [-Infinity, -Infinity];
+  for (let p = Math.max(low, middle - 400); p <= Math.min(high, middle + 400); p += 1) {
+    const [buyer, seller] = gains(t, p);
+    const next: [number, number] = [buyer * seller, -Math.abs(p - middle)];
+    if (next[0] > key[0] || (next[0] === key[0] && next[1] > key[1])) { best = p; key = next; }
+  }
+  return best;
+}
 const limit = (t: DeskTerms, side: Side) => (side === 'vendedor' ? sellerMin(t) : buyerMax(t));
 const acceptable = (t: DeskTerms, side: Side, price: number) => (side === 'vendedor' ? price >= sellerMin(t) : price <= buyerMax(t));
 

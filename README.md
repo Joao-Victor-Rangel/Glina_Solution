@@ -85,7 +85,7 @@ Variáveis de ambiente: [`.env.example`](.env.example) (sem valores reais). A ch
 |---|---|
 | Testes Solidity (padrão e `deep`) | 189 passing em cada perfil |
 | Modelo Z3 | 918 checagens (provas por `unsat` da negação, não vacuidade e mutações por `sat`) |
-| Certora | 14/14 configurações compilam e tipam localmente. No Prover clássico (29/11/2026, franquia gratuita): **70 de 159 regras e invariantes provados** nas seis cenas e 3 de 8 mutantes mortos ([rodada Prover-1](docs/reviews/round-prover-1.md)) |
+| Certora | 16/16 configurações compilam e tipam localmente. No Prover clássico (29/11/2026, franquia gratuita, sem hipóteses otimistas): **94 de 161 regras e invariantes provados** nas seis cenas e 6 de 8 mutantes mortos ([rodada Prover-2](docs/reviews/round-prover-2.md); [rodada Prover-1](docs/reviews/round-prover-1.md): 70 de 159) |
 | Economia / API / web | 142 / 61 / 91 testes; build da web ok |
 | Ensaio R02 local | sucesso e falha minerada na rede local (chain 31337) |
 | R02 em Sepolia | [transferência permitida](https://sepolia.etherscan.io/tx/0x93748ffb008c35368921aea2e706e08b2c2023b1a0f66eb89681289d645e1473) e [transferência para carteira sem credencial, revertida](https://sepolia.etherscan.io/tx/0x018a0a306f5966b81f1d983b2c906fb7a3a602d4f8252de13faed8cf0fbd8d86) ([evidências](contracts/deployments/sepolia-evidencias.json)) |
@@ -97,7 +97,7 @@ Os números acima foram reexecutados; os comandos e saídas estão em [`docs/rev
 ## Limitações
 
 - **Sepolia com carteiras simples:** cada papel usa uma carteira própria (EOA) gerada para o teste; um deploy fora da rede de teste deve usar multisig (ADR 0002).
-- **Certora:** no Prover, os invariantes de conservação, o lastro na emissão, a atomicidade com rollback e a assinatura do oráculo ainda não estão provados. O resultado foi contraexemplo, timeout ou limite de laço ou de hash. Detalhes na [rodada Prover-1](docs/reviews/round-prover-1.md). Z3 prova propriedades do **modelo abstrato**, não do bytecode. Fuzz e invariantes são amostras.
+- **Certora:** no Prover, o lastro na emissão e a atomicidade do aceite estão em timeout, o rollback de falha tardia e `attestationChecks` têm contraexemplo, e os invariantes de conservação estão provados só na cena das cotas (na moeda, a sanidade acusa `require` redundante). Detalhes na [rodada Prover-2](docs/reviews/round-prover-2.md). Z3 prova propriedades do **modelo abstrato**, não do bytecode. Fuzz e invariantes são amostras.
 - **Confiança declarada:** administrador raiz, registrador, emissor, atestador e custodiante fictício (ver ADR 0002 e [`docs/integracao-servicos.md`](docs/integracao-servicos.md)). Renúncia do último admin congela a governança; o deploy externo deve usar multisig.
 - **Digital Twin:** dados sintéticos; no cenário central a tarifa que maximiza só a margem da instituição elimina o P2P (resultado registrado, não forçado). A animação da tela usa uma réplica simplificada em TypeScript; os números oficiais vêm do experimento em Python.
 - **Mercado:** só aceita moedas com o bytecode exato de `TokenizedCurrency` desta compilação; com tarifa positiva, brutos abaixo de 50 centavos não negociam (teto efetivo de 2%).

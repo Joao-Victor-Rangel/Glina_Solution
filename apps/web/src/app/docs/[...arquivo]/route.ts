@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-const paths = ['reports/gas.md', 'review-log.md', 'privacidade-onchain.md', 'reviews/round-prover-1.md'];
+const paths = ['reports/gas.md', 'review-log.md', 'privacidade-onchain.md', 'reviews/round-prover-1.md', 'reviews/round-prover-2.md'];
 export const dynamic = 'force-static';
 export const dynamicParams = false;
 

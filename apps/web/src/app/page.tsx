@@ -7,7 +7,7 @@ import { officePath, routes } from '../routes';
 const evidence = [
   { value: '189', what: 'testes dos contratos', note: 'Fuzz e invariantes, nos perfis padrão e profundo.' },
   { value: '918', what: 'checagens matemáticas', note: 'Modelo em Z3 com provas, não vacuidade e mutações.' },
-  { value: '70/159', what: 'regras provadas no Certora', note: 'Prover clássico. As demais têm contraexemplo, timeout ou limite.' },
+  { value: '94/161', what: 'regras provadas no Certora', note: 'Prover clássico. As demais têm contraexemplo, timeout ou sanidade sem confirmação.' },
   { value: '250', what: 'testes de produto', note: 'Economia, API e interface web.' },
 ];
 const highlights = [

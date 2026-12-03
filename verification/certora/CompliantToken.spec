@@ -41,8 +41,11 @@ ghost mathint minted {
 ghost mathint burned {
     init_state axiom burned == 0;
 }
+// A soma de um ghost cobre só os valores conhecidos e não é deduzida do
+// `forall`; o axioma inicial da soma explicita o mesmo estado vazio.
 ghost mapping(address => uint256) balanceBook {
     init_state axiom forall address wallet. balanceBook[wallet] == 0;
+    init_state axiom (usum address wallet. balanceBook[wallet]) == 0;
 }
 
 hook Sstore _balances[KEY address wallet] uint256 next (uint256 prior) {
@@ -56,14 +59,52 @@ hook Sstore _totalSupply uint256 next (uint256 prior) {
 }
 
 // SPEC 3.1/3.3 Conservação.
+// Os passos indutivos que movem saldo assumem, no pré-estado, invariantes
+// provados na mesma execução para as contas tocadas pela chamada. Os demais
+// métodos não escrevem saldos nem supply.
 invariant supplyEqualsAllBalances()
     to_mathint(totalSupply()) == sumBalances
-    { preserved { requireInvariant supplyEqualsTrackedSum(); } }
+    {
+        preserved transfer(address to, uint256 amount) with (env e) {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(e.msg.sender);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved transferFrom(address from, address to, uint256 amount) with (env e) {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(from);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved issue(address to, uint256 amount) with (env e) {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved redeem(address from, uint256 amount) with (env e) {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(from);
+        }
+    }
 
 // SPEC 3.1/3.3 Conservação: a soma não negativa também permite limitar
 // a soma das contas distintas nas regras sobre deltas e aritmética ERC-20.
 invariant supplyEqualsTrackedSum()
-    to_mathint(totalSupply()) == (usum address wallet. balanceBook[wallet]);
+    to_mathint(totalSupply()) == (usum address wallet. balanceBook[wallet])
+    {
+        preserved transfer(address to, uint256 amount) with (env e) {
+            requireInvariant balanceHookMatchesStorage(e.msg.sender);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved transferFrom(address from, address to, uint256 amount) with (env e) {
+            requireInvariant balanceHookMatchesStorage(from);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved issue(address to, uint256 amount) with (env e) {
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved redeem(address from, uint256 amount) with (env e) {
+            requireInvariant balanceHookMatchesStorage(from);
+        }
+    }
 
 // SPEC 3.1/3.3 Conservação: onlyMovementRoutes, issueChecks e adminRedeem
 // vinculam os contadores de escritas SSTORE aos valores das operações da API.
@@ -77,9 +118,27 @@ invariant balanceHookMatchesStorage(address holder)
 invariant individualBalanceFitsSupply(address holder)
     balanceOf(holder) <= totalSupply()
     {
-        preserved {
+        preserved transfer(address to, uint256 amount) with (env e) {
             requireInvariant supplyEqualsTrackedSum();
             requireInvariant balanceHookMatchesStorage(holder);
+            requireInvariant balanceHookMatchesStorage(e.msg.sender);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved transferFrom(address from, address to, uint256 amount) with (env e) {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(holder);
+            requireInvariant balanceHookMatchesStorage(from);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved issue(address to, uint256 amount) with (env e) {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(holder);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved redeem(address from, uint256 amount) with (env e) {
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(holder);
+            requireInvariant balanceHookMatchesStorage(from);
         }
     }
 
@@ -148,7 +207,11 @@ definition issueDeadlineFits(uint256 time, uint64 duration) returns bool =
 // SPEC 3.3/3.4/4.1 Autorização, conservação: universo de seletores do contrato
 // primário. As quatro regras tipadas abaixo definem exatamente os efeitos em
 // todas as contas e as guardas para cada um dos quatro caminhos permitidos.
-rule onlyMovementRoutes(method f, env e, calldataarg args, address holder) {
+// Funções view não escrevem estado e ficam fora. O resgate tem regra própria,
+// abaixo, porque o pré-estado precisa do invariante para a conta debitada.
+rule onlyMovementRoutes(method f, env e, calldataarg args, address holder) filtered {
+    f -> !f.isView && f.selector != sig:redeem(address,uint256).selector
+} {
     uint256 preBalance = balanceOf(holder);
     uint256 preSupply = totalSupply();
     mathint preMinted = minted;
@@ -172,6 +235,21 @@ rule onlyMovementRoutes(method f, env e, calldataarg args, address holder) {
     assert !isIssue && !isRedeem => totalSupply() == preSupply;
 }
 
+// Mesmas obrigações de onlyMovementRoutes, instanciadas para o resgate.
+rule onlyMovementRoutesOnRedeem(env e, address from, uint256 amount, address holder) {
+    requireInvariant individualBalanceFitsSupply(from);
+    uint256 preBalance = balanceOf(holder);
+    mathint preMinted = minted;
+    bool redeemer = hasRole(REDEEMER_ROLE(), e.msg.sender);
+    uint256 cap = policy().maxBalance;
+    redeem@withrevert(e, from, amount);
+    bool success = !lastReverted;
+    uint256 postBalance = balanceOf(holder);
+    assert postBalance != preBalance => success && redeemer;
+    assert entryBounded(cap, preBalance, postBalance);
+    assert minted == preMinted;
+}
+
 // SPEC 3.2/3.3/4.2 Conservação, autorização, jurisdição, carência e concentração.
 rule transferChecks(env e, address to, uint256 amount, address holder) {
     require e.msg.value == 0;
@@ -181,6 +259,8 @@ rule transferChecks(env e, address to, uint256 amount, address holder) {
     (raw, until) = lockOf(holder);
     address sender = e.msg.sender;
     requireInvariant supplyEqualsTrackedSum();
+    requireInvariant balanceHookMatchesStorage(sender);
+    requireInvariant balanceHookMatchesStorage(to);
     requireInvariant individualBalanceFitsSupply(sender);
     requireInvariant individualBalanceFitsSupply(to);
     uint256 supply = totalSupply();
@@ -221,6 +301,8 @@ rule delegatedChecks(env e, address from, address to, uint256 amount, address ho
     uint64 until;
     (raw, until) = lockOf(holder);
     requireInvariant supplyEqualsTrackedSum();
+    requireInvariant balanceHookMatchesStorage(from);
+    requireInvariant balanceHookMatchesStorage(to);
     requireInvariant individualBalanceFitsSupply(from);
     requireInvariant individualBalanceFitsSupply(to);
     uint256 supply = totalSupply();
@@ -232,9 +314,12 @@ rule delegatedChecks(env e, address from, address to, uint256 amount, address ho
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(from)) &&
         groupAllowed(p.allowedGroups, registry.eligibilityGroupOf(to));
     bool live = !paused();
-    CompliantToken.Reason expectedReason = transferReason(e, from, to, amount);
-    if (expectedReason == CompliantToken.Reason.OK && amount > approved) {
+    CompliantToken.Reason transferOnly = transferReason(e, from, to, amount);
+    CompliantToken.Reason expectedReason;
+    if (transferOnly == CompliantToken.Reason.OK && amount > approved) {
         expectedReason = CompliantToken.Reason.INSUFFICIENT_ALLOWANCE;
+    } else {
+        expectedReason = transferOnly;
     }
     bool preview;
     CompliantToken.Reason reason;
@@ -308,8 +393,9 @@ rule issuePreviewEquivalence(env e, address to, uint256 amount) {
     CompliantToken.Reason reason;
     (preview, reason) = canIssue@withrevert(e, to, amount);
     bool readable = !lastReverted;
-    CompliantToken.Reason expected = commonReason(e, 0, to, amount);
-    if (expected == CompliantToken.Reason.OK) { expected = expectedIssueExtension(e, amount); }
+    CompliantToken.Reason common = commonReason(e, 0, to, amount);
+    CompliantToken.Reason expected;
+    if (common == CompliantToken.Reason.OK) { expected = expectedIssueExtension(e, amount); } else { expected = common; }
     assert readable && reason == expected && preview == (expected == CompliantToken.Reason.OK);
     issue@withrevert(e, to, amount);
     assert readable && preview && issuer && fits => !lastReverted;
@@ -318,6 +404,7 @@ rule issuePreviewEquivalence(env e, address to, uint256 amount) {
 
 // SPEC 3.2/3.3/5: resgate é a saída administrativa, inclusive em restrição.
 rule adminRedeem(env e, address from, uint256 amount, address holder) {
+    requireInvariant individualBalanceFitsSupply(from);
     uint256 supply = totalSupply();
     uint256 seen = balanceOf(from);
     uint256 preBalance = balanceOf(holder);
@@ -342,10 +429,36 @@ rule adminRedeem(env e, address from, uint256 amount, address holder) {
 }
 
 // SPEC 3.1/3.2/3.3 Carência: uma trava não volta a ficar ativa com o avanço
-// do relógio. O passo compara o mesmo timestamp em ambos os estados.
+// do relógio. O invariante é avaliado no instante `e`; a transação ocorre em
+// `t` com t <= e (relógio monótono, H5), e o pré-estado também satisfaz o
+// invariante no instante da transação.
 invariant activeRawLockPreserved(env e, address holder)
     rawLockFits(e, holder)
-    { preserved { requireInvariant supplyEqualsTrackedSum(); } }
+    {
+        preserved transfer(address to, uint256 amount) with (env t) {
+            require t.block.timestamp <= e.block.timestamp;
+            requireInvariant activeRawLockPreserved(t, holder);
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(t.msg.sender);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved transferFrom(address from, address to, uint256 amount) with (env t) {
+            require t.block.timestamp <= e.block.timestamp;
+            requireInvariant activeRawLockPreserved(t, holder);
+            requireInvariant supplyEqualsTrackedSum();
+            requireInvariant balanceHookMatchesStorage(from);
+            requireInvariant balanceHookMatchesStorage(to);
+        }
+        preserved issue(address to, uint256 amount) with (env t) {
+            require t.block.timestamp <= e.block.timestamp;
+            requireInvariant activeRawLockPreserved(t, holder);
+            requireInvariant individualBalanceFitsSupply(to);
+        }
+        preserved redeem(address from, uint256 amount) with (env t) {
+            require t.block.timestamp <= e.block.timestamp;
+            requireInvariant activeRawLockPreserved(t, holder);
+        }
+    }
 
 function rawLockFits(env e, address holder) returns bool {
     uint256 raw;
@@ -460,7 +573,7 @@ invariant tokenRoleIdsDistinct()
     POLICY_ADMIN_ROLE() != REDEEMER_ROLE() && PAUSER_ROLE() != ISSUER_ROLE() &&
     PAUSER_ROLE() != REDEEMER_ROLE() && ISSUER_ROLE() != REDEEMER_ROLE();
 
-rule tokenGovernanceRoutes(method f, env e, calldataarg args) {
+rule tokenGovernanceRoutes(method f, env e, calldataarg args) filtered { f -> !f.isView } {
     CompliantToken.Policy before = policy();
     uint32 version = policyVersion();
     bool wasPaused = paused();

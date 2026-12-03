@@ -63,7 +63,11 @@ rule reachRoleAdministration(env root, env member, env outsider, bytes32 role) {
     satisfy !hasRole(role, member.msg.sender);
 }
 
-rule onlyRoleAdministrationChangesMembership(method f, env e, calldataarg args, bytes32 role, address account) {
+// Funções view não escrevem estado e ficam fora.
+rule onlyRoleAdministrationChangesMembership(method f, env e, calldataarg args, bytes32 role, address account) filtered {
+    f -> !f.isView
+} {
+    requireInvariant onlyRootAdministersRoles(role);
     bool before = hasRole(role, account);
     bool root = hasRole(DEFAULT_ADMIN_ROLE(), e.msg.sender);
     f@withrevert(e, args);

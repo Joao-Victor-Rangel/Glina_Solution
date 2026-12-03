@@ -3,11 +3,11 @@ import { CheckWindow, QuoteBoard, QuoteTicker } from '../components/guard-demo';
 import { Connection } from '../components/shell';
 import { officePath, routes } from '../routes';
 
-// Números do README (verificação local de 2026-11-28). Atualize os dois juntos.
+// Números do README (verificação local de 2026-11-28; Prover em 2026-11-29). Atualize os dois juntos.
 const evidence = [
   { value: '189', what: 'testes dos contratos', note: 'Fuzz e invariantes, nos perfis padrão e profundo.' },
   { value: '918', what: 'checagens matemáticas', note: 'Modelo em Z3 com provas, não vacuidade e mutações.' },
-  { value: '14/14', what: 'especificações Certora', note: 'Compilam localmente. O Prover ainda não foi executado.' },
+  { value: '94/161', what: 'regras provadas no Certora', note: 'Prover clássico. As demais têm contraexemplo, timeout ou sanidade sem confirmação.' },
   { value: '250', what: 'testes de produto', note: 'Economia, API e interface web.' },
 ];
 const highlights = [

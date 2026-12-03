@@ -13,23 +13,76 @@ methods {
     function hashAttestation(ReserveOracle.Attestation) external returns (bytes32);
     function reference.chainId() external returns (uint256);
     function reference.domain(uint256,address) external returns (bytes32) envfree;
+    function reference.nameHash() external returns (bytes32) envfree;
+    function reference.versionHash() external returns (bytes32) envfree;
     function reference.digest(uint256,address,address,uint256,uint256,uint64,uint64,uint64) external returns (bytes32) envfree;
     function currency.totalRedeemed() external returns (uint256) envfree;
     function currency.totalSupply() external returns (uint256) envfree;
     function currency.minCoverageBps() external returns (uint256) envfree;
-    function _.totalRedeemed() external => DISPATCHER(false);
-    function _.totalSupply() external => DISPATCHER(false);
-    function _.minCoverageBps() external => DISPATCHER(false);
+    function _.totalRedeemed() external => redeemedAt(calledContract) expect (uint256);
+    function _.totalSupply() external => supplyAt(calledContract) expect (uint256);
+    function _.minCoverageBps() external => coverageAt(calledContract) expect (uint256);
     function ECDSA.tryRecoverCalldata(bytes32 hash, bytes calldata signature) internal
         returns (address, ECDSA.RecoverError, bytes32) => recover(hash, signature);
 }
 
+// Leituras de IReserveBacked por endereço. As chamadas são STATICCALL (interface
+// view), então não mudam estado. A moeda da cena segue o próprio código.
+// SupplyOnlySubject não tem totalRedeemed nem minCoverageBps: na EVM a chamada
+// reverte e o try/catch do oráculo usa o valor padrão. Um revert dentro do
+// summary não foi capturado por esse try/catch no job 33b85450
+// (reachSupplyOnlyFallback ficou sem testemunha), então esse modelo cortaria
+// caminhos reais. Aqui o getter ausente devolve valor livre, o que cobre os
+// padrões do catch (0, 10000, redeemedMark): totalRedeemed e minCoverageBps só
+// são chamados dentro de try/catch em ReserveOracle, e SupplyOnlySubject não
+// tem fallback. Receptor desconhecido também pode reverter, porque um retorno
+// malformado reverte o chamador fora do catch.
+function freeRead() returns uint256 {
+    uint256 value;
+    return value;
+}
+function unknownRead() returns uint256 {
+    bool fails;
+    if (fails) { revert("receptor desconhecido"); }
+    uint256 value;
+    return value;
+}
+
+function redeemedAt(address target) returns uint256 {
+    if (target == currency) { return currency.totalRedeemed(); }
+    if (target == supplyOnly) { return freeRead(); }
+    return unknownRead();
+}
+
+function coverageAt(address target) returns uint256 {
+    if (target == currency) { return currency.minCoverageBps(); }
+    if (target == supplyOnly) { return freeRead(); }
+    return unknownRead();
+}
+
+function supplyAt(address target) returns uint256 {
+    if (target == currency) { return currency.totalSupply(); }
+    if (target == supplyOnly) { return supplyOnly.totalSupply(); }
+    return unknownRead();
+}
+
 // SPEC 5: abstração determinística da fronteira ECDSA do OpenZeppelin.
 // Zero representa falha de recuperação. A relação criptográfica é premissa.
-ghost signerFor(bytes32, bytes) returns address;
+// Como em ECDSA.tryRecoverCalldata 5.6.1, assinatura com comprimento diferente
+// de 65 bytes não recupera signatário (InvalidSignatureLength). Só assinaturas
+// de 65 bytes chegam ao ghost, o que mantém o hash dos bytes dentro do limite.
+ghost signerOf65(bytes32, bytes) returns address;
+
+function signerFor(bytes32 hash, bytes signature) returns address {
+    if (signature.length != 65) { return 0; }
+    return signerOf65(hash, signature);
+}
 
 function recover(bytes32 hash, bytes signature) returns (address, ECDSA.RecoverError, bytes32) {
-    address signer = signerFor(hash, signature);
+    if (signature.length != 65) {
+        return (0, ECDSA.RecoverError.InvalidSignatureLength, to_bytes32(signature.length));
+    }
+    address signer = signerOf65(hash, signature);
     return (signer, signer == 0 ? ECDSA.RecoverError.InvalidSignature : ECDSA.RecoverError.NoError, to_bytes32(0));
 }
 
@@ -38,7 +91,7 @@ invariant recordedValidityBound(address token)
     to_mathint(reserveOf(token).validUntil) <= to_mathint(reserveOf(token).issuedAt) + 604800;
 
 // SPEC 3.1/3.3/5 Replay: nenhuma função diminui sequência por token.
-rule sequenceNeverDecreases(method f, env e, calldataarg args, address token) {
+rule sequenceNeverDecreases(method f, env e, calldataarg args, address token) filtered { f -> !f.isView } {
     uint64 sequence = reserveOf(token).sequence;
     f@withrevert(e, args);
     assert reserveOf(token).sequence >= sequence;
@@ -110,7 +163,22 @@ function expectedDigest(uint256 chain, address verifier, ReserveOracle.Attestati
     return reference.digest(chain, verifier, a.token, a.reserve, a.redeemedMark, a.sequence, a.issuedAt, a.validUntil);
 }
 
+// Premissa de implantação. O Prover não executa o construtor e deixa os
+// imutáveis do EIP712 do OpenZeppelin livres. O construtor de ReserveOracle
+// chama EIP712("Glina ReserveOracle", "1") sem proxy, o que fixa os hashes de
+// nome e versão, o endereço em cache e o separador em cache para a chain da
+// implantação. A chain em cache continua livre, então as duas ramificações de
+// _domainSeparatorV4 seguem cobertas.
+function deployedEip712() {
+    require currentContract._hashedName == reference.nameHash();
+    require currentContract._hashedVersion == reference.versionHash();
+    require currentContract._cachedThis == currentContract;
+    require currentContract._cachedDomainSeparator ==
+        reference.domain(currentContract._cachedChainId, currentContract);
+}
+
 rule exactEip712Domain(env e, ReserveOracle.Attestation a) {
+    deployedEip712();
     assert domainSeparator(e) == reference.domain(reference.chainId(e), currentContract);
     assert hashAttestation(e, a) == expectedDigest(reference.chainId(e), currentContract, a);
 }
@@ -118,6 +186,7 @@ rule exactEip712Domain(env e, ReserveOracle.Attestation a) {
 // SPEC 3.3/5 Replay entre domínios: chain, verificador e token são vinculados.
 rule domainAndTokenSeparation(env e, uint256 foreignChain, ReserveOracle.Attestation a,
     ReserveOracle.Attestation alternate, address foreignVerifier) {
+    deployedEip712();
     require reference.chainId(e) != foreignChain && foreignVerifier != currentContract;
     require a.token != alternate.token && a.reserve == alternate.reserve &&
         a.redeemedMark == alternate.redeemedMark && a.sequence == alternate.sequence &&
@@ -181,12 +250,14 @@ rule reachRevokedReplay(env e, env admin, ReserveOracle.Attestation a, bytes sig
 
 // SPEC 3.3/5/10.2: há domínio distinto para o mesmo payload.
 rule reachDistinctDomains(env e, uint256 foreignChain, ReserveOracle.Attestation a) {
+    deployedEip712();
     require reference.chainId(e) != foreignChain;
     satisfy hashAttestation(e, a) != expectedDigest(foreignChain, currentContract, a);
 }
 
 // SPEC 3.3/5: assinatura autorizada apenas no domínio de outra chain.
 rule foreignSignatureCannotAuthorize(env e, uint256 foreignChain, ReserveOracle.Attestation a, bytes signature) {
+    deployedEip712();
     require a.token == currency && reference.chainId(e) != foreignChain;
     bytes32 foreignDigest = expectedDigest(foreignChain, currentContract, a);
     address foreignSigner = signerFor(foreignDigest, signature);
@@ -199,6 +270,7 @@ rule foreignSignatureCannotAuthorize(env e, uint256 foreignChain, ReserveOracle.
 
 // SPEC 3.3/5/10.2: o payload correto pode ser registrado após rejeitar a assinatura estrangeira.
 rule reachForeignSignature(env e, uint256 foreignChain, ReserveOracle.Attestation a, bytes foreign, bytes local) {
+    deployedEip712();
     require a.token == currency && reference.chainId(e) != foreignChain;
     bytes32 currentDigest = expectedDigest(reference.chainId(e), currentContract, a);
     address signer = signerFor(expectedDigest(foreignChain, currentContract, a), foreign);

@@ -7,11 +7,19 @@ contract OracleReference {
         return block.chainid;
     }
 
+    function nameHash() public pure returns (bytes32) {
+        return keccak256("Glina ReserveOracle");
+    }
+
+    function versionHash() public pure returns (bytes32) {
+        return keccak256("1");
+    }
+
     function domain(uint256 chainId, address verifier) public pure returns (bytes32) {
         return keccak256(abi.encode(
             keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
-            keccak256("Glina ReserveOracle"),
-            keccak256("1"),
+            nameHash(),
+            versionHash(),
             chainId,
             verifier
         ));

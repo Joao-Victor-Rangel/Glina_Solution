@@ -48,7 +48,7 @@ O manifesto está vazio até haver evidência de um deployment Sepolia aprovado 
 `vercel.json` fixa o preset Next.js, `npm ci` e `npm run build`, e desliga deploys automáticos por push (`git.deploymentEnabled: false`). Confirme os ajustes a seguir antes do primeiro build autorizado.
 
 - **Root Directory:** `apps/web`.
-- **Include files outside the root directory in the Build Step:** manter ativado (padrão). A rota `src/app/docs/[...arquivo]/route.ts` lê `docs/reports/gas.md`, `docs/review-log.md` e `docs/privacidade-onchain.md` da raiz do repositório durante a build e gera arquivos estáticos. Sem esses arquivos, a build falha ao pré-renderizar `/docs/...` em vez de publicar páginas vazias. Por isso, publique pela integração Git ou pela CLI executada na raiz do repositório, nunca enviando só a pasta `apps/web`.
+- **Include files outside the root directory in the Build Step:** manter ativado (padrão). A rota `src/app/docs/[...arquivo]/route.ts` lê `docs/reports/gas.md`, `docs/review-log.md`, `docs/privacidade-onchain.md`, `docs/reviews/round-prover-1.md` e `docs/reviews/round-prover-2.md` da raiz do repositório durante a build e gera arquivos estáticos. Sem esses arquivos, a build falha ao pré-renderizar `/docs/...` em vez de publicar páginas vazias. Por isso, publique pela integração Git ou pela CLI executada na raiz do repositório, nunca enviando só a pasta `apps/web`.
 - **Node.js:** 24.x, a mesma versão da CI.
 - **Variáveis:** `NEXT_TELEMETRY_DISABLED=1` e, no modo on-chain, as variáveis da tabela acima, em Production e Preview. Desative a exposição automática de variáveis de sistema com prefixo `NEXT_PUBLIC_`. Alterar uma variável exige nova build.
 

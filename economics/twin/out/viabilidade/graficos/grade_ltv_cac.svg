@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img" aria-label="Sensibilidade do ponto de equilíbrio a LTV e CAC">
+<title>Sensibilidade do ponto de equilíbrio a LTV e CAC</title>
+<rect width="100%" height="100%" fill="#fcfcfb"/>
+<text x="24" y="28" font-size="15" font-weight="600" fill="#0b0b0b">Sensibilidade do ponto de equilíbrio a LTV e CAC</text>
+<text x="24" y="508" font-size="11" fill="#52514e">Dados 100% sintéticos. Política de 200 bps, alfa = 1. Sem ponto: LTV ≤ CAC (inatingível) ou N_min &gt; 400.</text>
+<text x="110" y="56" font-size="13" font-weight="600" fill="#0b0b0b">Clientes incrementais necessários por ciclo, por LTV e CAC</text>
+<line x1="110" x2="750" y1="440.0" y2="440.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="444.0" font-size="11" text-anchor="end" fill="#52514e">0</text>
+<line x1="110" x2="750" y1="350.0" y2="350.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="354.0" font-size="11" text-anchor="end" fill="#52514e">100</text>
+<line x1="110" x2="750" y1="260.0" y2="260.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="264.0" font-size="11" text-anchor="end" fill="#52514e">200</text>
+<line x1="110" x2="750" y1="170.0" y2="170.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="174.0" font-size="11" text-anchor="end" fill="#52514e">300</text>
+<line x1="110" x2="750" y1="80.0" y2="80.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="104" y="84.0" font-size="11" text-anchor="end" fill="#52514e">400</text>
+<text x="110.0" y="456" font-size="11" text-anchor="middle" fill="#52514e">0</text>
+<text x="270.0" y="456" font-size="11" text-anchor="middle" fill="#52514e">50</text>
+<text x="430.0" y="456" font-size="11" text-anchor="middle" fill="#52514e">100</text>
+<text x="590.0" y="456" font-size="11" text-anchor="middle" fill="#52514e">150</text>
+<text x="750.0" y="456" font-size="11" text-anchor="middle" fill="#52514e">200</text>
+<text x="430.0" y="472" font-size="11" text-anchor="middle" fill="#52514e">LTV por cliente (BRL, valor presente)</text>
+<text x="110" y="72" font-size="11" fill="#52514e">N_min (cortado em 400)</text>
+<line x1="110" x2="750" y1="408.9" y2="408.9" stroke="#52514e" stroke-dasharray="4 4" stroke-width="1"/>
+<text x="748" y="403.9" font-size="11" text-anchor="end" fill="#52514e">atendidos no modelo: 34,5</text>
+<polyline points="142.0,259.1 158.0,319.4 174.0,349.1 190.0,367.1 206.0,379.7 238.0,394.1 270.0,403.1 302.0,409.4 334.0,413.9 366.0,416.6 398.0,419.3 430.0,421.1 494.0,424.7 558.0,426.5 622.0,428.3 686.0,429.2 750.0,430.1" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="142.0" cy="259.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 10: N_min 201</title></circle>
+<circle cx="158.0" cy="319.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 15: N_min 134</title></circle>
+<circle cx="174.0" cy="349.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 20: N_min 101</title></circle>
+<circle cx="190.0" cy="367.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 25: N_min 81</title></circle>
+<circle cx="206.0" cy="379.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 30: N_min 67</title></circle>
+<circle cx="238.0" cy="394.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 40: N_min 51</title></circle>
+<circle cx="270.0" cy="403.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 50: N_min 41</title></circle>
+<circle cx="302.0" cy="409.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 60: N_min 34</title></circle>
+<circle cx="334.0" cy="413.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 70: N_min 29</title></circle>
+<circle cx="366.0" cy="416.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 80: N_min 26</title></circle>
+<circle cx="398.0" cy="419.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 90: N_min 23</title></circle>
+<circle cx="430.0" cy="421.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 100: N_min 21</title></circle>
+<circle cx="494.0" cy="424.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 120: N_min 17</title></circle>
+<circle cx="558.0" cy="426.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 140: N_min 15</title></circle>
+<circle cx="622.0" cy="428.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 160: N_min 13</title></circle>
+<circle cx="686.0" cy="429.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 180: N_min 12</title></circle>
+<circle cx="750.0" cy="430.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>CAC 0, LTV 200: N_min 11</title></circle>
+<text x="142.0" y="250.1" font-size="11" text-anchor="middle" fill="#2a78d6" font-weight="600">CAC 0</text>
+<polyline points="158.0,259.1 174.0,319.4 190.0,349.1 206.0,367.1 238.0,387.8 270.0,399.5 302.0,406.7 334.0,412.1 366.0,415.7 398.0,418.4 430.0,420.2 494.0,423.8 558.0,426.5 622.0,428.3 686.0,429.2 750.0,430.1" fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="158.0" cy="259.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 15: N_min 201</title></circle>
+<circle cx="174.0" cy="319.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 20: N_min 134</title></circle>
+<circle cx="190.0" cy="349.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 25: N_min 101</title></circle>
+<circle cx="206.0" cy="367.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 30: N_min 81</title></circle>
+<circle cx="238.0" cy="387.8" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 40: N_min 58</title></circle>
+<circle cx="270.0" cy="399.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 50: N_min 45</title></circle>
+<circle cx="302.0" cy="406.7" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 60: N_min 37</title></circle>
+<circle cx="334.0" cy="412.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 70: N_min 31</title></circle>
+<circle cx="366.0" cy="415.7" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 80: N_min 27</title></circle>
+<circle cx="398.0" cy="418.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 90: N_min 24</title></circle>
+<circle cx="430.0" cy="420.2" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 100: N_min 22</title></circle>
+<circle cx="494.0" cy="423.8" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 120: N_min 18</title></circle>
+<circle cx="558.0" cy="426.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 140: N_min 15</title></circle>
+<circle cx="622.0" cy="428.3" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 160: N_min 13</title></circle>
+<circle cx="686.0" cy="429.2" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 180: N_min 12</title></circle>
+<circle cx="750.0" cy="430.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>CAC 5, LTV 200: N_min 11</title></circle>
+<text x="158.0" y="237.1" font-size="11" text-anchor="middle" fill="#eb6834" font-weight="600">CAC 5</text>
+<polyline points="174.0,259.1 190.0,319.4 206.0,349.1 238.0,379.7 270.0,394.1 302.0,403.1 334.0,409.4 366.0,413.9 398.0,416.6 430.0,419.3 494.0,422.9 558.0,425.6 622.0,427.4 686.0,429.2 750.0,430.1" fill="none" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="174.0" cy="259.1" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 20: N_min 201</title></circle>
+<circle cx="190.0" cy="319.4" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 25: N_min 134</title></circle>
+<circle cx="206.0" cy="349.1" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 30: N_min 101</title></circle>
+<circle cx="238.0" cy="379.7" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 40: N_min 67</title></circle>
+<circle cx="270.0" cy="394.1" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 50: N_min 51</title></circle>
+<circle cx="302.0" cy="403.1" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 60: N_min 41</title></circle>
+<circle cx="334.0" cy="409.4" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 70: N_min 34</title></circle>
+<circle cx="366.0" cy="413.9" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 80: N_min 29</title></circle>
+<circle cx="398.0" cy="416.6" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 90: N_min 26</title></circle>
+<circle cx="430.0" cy="419.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 100: N_min 23</title></circle>
+<circle cx="494.0" cy="422.9" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 120: N_min 19</title></circle>
+<circle cx="558.0" cy="425.6" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 140: N_min 16</title></circle>
+<circle cx="622.0" cy="427.4" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 160: N_min 14</title></circle>
+<circle cx="686.0" cy="429.2" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 180: N_min 12</title></circle>
+<circle cx="750.0" cy="430.1" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>CAC 10, LTV 200: N_min 11</title></circle>
+<text x="174.0" y="224.1" font-size="11" text-anchor="middle" fill="#1baf7a" font-weight="600">CAC 10</text>
+<polyline points="238.0,319.4 270.0,367.1 302.0,387.8 334.0,399.5 366.0,406.7 398.0,412.1 430.0,415.7 494.0,420.2 558.0,423.8 622.0,426.5 686.0,428.3 750.0,429.2" fill="none" stroke="#7a5af5" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="238.0" cy="319.4" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 40: N_min 134</title></circle>
+<circle cx="270.0" cy="367.1" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 50: N_min 81</title></circle>
+<circle cx="302.0" cy="387.8" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 60: N_min 58</title></circle>
+<circle cx="334.0" cy="399.5" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 70: N_min 45</title></circle>
+<circle cx="366.0" cy="406.7" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 80: N_min 37</title></circle>
+<circle cx="398.0" cy="412.1" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 90: N_min 31</title></circle>
+<circle cx="430.0" cy="415.7" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 100: N_min 27</title></circle>
+<circle cx="494.0" cy="420.2" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 120: N_min 22</title></circle>
+<circle cx="558.0" cy="423.8" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 140: N_min 18</title></circle>
+<circle cx="622.0" cy="426.5" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 160: N_min 15</title></circle>
+<circle cx="686.0" cy="428.3" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 180: N_min 13</title></circle>
+<circle cx="750.0" cy="429.2" r="4" fill="#7a5af5" stroke="#fcfcfb" stroke-width="2"><title>CAC 25, LTV 200: N_min 12</title></circle>
+<text x="238.0" y="310.4" font-size="11" text-anchor="middle" fill="#7a5af5" font-weight="600">CAC 25</text>
+<polyline points="302.0,259.1 334.0,349.1 366.0,379.7 398.0,394.1 430.0,403.1 494.0,413.9 558.0,419.3 622.0,422.9 686.0,425.6 750.0,427.4" fill="none" stroke="#9a9893" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="302.0" cy="259.1" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 60: N_min 201</title></circle>
+<circle cx="334.0" cy="349.1" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 70: N_min 101</title></circle>
+<circle cx="366.0" cy="379.7" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 80: N_min 67</title></circle>
+<circle cx="398.0" cy="394.1" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 90: N_min 51</title></circle>
+<circle cx="430.0" cy="403.1" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 100: N_min 41</title></circle>
+<circle cx="494.0" cy="413.9" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 120: N_min 29</title></circle>
+<circle cx="558.0" cy="419.3" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 140: N_min 23</title></circle>
+<circle cx="622.0" cy="422.9" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 160: N_min 19</title></circle>
+<circle cx="686.0" cy="425.6" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 180: N_min 16</title></circle>
+<circle cx="750.0" cy="427.4" r="4" fill="#9a9893" stroke="#fcfcfb" stroke-width="2"><title>CAC 50, LTV 200: N_min 14</title></circle>
+<text x="302.0" y="237.1" font-size="11" text-anchor="middle" fill="#9a9893" font-weight="600">CAC 50</text>
+
+</svg>

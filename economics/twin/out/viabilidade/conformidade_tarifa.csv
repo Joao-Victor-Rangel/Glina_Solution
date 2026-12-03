@@ -1,0 +1,28 @@
+dados,politica,regra_tarifa,tarifa_bps,executavel_no_contrato,sementes,tarifa_efetiva_max,pares_bloqueados_contrato,classe
+100% sintéticos,A,primario,,True,64,,0,sem P2P
+100% sintéticos,B_r09,r09,100.0,,64,,0,"hipotético (regra R09, fora do contrato)"
+100% sintéticos,C_hist,r09,1200.0,False,64,,0,"hipotético (regra R09, fora do contrato)"
+100% sintéticos,T000,contrato,0.0,True,64,0.0,0,implementável
+100% sintéticos,T005,contrato,5.0,True,64,0.0006655574043261231,0,implementável
+100% sintéticos,T010,contrato,10.0,True,64,0.001195219123505976,0,implementável
+100% sintéticos,T020,contrato,20.0,True,64,0.0021912350597609563,0,implementável
+100% sintéticos,T030,contrato,30.0,True,64,0.0031872509960159364,0,implementável
+100% sintéticos,T040,contrato,40.0,True,64,0.004191616766467066,1.0,implementável
+100% sintéticos,T050,contrato,50.0,True,64,0.005189620758483034,2.0,implementável
+100% sintéticos,T060,contrato,60.0,True,64,0.006189555125725338,0,implementável
+100% sintéticos,T070,contrato,70.0,True,64,0.00718562874251497,0,implementável
+100% sintéticos,T080,contrato,80.0,True,64,0.008183632734530938,3.0,implementável
+100% sintéticos,T090,contrato,90.0,True,64,0.009181636726546906,2.0,implementável
+100% sintéticos,T100,contrato,100.0,True,64,0.010179640718562874,0,implementável
+100% sintéticos,T110,contrato,110.0,True,64,0.011174242424242425,3.0,implementável
+100% sintéticos,T120,contrato,120.0,True,64,0.012177121771217712,2.0,implementável
+100% sintéticos,T130,contrato,130.0,True,64,0.013182674199623353,2.0,implementável
+100% sintéticos,T140,contrato,140.0,True,64,0.014180478821362799,2.0,implementável
+100% sintéticos,T150,contrato,150.0,True,64,0.015180265654648957,2.0,implementável
+100% sintéticos,T160,contrato,160.0,True,64,0.01617933723196881,1.0,implementável
+100% sintéticos,T170,contrato,170.0,True,64,0.017179023508137433,2.0,implementável
+100% sintéticos,T180,contrato,180.0,True,64,0.01818181818181818,1.0,implementável
+100% sintéticos,T190,contrato,190.0,True,64,0.01918604651162791,0,implementável
+100% sintéticos,T195,contrato,195.0,True,64,0.019688109161793373,2.0,implementável
+100% sintéticos,T199,contrato,199.0,True,64,0.02,2.0,implementável
+100% sintéticos,T200,contrato,200.0,True,64,0.02,5.0,implementável

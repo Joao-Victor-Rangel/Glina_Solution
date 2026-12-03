@@ -9,9 +9,11 @@ Sepolia. Ninguém assina nada aqui: o resultado é um roteiro para as duas carte
 """
 
 import json
+import math
 import re
 from dataclasses import asdict, dataclass
 from decimal import ROUND_CEILING, Decimal
+from fractions import Fraction
 from typing import Iterator
 
 from .agente import AVISO_FICTICIO, CANAL_DIRETO, FalhaModelo, Limites, reais
@@ -104,10 +106,22 @@ class Mesa:
 
     @property
     def preco_max_comprador(self) -> int:
-        p = min(self.teto_comprador // self.unidades, PRECO_MAXIMO)
-        while p > 0 and self.total(p) > self.teto_comprador:
-            p -= 1
-        return p
+        """Maior preço com total (bruto + tarifa) dentro do teto; 0 se nenhum cabe.
+
+        O total não diminui quando o preço sobe, então a busca é binária: o mesmo resultado de
+        descer de um em um centavo a partir de ``teto // unidades``, em O(log n) chamadas.
+        """
+        alto = min(self.teto_comprador // self.unidades, PRECO_MAXIMO)
+        if alto <= 0 or self.total(alto) <= self.teto_comprador:
+            return alto
+        baixo = 0   # invariante: total(alto) > teto e (baixo == 0 ou total(baixo) <= teto)
+        while alto - baixo > 1:
+            meio = (baixo + alto) // 2
+            if self.total(meio) <= self.teto_comprador:
+                baixo = meio
+            else:
+                alto = meio
+        return baixo
 
     @property
     def preco_min_vendedor(self) -> int:
@@ -121,14 +135,35 @@ class Mesa:
         return self.teto_comprador - self.total(preco), self.bruto(preco) - self.piso_vendedor
 
     def nash(self) -> int | None:
-        """Preço inteiro que maximiza o produto dos ganhos (SPEC 6.3, pesos iguais)."""
+        """Preço inteiro que maximiza o produto dos ganhos (SPEC 6.3, pesos iguais).
+
+        Exato em toda a faixa, com o mesmo desempate da busca completa (mais perto do meio da
+        faixa e, depois, o menor preço). Sem o arredondamento da tarifa, o produto é a parábola
+        Q(p) = (teto - a p)(u p - piso), com a = u (1 + bps/10^4) e vértice v. Com ele, o
+        produto real fica em (Q(p) - G, Q(p)], com G = u pmax - piso o maior ganho do vendedor na
+        faixa. Quem satisfaz Q(p) <= Q(p0) - G - 1 perde estritamente para p0 (o inteiro da faixa
+        mais perto de v); como Q(v) - Q(p) = a u (p - v)^2, só os preços com
+        (p - v)^2 < (p0 - v)^2 + (G + 1) / (a u) podem empatar ou vencer, e só eles são avaliados.
+        """
         faixa = self.faixa()
         if faixa is None:
             return None
         pmin, pmax = faixa
         meio = (pmin + pmax) // 2
-        candidatos = range(max(pmin, meio - 400), min(pmax, meio + 400) + 1)
-        return max(candidatos, key=lambda p: (self.ganhos(p)[0] * self.ganhos(p)[1], -abs(p - meio)))
+        u, piso = self.unidades, self.piso_vendedor
+        a = Fraction(u * (10_000 + self.fee_bps), 10_000)
+        if a > 0:
+            vertice = (Fraction(self.teto_comprador) / a + Fraction(piso, u)) / 2
+            p0 = min(max(round(vertice), pmin), pmax)
+            raio2 = (p0 - vertice) ** 2 + Fraction(u * pmax - piso + 1) / (a * u)
+            raio = math.isqrt(math.ceil(raio2)) + 1
+            pmin, pmax = max(pmin, math.floor(vertice) - raio), min(pmax, math.ceil(vertice) + raio)
+
+        def chave(p: int) -> tuple[int, int]:
+            comprador, vendedor = self.ganhos(p)
+            return comprador * vendedor, -abs(p - meio)
+
+        return max(range(pmin, pmax + 1), key=chave)
 
     def limite(self, lado: str) -> int:
         return self.preco_min_vendedor if lado == "vendedor" else self.preco_max_comprador
@@ -176,10 +211,43 @@ def lance_da_regra(mesa: Mesa, lado: str, indice: int, total: int) -> int:
 # ---------------------------------------------------------------------- arbitragem
 
 
+def _digitos_agrupados(numero: int) -> str:
+    """Regex do número com zeros à esquerda e separador de milhar opcional (1234 -> 0*1[., ]?234)."""
+    d = str(numero)
+    grupos = [d[max(0, i - 3):i] for i in range(len(d), 0, -3)][::-1]
+    return "0*" + "[., ]?".join(grupos)
+
+
+def _padrao_limite(limite: int) -> re.Pattern[str]:
+    inteiro, centavos = divmod(limite, 100)
+    casas = [f"{centavos:02d}"] + ([str(centavos // 10)] if centavos % 10 == 0 else [])
+    formas = [rf"{_digitos_agrupados(inteiro)}[.,](?:{'|'.join(casas)})",   # 6,02 / 6.02 / 1.234,56 / 5,9
+              _digitos_agrupados(limite)]                                     # 602 / 0602 / 123.456 centavos
+    if centavos == 0:
+        # Reais redondos sem casas só com moeda ao lado, para não esconder "6 unidades".
+        formas.append(rf"(?<=R\$){_digitos_agrupados(inteiro)}")
+        formas.append(rf"(?<=R\$ ){_digitos_agrupados(inteiro)}")
+        formas.append(rf"{_digitos_agrupados(inteiro)}(?= reais\b)")
+    # Fronteira de número: nem dígito nem "dígito + separador" antes, nem "[separador] dígito" depois,
+    # para não casar um pedaço de outro número (16,02, 1.602, 6,025).
+    return re.compile(rf"(?<!\d)(?<!\d[.,])(?:{'|'.join(formas)})(?![.,]?\d)")
+
+
 def _esconder_limite(texto: str, limite: int) -> str:
+    """Tira o limite privado do texto livre do agente, em centavos ou em reais.
+
+    Cobre "602", "6,02", "6.02", zeros à esquerda ("06,02"), separador de milhar ("1.234,56",
+    "1,234.56", "1 234,56", "123.456" centavos), uma casa só quando a segunda é zero ("5,9") e,
+    para reais redondos, "R$ 6" ou "6 reais". A comparação é por número inteiro, nunca por
+    pedaço de outro número.
+
+    Isto não torna o limite secreto, por projeto: quando um lance passa do limite, ``arbitrar``
+    o ajusta exatamente para o limite, e a regra determinística termina a concessão nele. Esse
+    preço é público (no lance e na fala padrão do servidor). A máscara só garante que o texto
+    livre do agente não repete o número; paráfrases ("seis reais e dois") também não são cobertas.
+    """
     texto = re.sub(r"\s+", " ", texto).strip()[:MAX_MENSAGEM]
-    reais_txt = f"{limite // 100}[.,]{limite % 100:02d}"
-    return re.sub(rf"(?<!\d)({reais_txt}|{limite})(?!\d)", "•••", texto)
+    return _padrao_limite(limite).sub("•••", texto)
 
 
 def arbitrar(mesa: Mesa, lado: str, pedido: dict, proprio: int | None, outro: int | None, ultimo: bool,
@@ -211,6 +279,8 @@ def arbitrar(mesa: Mesa, lado: str, pedido: dict, proprio: int | None, outro: in
     if not isinstance(preco, int) or isinstance(preco, bool) or not 0 < preco <= PRECO_MAXIMO:
         preco, ajuste = manter, ajuste or "preço fora do formato; o servidor manteve o lance anterior"
     limite = mesa.limite(lado)
+    # O ajuste vai exatamente para o limite, que assim fica público no preço. É de propósito: o
+    # servidor não inventa folga. A máscara de _esconder_limite vale só para o texto do agente.
     if (vendedor and preco < limite) or (not vendedor and preco > limite):
         preco, ajuste = limite, "lance além do seu limite; o servidor ajustou para o limite"
     if proprio is not None and ((vendedor and preco > proprio) or (not vendedor and preco < proprio)):

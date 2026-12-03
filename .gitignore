@@ -3,6 +3,8 @@ out/
 !/economics/twin/out/
 /economics/twin/out/*
 !/economics/twin/out/default/
+!/economics/twin/out/v2/
+!/economics/twin/out/viabilidade/
 cache/
 .env
 .env.*

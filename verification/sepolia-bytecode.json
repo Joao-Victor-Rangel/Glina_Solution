@@ -1,0 +1,70 @@
+{
+  "chainId": 11155111,
+  "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
+  "contratos": [
+    {
+      "contrato": "GlinaNexus#IdentityRegistry",
+      "endereco": "0x19988cd58879e14E502E9CDc12B00Dc39701e31C",
+      "bytes": 3031,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 0
+    },
+    {
+      "contrato": "GlinaNexus#ReserveOracle",
+      "endereco": "0x6AF1E92C3a59f9f60F75407C00BD9a7081aB27B7",
+      "bytes": 7101,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 7
+    },
+    {
+      "contrato": "GlinaNexus#BRL",
+      "endereco": "0x80f72cdD8137672d1DFE18bCC77dbCE3f7f40Ad0",
+      "bytes": 9941,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 0
+    },
+    {
+      "contrato": "GlinaNexus#EUR",
+      "endereco": "0xf9648770649Ee65691a020735Af0F27252fE1a29",
+      "bytes": 9941,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 0
+    },
+    {
+      "contrato": "GlinaNexus#GBP",
+      "endereco": "0x43B051915B58291364DC60BC0Fc7F8Ec3781eC75",
+      "bytes": 9941,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 0
+    },
+    {
+      "contrato": "GlinaNexus#RestrictedShare",
+      "endereco": "0xC27Cc9955DeB7621b9A561f3a307088573e680F0",
+      "bytes": 7505,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 0
+    },
+    {
+      "contrato": "GlinaNexus#USD",
+      "endereco": "0x595975c215fdaaF97d4B24A0A657618E25b2dC29",
+      "bytes": 9941,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 0
+    },
+    {
+      "contrato": "GlinaNexus#SecondaryMarket",
+      "endereco": "0xb41B316D3f1295071AB24a540174B473B7194994",
+      "bytes": 14747,
+      "igual_mascarando_imutaveis": true,
+      "metadados_iguais": true,
+      "referencias_imutaveis": 16
+    }
+  ]
+}

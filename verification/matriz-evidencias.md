@@ -170,7 +170,7 @@ Nenhuma transição da lista ficou sem modelo. As lacunas estão em [Lacunas](#l
 
 ## Lacunas
 
-- **L1 Prover.** 94 de 161 regras e invariantes estão `verificada-prover` (E8, rodada Prover-2). Os invariantes de conservação estão provados na cota; na moeda, a sanidade acusa `require` redundante. Lastro na emissão e atomicidade do aceite estão em `timeout`. O rollback de falha tardia e `attestationChecks` têm contraexemplo, este por sobreaproximação. `marketGovernance` e `wellFormedOffer` têm contraexemplos não analisados. Detalhes na [rodada Prover-2](../docs/reviews/round-prover-2.md).
+- **L1 Prover.** 94 de 161 regras e invariantes estão `verificada-prover` (E8, rodada Prover-2). Os invariantes de conservação estão provados na cota; na moeda, a sanidade acusa `require` redundante. Lastro na emissão e atomicidade do aceite estão em `timeout`. O rollback de falha tardia, `attestationChecks`, `marketGovernance` e `wellFormedOffer` têm contraexemplo e continuam sem prova. Na triagem de 2026-12-03, o primeiro foi classificado como artefato da testemunha do harness e os outros três como artefatos de modelo. Cada um tem teste concreto, e nenhum revelou defeito no contrato. Detalhes na [rodada Prover-2](../docs/reviews/round-prover-2.md) e na [triagem final](../docs/reviews/contraexemplos-final.md).
 - **L2 Administração de papéis.** `grantRole`, `revokeRole` e `renounceRole` não estão no Z3 nem em fuzz.
 - **L3 Abstrações.** Motivos de rejeição (D1), histórico de oráculos não selecionados (D11) e prévia de liquidação como operação separada (D13) ficam fora do Z3.
 - **L4 Fuzz.** Rotação, revogação de atestação, administração de papéis e compromisso de política têm evidência dirigida. O fuzz de `transferFrom` compara aceitação e prévia (D10).

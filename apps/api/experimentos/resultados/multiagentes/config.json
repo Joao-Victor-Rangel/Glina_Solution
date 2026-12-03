@@ -1,0 +1,43 @@
+{
+  "casos": 400,
+  "semente": 20261203,
+  "moedas": [
+    "EUR",
+    "USD",
+    "GBP"
+  ],
+  "tarifas_bps": [
+    0,
+    100,
+    200
+  ],
+  "canal_direto": {
+    "EUR": [
+      620,
+      551
+    ],
+    "USD": [
+      520,
+      460
+    ],
+    "GBP": [
+      740,
+      660
+    ]
+  },
+  "robustez": {
+    "orcamento_zero": {
+      "casos": 50,
+      "chamadas_modelo": 0,
+      "origens": [
+        "regra"
+      ],
+      "acordos": 23
+    }
+  },
+  "pendentes": [
+    "agentes LLM independentes",
+    "multiagentes coordenados"
+  ],
+  "aviso": "Casos sinteticos. Nenhuma chamada a provedor de LLM; custo de API zero."
+}

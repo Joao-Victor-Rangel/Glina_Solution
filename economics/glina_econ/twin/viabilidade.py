@@ -14,7 +14,11 @@ resultados) e aplica a formulação do plano de análise final, por ciclo e em B
 * ``LTV = c * sum_{k=1..H} (rho / (1 + d))^k``: valor presente da contribuição futura a partir
   do ciclo 1. A margem do ciclo observado já está em ``R``, ``C`` e ``M``.
 * ``N``: clientes incrementais. O twin produz ``N_at`` atendidos por ciclo sem custo de
-  aquisição; aqui eles pagam ``CAC``, como qualquer cliente incremental.
+  aquisição (vêm da elasticidade, não de aquisição paga). Na variante principal eles pagam
+  ``CAC``, como qualquer cliente incremental, e o CAC incide por cliente atendido. As
+  variantes ``organicos_sem_cac`` (os ``N_at`` do modelo não pagam CAC) e ``cac_por_admitido``
+  (CAC sobre os ``N_adm`` admitidos, inclusive os que saem sem atendimento) vão nas mesmas
+  tabelas.
 
 ``N_min = max(0, ceil(L / (LTV - CAC)))`` com ``L = M + C - R`` (o déficit) só existe se
 ``LTV > CAC``. Com ``LTV <= CAC`` e déficit positivo, mais clientes não fecham a conta.
@@ -105,19 +109,42 @@ def _ic(valores):
     return m, inf, sup
 
 
-def margem_economica(comp, valor_ltv, cac):
-    """Delta Pi_econ por semente, com N = N_at observado na própria semente."""
-    return [d + n * (valor_ltv - cac) for d, n in zip(comp["dPi"], comp["N_at"])]
+def margem_economica(comp, valor_ltv, cac, variante="principal"):
+    """Delta Pi_econ por semente, com N = N_at observado na própria semente.
+
+    ``principal``: N_at (LTV - CAC). ``organicos_sem_cac``: N_at LTV, porque o modelo atrai
+    esses clientes sem aquisição paga. ``cac_por_admitido``: N_at LTV - N_adm CAC.
+    """
+    if variante == "principal":
+        return [d + n * (valor_ltv - cac) for d, n in zip(comp["dPi"], comp["N_at"])]
+    if variante == "organicos_sem_cac":
+        return [d + n * valor_ltv for d, n in zip(comp["dPi"], comp["N_at"])]
+    if variante == "cac_por_admitido":
+        return [d + n * valor_ltv - a * cac
+                for d, n, a in zip(comp["dPi"], comp["N_at"], comp["N_adm"])]
+    raise ValueError(variante)
 
 
-def situacao(deficit, n_min, n_at):
+def clientes_alem(deficit, folga, n_at):
+    """Clientes pagos (LTV - CAC cada) além dos N_at para zerar o déficit; 0 se já fecha."""
+    if deficit <= 0:
+        return 0
+    if folga <= 0:
+        return INATINGIVEL
+    falta = deficit - n_at * folga
+    return 0 if falta <= 0 else max(1, ceil(falta / folga - 1e-9))
+
+
+def situacao(deficit, folga, n_at):
+    """Decide pelo sinal de ``-D + N_at (LTV - CAC)``, e não pelo ``ceil`` de N_min."""
     if deficit <= 0:
         return "viável sem clientes incrementais"
-    if n_min == INATINGIVEL:
+    if folga <= 0:
         return "insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
-    if n_min <= n_at:
+    alem = clientes_alem(deficit, folga, n_at)
+    if alem == 0:
         return "sustentável com os clientes que o modelo já atrai"
-    return f"exige {n_min - ceil(n_at - 1e-9)} clientes além dos que o modelo atrai"
+    return f"exige {alem} clientes além dos que o modelo atrai"
 
 
 def tabela_decomposicao(tabela, cfg):
@@ -149,6 +176,11 @@ def tabela_cenarios(tabela, cfg):
             n_at = mean(comp["N_at"])
             n_min = n_minimo(l_m, v, cen["cac"])
             econ, econ_inf, econ_sup = _ic(margem_economica(comp, v, cen["cac"]))
+            org, org_inf, org_sup = _ic(margem_economica(comp, v, cen["cac"], "organicos_sem_cac"))
+            adm, adm_inf, adm_sup = _ic(margem_economica(comp, v, cen["cac"], "cac_por_admitido"))
+            n_adm = mean(comp["N_adm"])
+            # Clientes pagos além dos orgânicos quando os orgânicos não pagam CAC.
+            alem_org = clientes_alem(l_m - n_at * v, v - cen["cac"], 0.0)
             # Intervalo de N_min a partir do IC do déficit (N_min é monótono no déficit).
             n_inf, n_sup = n_minimo(l_inf, v, cen["cac"]), n_minimo(l_sup, v, cen["cac"])
             linhas.append({
@@ -162,7 +194,16 @@ def tabela_cenarios(tabela, cfg):
                 "retidos_esperados_ciclo_seguinte": n_at * cen["retencao"],
                 "dif_margem_economica_brl": econ, "dif_margem_economica_ic95_inf": econ_inf,
                 "dif_margem_economica_ic95_sup": econ_sup,
-                "situacao": situacao(l_m, n_min, n_at),
+                "situacao": situacao(l_m, v - cen["cac"], n_at),
+                "clientes_alem_principal": clientes_alem(l_m, v - cen["cac"], n_at),
+                "dif_margem_organicos_sem_cac_brl": org,
+                "dif_margem_organicos_sem_cac_ic95_inf": org_inf,
+                "dif_margem_organicos_sem_cac_ic95_sup": org_sup,
+                "clientes_pagos_alem_organicos_sem_cac": alem_org,
+                "novos_admitidos_modelo": n_adm,
+                "dif_margem_cac_por_admitido_brl": adm,
+                "dif_margem_cac_por_admitido_ic95_inf": adm_inf,
+                "dif_margem_cac_por_admitido_ic95_sup": adm_sup,
             })
     return linhas
 
@@ -178,7 +219,7 @@ def tabela_grade(tabela, cfg):
             linhas.append({"dados": DADOS, "politica": cfg["politica_central"], "alfa": 1.0,
                            "ltv_brl": v, "cac_brl": cac, "deficit_brl": l_m, "n_min": n_min,
                            "novos_atendidos_modelo": n_at,
-                           "situacao": situacao(l_m, n_min, n_at)})
+                           "situacao": situacao(l_m, v - cac, n_at)})
     return linhas
 
 
@@ -358,7 +399,7 @@ def grafico_grade(grade, cfg):
 
 def _num(v):
     if v != 0 and abs(v) < 1:
-        return f"{v:.2f}".rstrip("0").replace(".", ",")
+        return f"{v:g}".replace(".", ",")
     return _fmt(v)
 
 

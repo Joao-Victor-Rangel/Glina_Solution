@@ -17,10 +17,15 @@ Por ciclo e por trajetória, para uma política P com P2P comparada com A:
 | `R_P2P` | receita de tarifa P2P (regra do contrato, `ceil`, teto efetivo de 2%) |
 | `C_P2P` | variação de custos variáveis frente a A, líquida dos custos primários evitados; negativa quando há economia |
 | `M_perdida` | queda da receita primária frente a A menos `(1 − α)` · margem deslocada; α é a fração da margem deslocada que seria da instituição sem P2P |
-| `N` | clientes novos atendidos por ciclo |
+| `N` | clientes novos atendidos por ciclo; o CAC incide por cliente atendido |
 | `LTV` | `c · Σ_{k=1..H} (ρ/(1+d))^k`, contribuição `c` por ciclo mantido, retenção ρ, desconto d, H = 12; começa no ciclo 1 para não contar o ciclo corrente duas vezes |
 
-A identidade `R_P2P − C_P2P − M_perdida = Π_P − Π_A (com α)` é conferida semente a semente. O código aborta se ela falhar, e o teste `test_decomposicao_bate_com_breakeven_v2` a compara com o `breakeven.csv` do v2.
+A identidade `R_P2P − C_P2P − M_perdida = Π_P − Π_A` é conferida semente a semente com α = 1. O código aborta se ela falhar. Com α < 1, o termo de α entra dos dois lados e a identidade não confere nada além da conta. Por isso o teste `test_decomposicao_reproduz_a_margem_da_v2` compara a média com o `breakeven.csv` do v2 (α = 1) e com o `contrafactual.csv` do v2 (α = 0,75 e 0,5, calculado em outro código).
+
+**Duas escolhas de modelagem mudam o número de clientes.** Os 34,55 atendidos novos de T200 vêm da elasticidade do Twin, não de aquisição paga (a política A não tem clientes novos). A variante principal cobra CAC também deles, como se a instituição pagasse para atraí-los. E cobra o CAC só de quem é atendido: em T200 o modelo admite 44,83 clientes novos por ciclo, e 10,28 (23%) saem sem atendimento. As tabelas de cenários trazem as duas alternativas:
+
+- **orgânicos sem CAC:** os N_at do modelo contribuem LTV sem CAC, e só os clientes pagos além deles pagam CAC;
+- **CAC por admitido:** `N_at · LTV − N_adm · CAC`, cobrando também quem sai sem atendimento.
 
 Com déficit `D = M_perdida + C_P2P − R_P2P`:
 
@@ -30,7 +35,9 @@ N_min = ceil(D / (LTV − CAC))           se D > 0 e LTV > CAC
 N_min = inatingível                     se D > 0 e LTV ≤ CAC
 ```
 
-No último caso, cada cliente adquirido aumenta a perda, e nenhum volume de aquisição fecha o déficit.
+No último caso, cada cliente pago adicional aumenta a perda, e nenhum volume de aquisição fecha o déficit.
+
+A situação ("sustentável" ou "exige X clientes além") é decidida pelo sinal de `−D + N_at · (LTV − CAC)`, com N_at fracionário, e X = `ceil((D − N_at · (LTV − CAC)) / (LTV − CAC))`.
 
 ## Decomposição (α = 1, média por ciclo, IC 95%)
 
@@ -40,7 +47,7 @@ No último caso, cada cliente adquirido aumenta a perda, e nenhum volume de aqui
 | T100 (100 bps) | 251,09 | −149,19 | 2.648,29 | 2.248,01 [2.169,02; 2.327,01] | 37,14 |
 | T200 (200 bps) | 494,11 | −151,25 | 2.648,91 | 2.003,55 [1.931,57; 2.075,53] | 34,55 |
 
-A tarifa recupera cerca de 19% da margem primária deslocada no teto. O P2P economiza custo variável (C negativo), mas o termo dominante é `M_perdida`: clientes que pagariam spread primário passam a negociar entre si. Em T200, Π = R$ 923,35 por ciclo. O P2P continua lucrativo em termos absolutos, mas fica abaixo de A (R$ 2.926,90). [`decomposicao.csv`](../economics/twin/out/viabilidade/decomposicao.csv)
+No teto, a tarifa recupera cerca de 19% da queda de receita primária (R$ 494 de R$ 2.649), ou 20% da margem líquida dos pedidos deslocados (R$ 2.475,78, a grandeza que o contrafactual α usa). O P2P economiza custo variável (C negativo), mas o termo dominante é `M_perdida`: clientes que pagariam spread primário passam a negociar entre si. Em T200, Π = R$ 923,35 por ciclo. O P2P continua lucrativo em termos absolutos, mas fica abaixo de A (R$ 2.926,90). [`decomposicao.csv`](../economics/twin/out/viabilidade/decomposicao.csv)
 
 ## Cenários
 
@@ -63,6 +70,16 @@ Resultado para a política central, T200 (`ceil`, IC 95% do déficit propagado p
 | Conservador | 2.003,55 | inatingível | 34,55 | −2.701,16 [−2.781,61; −2.620,71] | insustentável: LTV ≤ CAC |
 | Central | 2.003,55 | 90 [87; 93] | 34,55 | −1.227,82 [−1.303,93; −1.151,71] | exige 55 clientes além dos atendidos |
 | Otimista | 1.384,60 | 11 [11; 12] | 34,55 | +3.043,49 [+2.852,38; +3.234,60] | sustentável com os atendidos |
+
+As alternativas de CAC, para T200 [IC 95%]:
+
+| Cenário | Principal | Orgânicos sem CAC | Clientes pagos além dos orgânicos | CAC por admitido (44,83) |
+|---|---:|---:|---:|---:|
+| Conservador | −2.701,16 | −1.837,49 [−1.909,11; −1.765,86] | insustentável: LTV ≤ CAC | −2.958,19 [−3.037,17; −2.879,21] |
+| Central | −1.227,82 | −882,35 [−964,57; −800,13] | 40 | −1.330,63 [−1.405,17; −1.256,08] |
+| Otimista | +3.043,49 | +3.216,23 [+3.018,07; +3.414,38] | 0 | +2.992,09 [+2.801,32; +3.182,85] |
+
+Nenhum veredito muda. O número de clientes além do modelo no cenário central muda: 55 na variante principal, 40 se os orgânicos não pagam CAC, e cerca de 82 admitidos (63 atendidos) se o CAC incide sobre os admitidos. No conservador, os orgânicos ainda adicionam valor; só os clientes pagos aumentam a perda.
 
 No cenário central, T000 exige 112 [108; 116] clientes e T100 exige 101 [97; 104]. Tarifa maior reduz o déficit mais do que reduz os atendidos. [`cenarios.csv`](../economics/twin/out/viabilidade/cenarios.csv)
 
@@ -103,7 +120,7 @@ A métrica é o ΔΠ econômico do cenário central, cuja base é −1.227,82.
 | elasticidade | 0 → 48 | −1.976 → −880 | 1.096 |
 | CAC | 0 → 25 | −882 → −1.746 | 864 |
 
-Os demais parâmetros têm amplitude abaixo de 530: spread de venda, custo primário, spread de compra, desconto, custo P2P, volatilidade e peso do vendedor. Nenhuma variação isolada torna o cenário central positivo, exceto α = 0,5, que chega a +10, praticamente o empate. [`tornado.csv`](../economics/twin/out/viabilidade/tornado.csv)
+Os demais parâmetros têm amplitude abaixo de 530: spread de venda, custo primário, spread de compra, desconto, custo P2P, volatilidade e peso do vendedor. Nenhuma variação isolada torna o cenário central positivo, exceto α = 0,5, que chega a +10,07 [−36,5; +56,7], praticamente o empate. A ordem do tornado depende das faixas escolhidas: c varia 6 vezes, a penalidade vai de 0 a 10%, e α só de 0,5 a 1, de um lado. As linhas do v2 usam as 32 sementes 4001–4032, com base −1.218,80 em vez de −1.227,82; a diferença de R$ 9 é pequena diante das amplitudes. [`tornado.csv`](../economics/twin/out/viabilidade/tornado.csv)
 
 ![Tornado](../economics/twin/out/viabilidade/graficos/tornado.svg)
 
@@ -111,24 +128,25 @@ Os demais parâmetros têm amplitude abaixo de 530: spread de venda, custo prim�
 
 Para cada política e semente, a análise calcula a tarifa efetiva máxima entre as execuções simuladas.
 
-- **Políticas do contrato:** T000–T200 ficam em ≤ 0,0200. Em T199 e T200, o arredondamento `ceil` leva o máximo exatamente a 0,0200, e o contrato bloqueia as execuções que passariam disso (5 pares em T200 nas 64 sementes).
-- **Políticas fora do contrato:** B_r09 e C_hist seguem a regra do R09 e não são executáveis no contrato. Ficam marcadas como hipotéticas e fora das conclusões.
+- **Políticas do contrato:** T000–T200 ficam em ≤ 0,0200. Em T199 e T200, o arredondamento `ceil` leva o máximo exatamente a 0,0200.
+- **Bloqueios:** o contrato bloqueia ocorrências par-período pela malha por lote, pelo teto efetivo (inclusive a tarifa mínima de 1 centavo) e pelos limites de `uint128`. Na avaliação são 32 ocorrências, 5 delas em T200, e as outras 27 se espalham de 40 a 199 bps. Não são um efeito só do teto de 2%.
+- **Políticas fora do contrato:** B_r09 e C_hist seguem a regra do R09, não a do contrato. Em B_r09 a coluna `executavel_no_contrato` fica vazia (cabe no teto, mas base e arredondamento diferem). As duas ficam marcadas como hipotéticas e fora das conclusões.
 
 [`conformidade_tarifa.csv`](../economics/twin/out/viabilidade/conformidade_tarifa.csv)
 
 ## Pareto com aquisição
 
-No cenário central, a análise soma `N_atendidos · (LTV − CAC)` ao lucro de cada política executável. A e todas as políticas do contrato continuam não dominadas, porque trocam lucro por volume P2P e utilidade do usuário. Nenhuma política executável alcança a margem de A: a melhor, T200, fica R$ 1.227,82 abaixo, e a utilidade do usuário sobe de 4.100 para 6.833. A região inviável desse plano é a de lucro acima de A com volume P2P positivo. [`pareto_cac.csv`](../economics/twin/out/viabilidade/pareto_cac.csv)
+No cenário central, a análise soma `N_atendidos · (LTV − CAC)` ao lucro de cada política executável. A e todas as políticas do contrato continuam não dominadas em (lucro com aquisição, utilidade, volume P2P). Isso decorre da troca entre lucro e utilidade: de T000 a T200, o lucro sobe e a utilidade cai, estritamente. O volume P2P não é monótono: só em (lucro, volume), T005 seria dominada por T010, e T040 por T050. Nenhuma política executável alcança a margem de A no cenário central: a melhor, T200, fica R$ 1.227,82 abaixo, e a utilidade do usuário sobe de 4.100 para 6.833. Na grade simulada e no cenário central, nenhum ponto tem lucro acima de A com volume P2P positivo. No otimista, T200 fica cerca de R$ 3.043 acima de A. [`pareto_cac.csv`](../economics/twin/out/viabilidade/pareto_cac.csv)
 
 ## Conclusão de negócio
 
-Sob as hipóteses do Twin, a tarifa sozinha não paga o P2P. No teto de 200 bps, ela recupera R$ 494 dos R$ 2.649 de margem primária deslocada por ciclo. A viabilidade depende de aquisição e retenção:
+Sob as hipóteses do Twin, a tarifa sozinha não paga o P2P. No teto de 200 bps, ela recupera R$ 494 dos R$ 2.649 de queda da receita primária por ciclo. A viabilidade depende de aquisição e retenção:
 
 - **Conservador:** com LTV abaixo do CAC, o P2P é insustentável em qualquer volume.
-- **Central:** exige cerca de 90 clientes novos atendidos por ciclo, 2,6 vezes os 34,55 que o modelo produz. Alternativamente, exige LTV − CAC ≥ R$ 58, contra R$ 22,45 no cenário. Esse é o caso que um piloto teria de refutar.
-- **Otimista:** fecha com folga, mas depende de duas hipóteses fortes ao mesmo tempo: retenção de 85% com R$ 30 por ciclo, e um quarto da margem deslocada que se perderia de qualquer forma.
+- **Central:** exige cerca de 90 clientes novos atendidos por ciclo, 2,6 vezes os 34,55 que o modelo produz, se todos pagam CAC. Se os clientes que o modelo atrai não pagam CAC, faltam 40 clientes pagos; se o CAC incide sobre os admitidos, faltam cerca de 82. Alternativamente, exige LTV − CAC ≥ R$ 58, contra R$ 22,45 no cenário. Esse é o caso que um piloto teria de refutar.
+- **Otimista:** fecha com folga e não depende de α. Com α = 1 e CAC 5, basta LTV − CAC ≥ 58, e c = 30 (com ρ = 0,70) ou ρ = 0,85 (com c = 15) já chegam lá sozinhos: ganhos de +66 e +124 por ciclo. Com os dois juntos, o ganho é +2.425. A hipótese forte é o CAC de R$ 5 combinado com contribuição ou retenção alta.
 
-O que mais move o resultado são a penalidade de execução e a dinâmica de chegada, parâmetros de mercado, junto com c e ρ, parâmetros de cliente. Medir esses quatro em dados reais vale mais que refinar o modelo. Enquanto não houver essa medição, o P2P deve ser apresentado como alavanca de aquisição e retenção, com custo de margem conhecido, e não como fonte de receita.
+Nas faixas escolhidas, o que mais move o resultado são a penalidade de execução e a dinâmica de chegada, parâmetros de mercado, junto com c e ρ, parâmetros de cliente. O contrafactual α (quanto da margem deslocada ficaria com a instituição sem P2P) é o único que, sozinho, leva o cenário central ao empate. Medir esses cinco em dados reais vale mais que refinar o modelo, e o CAC tem de ser medido por cliente admitido. Enquanto não houver essa medição, o P2P deve ser apresentado como alavanca de aquisição e retenção, com custo de margem conhecido, e não como fonte de receita.
 
 ## Limitações
 
@@ -153,7 +171,21 @@ O comando lê `twin/out/v2` (versionado) e grava CSVs, `config.json` e os três 
 |---|---|
 | [`config_viabilidade.json`](../economics/twin/config_viabilidade.json) | cenários, justificativas, grades e faixas do tornado |
 | [`viabilidade.py`](../economics/glina_econ/twin/viabilidade.py) | cálculo, tabelas e gráficos |
-| [`test_viabilidade.py`](../economics/tests/test_viabilidade.py) | 6 testes: casos de N_min, LTV, identidade da decomposição, α, reprodutibilidade e teto de 2% |
+| [`test_viabilidade.py`](../economics/tests/test_viabilidade.py) | 7 testes: casos de N_min, situação (inclusive o empate fracionário), LTV, decomposição contra `breakeven.csv` e `contrafactual.csv` do v2 (α = 1; 0,75; 0,5), variantes de CAC, reprodutibilidade e teto de 2% |
 | [`out/viabilidade/`](../economics/twin/out/viabilidade/) | `decomposicao`, `cenarios`, `grade_ltv_cac`, `tornado`, `conformidade_tarifa`, `pareto_cac` e gráficos |
 
-A revisão adversarial independente desta análise (Codex ou outro revisor) **não foi feita** e fica pendente.
+## Revisão independente
+
+Em 2026-12-03, um revisor independente (agente separado) recalculou os números a partir do `bruto.csv` da v2 com script próprio, sem importar `viabilidade.py`. Tudo se reproduziu: decomposição, LTVs, N_min, ICs, grade, tornado, conformidade e Pareto. A regeneração deu arquivos idênticos aos publicados, e a v2 rodada de novo saiu byte a byte igual. Não houve erro aritmético. Os problemas eram de interpretação e de código latente, conferidos e corrigidos nesta versão:
+
+- a conclusão do otimista dizia depender de α e de c e ρ juntos; não depende de nenhum dos dois;
+- duas escolhas de CAC não estavam declaradas (CAC sobre os clientes que o modelo atrai e CAC por atendido); agora estão na Formulação, com as variantes nas tabelas;
+- a conclusão sobre o tornado omitia α, a única variação que leva o central ao empate, e não dizia que a ordem depende das faixas;
+- "margem primária deslocada" nomeava a queda de receita primária;
+- os bloqueios do contrato eram atribuídos só ao teto de 2% e contados como pares;
+- a não dominância do Pareto era atribuída ao volume P2P, quando vem da troca lucro × utilidade;
+- `situacao` decidia pelo `ceil` de N_min e podia imprimir "exige 0 clientes além" (não ocorria na grade publicada; a correção mudou em 1 o texto de onze células da grade com LTV − CAC de 5, 15 ou 30, para o valor correto com N_at fracionário);
+- o rótulo do tornado arredondava 0,025 para 0,03;
+- o teste de α só repetia a fórmula; agora compara com o `contrafactual.csv` da v2.
+
+Não houve revisão por Codex nem por pessoa.

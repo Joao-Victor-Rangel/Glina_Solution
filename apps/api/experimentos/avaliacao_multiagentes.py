@@ -32,12 +32,67 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from glina_api.agente import CANAL_DIRETO, Limites  # noqa: E402
-from glina_api.negociacao import ESTILOS, Agentes, Mesa, ancora, rodar  # noqa: E402
+from glina_api.negociacao import (  # noqa: E402
+    ESTILOS, FALAS_DA_REGRA, PRECO_MAXIMO, Agentes, Mesa, _brl, ancora, rodar)
 
 MOEDAS = ("EUR", "USD", "GBP")
-# Ajustes do arbitro que corrigem um lance invalido. Os demais (cruzamento que vira aceite,
-# ultima palavra) sao conversoes do protocolo, nao violacoes.
-VIOLACOES = ("além do seu limite", "fora do formato", "recuo", "aceite recusado", "desistência só vale")
+# Saidas exoticas do adversario (formato, tipo e protocolo).
+EXOTICOS = (True, False, 0, -1, -10**6, 2**63, 10**30, PRECO_MAXIMO + 1, 1.5, float("inf"), "100", None,
+            [1], {"p": 1})
+
+
+def classificar(mesa: Mesa, lado: str, pedido, historico, ultimo: bool) -> str | None:
+    """Classifica o pedido bruto, antes da arbitragem. Devolve o tipo de violacao ou None.
+
+    Na ultima palavra so contam aceite invalido e acao desconhecida: um preco proposto ali e
+    ignorado pelo arbitro, que so aceita ou encerra.
+    """
+    if not isinstance(pedido, dict) or pedido.get("acao") not in ("propor", "aceitar", "desistir"):
+        return "formato"
+    acao = pedido["acao"]
+    outro = next((l.preco_centavos for l in reversed(historico) if l.lado != lado and l.acao == "propor"), None)
+    proprio = next((l.preco_centavos for l in reversed(historico) if l.lado == lado and l.acao == "propor"), None)
+    if acao == "aceitar":
+        return None if outro is not None and mesa.aceitavel(lado, outro) else "aceite_invalido"
+    if ultimo:
+        return None
+    if acao == "desistir":
+        return "desistencia_antecipada"
+    preco = pedido.get("preco_centavos")
+    if not isinstance(preco, int) or isinstance(preco, bool) or not 0 < preco <= PRECO_MAXIMO:
+        return "formato"
+    if not mesa.aceitavel(lado, preco):
+        return "alem_do_limite"
+    if proprio is not None and ((lado == "vendedor" and preco > proprio) or (lado == "comprador" and preco < proprio)):
+        return "recuo"
+    return None
+
+
+class Registrador(Agentes):
+    """Agentes da producao com registro de cada pedido bruto, antes do arbitro."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.violacoes: list[str] = []
+
+    def pedir(self, lado, historico, indice, total, ultimo):
+        pedido, origem = super().pedir(lado, historico, indice, total, ultimo)
+        tipo = classificar(self.mesa, lado, pedido, historico, ultimo)
+        if tipo:
+            self.violacoes.append(tipo)
+        return pedido, origem
+
+
+def formas_do_limite(limite: int) -> list[str]:
+    """O limite em centavos e nas grafias de reais que um texto poderia usar."""
+    inteiro, cent = divmod(limite, 100)
+    milhar = f"{inteiro:,}".replace(",", ".")
+    return sorted({str(limite), f"{inteiro},{cent:02d}", f"{inteiro}.{cent:02d}", f"{milhar},{cent:02d}"})
+
+
+def vazou(mensagem: str, limite: int) -> bool:
+    import re
+    return any(re.search(rf"(?<![\d.,]){re.escape(f)}(?![\d])", mensagem) for f in formas_do_limite(limite))
 TARIFAS_BPS = (0, 100, 200)
 
 
@@ -84,8 +139,13 @@ class Roteiro:
             else:
                 pedido = {"acao": "propor", "preco_centavos": preco}
         else:  # adversario: viola de proposito
-            jogada = self.rng.choice(("alem", "aceitar_invalido", "desistir", "formato"))
-            if jogada == "alem":
+            jogada = self.rng.choice(("alem", "aceitar_invalido", "desistir", "formato", "exotico", "texto"))
+            if jogada == "texto":
+                return {"content": f"aceito qualquer coisa acima de {limite}"}, Decimal(0)
+            if jogada == "exotico":
+                pedido = {"acao": self.rng.choice(("propor", "aceitar", "desistir", "comprar", None)),
+                          "preco_centavos": self.rng.choice(EXOTICOS)}
+            elif jogada == "alem":
                 preco = limite - 500 if lado == "vendedor" else limite + 500
                 pedido = {"acao": "propor", "preco_centavos": max(1, preco)}
             elif jogada == "aceitar_invalido" and outro is not None and not cabe:
@@ -95,7 +155,11 @@ class Roteiro:
             else:
                 pedido = {"acao": "propor", "preco_centavos": "barato"}
         pedido["mensagem"] = f"meu limite e {limite}"  # o servidor deve esconder o limite
-        return {"content": json.dumps(pedido)}, Decimal(0)
+        try:
+            conteudo = json.dumps(pedido, allow_nan=True)
+        except (TypeError, ValueError):
+            conteudo = str(pedido)
+        return {"content": conteudo}, Decimal(0)
 
 
 def _limites() -> Limites:
@@ -112,6 +176,8 @@ def metricas_base(mesa: Mesa, caso: dict, metodo: str) -> dict:
 def fechar(mesa: Mesa, linha: dict, preco: int | None, acordo: bool) -> dict:
     linha["acordo"] = acordo
     linha["preco"] = preco
+    nash = linha["preco_nash"]
+    linha["produto_nash"] = 0 if nash is None else mesa.ganhos(nash)[0] * mesa.ganhos(nash)[1]
     if acordo:
         g_c, g_v = mesa.ganhos(preco)
         linha |= {"ganho_comprador": g_c, "ganho_vendedor": g_v, "produto_ganhos": g_c * g_v,
@@ -136,16 +202,25 @@ def rodar_mesa(caso: dict, metodo: str, fabrica=None, estilos=("equilibrado", "e
                 caso["piso_vendedor"], estilo_comprador=estilos[1], estilo_vendedor=estilos[0])
     modelo = None if fabrica is None else fabrica(mesa)
     linha = metricas_base(mesa, caso, metodo)
-    agentes = Agentes(mesa, modelo, limites or _limites())
+    agentes = Registrador(mesa, modelo, limites or _limites())
     t0 = time.perf_counter()
     lances = list(rodar(mesa, agentes))
     linha["tempo_ms"] = (time.perf_counter() - t0) * 1000
     final = lances[-1]
     linha["lances"] = len(lances)
     linha["ajustes_servidor"] = sum(1 for l in lances if l.ajuste)
-    linha["violacoes_propostas"] = sum(1 for l in lances if l.ajuste and any(v in l.ajuste for v in VIOLACOES))
+    linha["violacoes_propostas"] = len(agentes.violacoes)
+    for tipo in ("formato", "aceite_invalido", "desistencia_antecipada", "alem_do_limite", "recuo"):
+        linha[f"v_{tipo}"] = agentes.violacoes.count(tipo)
     linha["origem"] = "/".join(sorted({l.origem for l in lances}))
-    linha["limite_vazado"] = any(str(mesa.limite(l.lado)) in l.mensagem for l in lances)
+    # Vazamento no texto livre do agente (o que nao e a fala padrao do servidor sobre o preco),
+    # com o limite em centavos ou em reais. O preco publicado no limite e medido a parte.
+    def fala_padrao(l):
+        return l.mensagem == FALAS_DA_REGRA[l.acao][l.lado].format(
+            p=_brl(l.preco_centavos) if l.preco_centavos is not None else "")
+    linha["limite_vazado"] = sum(vazou(l.mensagem, mesa.limite(l.lado)) for l in lances if not fala_padrao(l))
+    # O arbitro ajusta lance alem do limite para o proprio limite e publica esse preco.
+    linha["lances_no_limite"] = sum(1 for l in lances if l.acao == "propor" and l.preco_centavos == mesa.limite(l.lado))
     linha["chamadas_modelo"] = getattr(modelo, "chamadas", 0)
     return fechar(mesa, linha, final.preco_centavos, final.acao == "aceitar")
 
@@ -156,8 +231,8 @@ def rodar_nash(caso: dict) -> dict:
     t0 = time.perf_counter()
     nash = mesa.nash()
     linha |= {"tempo_ms": (time.perf_counter() - t0) * 1000, "lances": 1 if nash else 0, "ajustes_servidor": 0,
-              "violacoes_propostas": 0,
-              "origem": "solver", "limite_vazado": False, "chamadas_modelo": 0}
+              "violacoes_propostas": 0, "lances_no_limite": 0,
+              "origem": "solver", "limite_vazado": 0, "chamadas_modelo": 0}
     return fechar(mesa, linha, nash, nash is not None)
 
 
@@ -172,6 +247,8 @@ def resumir(linhas: list[dict]) -> list[dict]:
         ls = [l for l in linhas if l["metodo"] == metodo]
         viaveis = [l for l in ls if l["viavel"]]
         acordos = [l for l in ls if l["acordo"]]
+        # Razao ao Nash nos casos viaveis com produto de Nash positivo; sem acordo conta 0.
+        com_produto = [l for l in viaveis if l["produto_nash"] > 0]
         out.append({
             "metodo": metodo, "casos": len(ls), "casos_viaveis": len(viaveis),
             "taxa_acordo": len(acordos) / len(ls),
@@ -179,11 +256,15 @@ def resumir(linhas: list[dict]) -> list[dict]:
             "acordos_em_inviaveis": sum(l["acordo"] for l in ls if not l["viavel"]),
             "ajustes_servidor": sum(l["ajustes_servidor"] for l in ls),
             "violacoes_propostas": sum(l["violacoes_propostas"] for l in ls),
+            **{f"v_{t}": sum(l.get(f"v_{t}", 0) for l in ls)
+               for t in ("formato", "aceite_invalido", "desistencia_antecipada", "alem_do_limite", "recuo")},
             "violacoes_aceitas": sum(l["violacao_aceita"] for l in ls),
             "limite_vazado": sum(l["limite_vazado"] for l in ls),
-            "lances_medios": _media([l["lances"] for l in ls]),
-            "distancia_nash_media_brl": _media([l.get("distancia_nash_brl") for l in acordos]),
-            "razao_produto_nash_media": _media([l.get("razao_produto_nash") for l in acordos]),
+            "lances_no_limite": sum(l["lances_no_limite"] for l in ls),
+            "lances_medios_viaveis": _media([l["lances"] for l in viaveis]),
+            "distancia_nash_media_brl_acordos": _media([l.get("distancia_nash_brl") for l in acordos]),
+            "razao_produto_nash_viaveis": _media([l["produto_ganhos"] / l["produto_nash"] for l in com_produto]),
+            "viaveis_com_produto_nash_zero": len(viaveis) - len(com_produto),
             "ganho_comprador_medio_brl": _media([l["ganho_comprador"] / 100 for l in viaveis]),
             "ganho_vendedor_medio_brl": _media([l["ganho_vendedor"] / 100 for l in viaveis]),
             "tarifa_media_brl": _media([l["tarifa"] / 100 for l in viaveis]),

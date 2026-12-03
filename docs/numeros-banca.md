@@ -16,11 +16,11 @@ Esta nota traz só números reexecutados ou lidos de transcrições versionadas 
 | Contraexemplos analisados | 5 de 5 classificados, nenhum defeito no contrato | [triagem final](reviews/contraexemplos-final.md) |
 | Implantações na Sepolia | 8 contratos, cujo runtime é igual aos artefatos dos fontes verificados | `node scripts/check-sepolia-bytecode.mjs` em `contracts/` |
 | Viabilidade (cenário central, 200 bps) | 90 clientes novos por ciclo para empatar, contra 34,55 que o modelo atrai | [análise de viabilidade](../research/analise-viabilidade-final.md) |
-| Mesa de negociação | 0 violações aceitas em 3.814 lances inválidos propostos (agentes sem LLM) | [avaliação multiagentes](../research/avaliacao-multiagentes.md) |
+| Mesa de negociação | 0 violações aceitas em 3.508 pedidos inválidos propostos (agentes sem LLM; o limite pode ficar público pelo preço travado) | [avaliação multiagentes](../research/avaliacao-multiagentes.md) |
 
 ## Como dizer os números
 
-- **58,39%** é a fração de regras e invariantes CVL provados na rodada Prover-2 (94/161). Não é uma medida de segurança do sistema. As outras 67 regras não são falhas: incluem timeouts, sanidade reprovada e contraexemplos de modelo, cada um documentado.
+- **58,39%** é a fração de regras e invariantes CVL provados na rodada Prover-2 (94/161). Não é uma medida de segurança do sistema. As outras 67 estão sem prova: timeout ou sem término (no mercado, o job 5 parou no limite global e o job das pendentes provou 0 de 7), sanidade reprovada e contraexemplos triados como artefatos. O resultado das que não terminaram é desconhecido; não dizer que "não são falhas".
 - **Z3:** a contagem atual é de 930 consultas mais 112 controles. As "918 checagens" do plano e do README são da integração de 28/11, anterior à T4 revisada.
 - **Z3 × Prover:** o Z3 prova o modelo abstrato, e o Prover prova o bytecode. Não somar os dois.
 - **Dados fictícios:** ativos, reservas, clientes e valores econômicos são fictícios ou sintéticos.
@@ -30,7 +30,7 @@ Esta nota traz só números reexecutados ou lidos de transcrições versionadas 
 
 Use o texto só se o vídeo final tiver espaço dentro dos 3 minutos.
 
-> Além de rodar na blockchain de teste, provamos formalmente 94 de 161 propriedades do bytecode, com checagens de sanidade, e o Prover detectou seis de oito mutantes. O modelo matemático passou por 930 consultas Z3 sem divergência. Os contraexemplos restantes foram analisados um a um, e nenhum revelou defeito no contrato. O Digital Twin mostra quando o mercado secundário se paga: com dados sintéticos, a tarifa sozinha não basta, e a viabilidade depende de retenção e aquisição de clientes.
+> Além de rodar na blockchain de teste, provamos formalmente 94 de 161 regras sobre o código-fonte compilado em cenas de verificação, com checagens de sanidade, e o Prover detectou seis de oito mutantes. O modelo matemático passou por 930 consultas Z3 sem divergência. Os contraexemplos restantes foram analisados um a um, e nenhum revelou defeito no contrato. O Digital Twin mostra quando o mercado secundário se paga: com dados sintéticos, a tarifa sozinha não basta, e a viabilidade depende de retenção e aquisição de clientes.
 
 ## Pendente
 

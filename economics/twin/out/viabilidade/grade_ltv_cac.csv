@@ -1,11 +1,11 @@
 dados,politica,alfa,ltv_brl,cac_brl,deficit_brl,n_min,novos_atendidos_modelo,situacao
 100% sintéticos,T200,1.0,0,0,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
-100% sintéticos,T200,1.0,5,0,2003.54890625,401,34.546875,exige 366 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,5,0,2003.54890625,401,34.546875,exige 367 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,10,0,2003.54890625,201,34.546875,exige 166 clientes além dos que o modelo atrai
-100% sintéticos,T200,1.0,15,0,2003.54890625,134,34.546875,exige 99 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,15,0,2003.54890625,134,34.546875,exige 100 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,20,0,2003.54890625,101,34.546875,exige 66 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,25,0,2003.54890625,81,34.546875,exige 46 clientes além dos que o modelo atrai
-100% sintéticos,T200,1.0,30,0,2003.54890625,67,34.546875,exige 32 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,30,0,2003.54890625,67,34.546875,exige 33 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,40,0,2003.54890625,51,34.546875,exige 16 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,50,0,2003.54890625,41,34.546875,exige 6 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,60,0,2003.54890625,34,34.546875,sustentável com os clientes que o modelo já atrai
@@ -20,9 +20,9 @@ dados,politica,alfa,ltv_brl,cac_brl,deficit_brl,n_min,novos_atendidos_modelo,sit
 100% sintéticos,T200,1.0,200,0,2003.54890625,11,34.546875,sustentável com os clientes que o modelo já atrai
 100% sintéticos,T200,1.0,0,5,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
 100% sintéticos,T200,1.0,5,5,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
-100% sintéticos,T200,1.0,10,5,2003.54890625,401,34.546875,exige 366 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,10,5,2003.54890625,401,34.546875,exige 367 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,15,5,2003.54890625,201,34.546875,exige 166 clientes além dos que o modelo atrai
-100% sintéticos,T200,1.0,20,5,2003.54890625,134,34.546875,exige 99 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,20,5,2003.54890625,134,34.546875,exige 100 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,25,5,2003.54890625,101,34.546875,exige 66 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,30,5,2003.54890625,81,34.546875,exige 46 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,40,5,2003.54890625,58,34.546875,exige 23 clientes além dos que o modelo atrai
@@ -40,11 +40,11 @@ dados,politica,alfa,ltv_brl,cac_brl,deficit_brl,n_min,novos_atendidos_modelo,sit
 100% sintéticos,T200,1.0,0,10,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
 100% sintéticos,T200,1.0,5,10,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
 100% sintéticos,T200,1.0,10,10,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
-100% sintéticos,T200,1.0,15,10,2003.54890625,401,34.546875,exige 366 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,15,10,2003.54890625,401,34.546875,exige 367 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,20,10,2003.54890625,201,34.546875,exige 166 clientes além dos que o modelo atrai
-100% sintéticos,T200,1.0,25,10,2003.54890625,134,34.546875,exige 99 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,25,10,2003.54890625,134,34.546875,exige 100 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,30,10,2003.54890625,101,34.546875,exige 66 clientes além dos que o modelo atrai
-100% sintéticos,T200,1.0,40,10,2003.54890625,67,34.546875,exige 32 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,40,10,2003.54890625,67,34.546875,exige 33 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,50,10,2003.54890625,51,34.546875,exige 16 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,60,10,2003.54890625,41,34.546875,exige 6 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,70,10,2003.54890625,34,34.546875,sustentável com os clientes que o modelo já atrai
@@ -62,8 +62,8 @@ dados,politica,alfa,ltv_brl,cac_brl,deficit_brl,n_min,novos_atendidos_modelo,sit
 100% sintéticos,T200,1.0,15,25,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
 100% sintéticos,T200,1.0,20,25,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
 100% sintéticos,T200,1.0,25,25,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
-100% sintéticos,T200,1.0,30,25,2003.54890625,401,34.546875,exige 366 clientes além dos que o modelo atrai
-100% sintéticos,T200,1.0,40,25,2003.54890625,134,34.546875,exige 99 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,30,25,2003.54890625,401,34.546875,exige 367 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,40,25,2003.54890625,134,34.546875,exige 100 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,50,25,2003.54890625,81,34.546875,exige 46 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,60,25,2003.54890625,58,34.546875,exige 23 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,70,25,2003.54890625,45,34.546875,exige 10 clientes além dos que o modelo atrai
@@ -86,7 +86,7 @@ dados,politica,alfa,ltv_brl,cac_brl,deficit_brl,n_min,novos_atendidos_modelo,sit
 100% sintéticos,T200,1.0,50,50,2003.54890625,inatingível,34.546875,"insustentável: LTV ≤ CAC, aquisição não fecha o déficit"
 100% sintéticos,T200,1.0,60,50,2003.54890625,201,34.546875,exige 166 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,70,50,2003.54890625,101,34.546875,exige 66 clientes além dos que o modelo atrai
-100% sintéticos,T200,1.0,80,50,2003.54890625,67,34.546875,exige 32 clientes além dos que o modelo atrai
+100% sintéticos,T200,1.0,80,50,2003.54890625,67,34.546875,exige 33 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,90,50,2003.54890625,51,34.546875,exige 16 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,100,50,2003.54890625,41,34.546875,exige 6 clientes além dos que o modelo atrai
 100% sintéticos,T200,1.0,120,50,2003.54890625,29,34.546875,sustentável com os clientes que o modelo já atrai

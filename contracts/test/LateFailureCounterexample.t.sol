@@ -24,9 +24,11 @@ contract RecordThenRevert {
     }
 }
 
-/// @dev Reproducao concreta do contraexemplo de lateFailureRollsBack
-///      (Certora job 9f1cf362): tarifa de 200 bps, bruto 100, tarifa 2,
-///      falha injetada na perna de pagamento (failAt = 2) e na de tarifa (3).
+/// @dev Contraparte concreta da propriedade de rollback de lateFailureRollsBack
+///      (Certora job 9f1cf362). Nao reproduz o contraexemplo: usa a moeda real com
+///      vm.mockCallRevert, e nao o FaultPayment nem a testemunha do harness.
+///      Tarifa de 200 bps, bruto 100 e tarifa 2 sao os valores fixos de
+///      openFundedOrder na spec; falha na perna de pagamento (2) e na de tarifa (3).
 contract LateFailureCounterexampleTest is MarketBase {
     error PaymentUnavailable();
 

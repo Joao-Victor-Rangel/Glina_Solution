@@ -47,11 +47,22 @@ contract SupplyOnlyFallbackTest is ReserveBase {
         ReserveOracle.Attestation memory a = _attestation(address(token), 8, 0);
         oracle.submit(a, _signAttestation(attestorKey, a));
         assertEq(oracle.reserveOf(address(token)).redeemedMark, 0);
-        assertTrue(oracle.coverageOf(address(token)).covered, "k padrao 10000: reserva 8 cobre supply 8");
+        ReserveOracle.CoverageStatus memory s = oracle.coverageOf(address(token));
+        // Os campos que divergem no contraexemplo de coverageViewMatchesSnapshot:
+        // k padrao (sem getter) e reserva efetiva sem resgate (contador padrao 0).
+        assertEq(s.minCoverageBps, 10000, "k padrao do catch");
+        assertEq(s.effectiveReserve, 8, "sem contador: reserva efetiva = reserva atestada");
+        assertEq(s.supply, 8);
+        assertEq(s.required, 8);
+        assertTrue(s.covered, "k padrao 10000: reserva 8 cobre supply 8");
 
         token = new SupplyOnlyToken(9);
         a = _attestation(address(token), 8, 0);
         oracle.submit(a, _signAttestation(attestorKey, a));
-        assertFalse(oracle.coverageOf(address(token)).covered, "reserva 8 nao cobre supply 9");
+        s = oracle.coverageOf(address(token));
+        assertEq(s.minCoverageBps, 10000);
+        assertEq(s.effectiveReserve, 8);
+        assertEq(s.required, 9);
+        assertFalse(s.covered, "reserva 8 nao cobre supply 9");
     }
 }

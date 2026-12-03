@@ -73,6 +73,67 @@ def test_faixa_limites_e_ponto_de_nash():
     assert sem.faixa() is None and sem.nash() is None
 
 
+def _nash_completo(m):
+    """Busca em toda a faixa, com o desempate da API: produto, depois perto do meio, depois menor preço."""
+    pmin, pmax = m.faixa()
+    meio = (pmin + pmax) // 2
+    return max(range(pmin, pmax + 1), key=lambda p: (m.ganhos(p)[0] * m.ganhos(p)[1], -abs(p - meio)))
+
+
+def _preco_max_por_centavo(m):
+    p = min(m.teto_comprador // m.unidades, negociacao.PRECO_MAXIMO)
+    while p > 0 and m.total(p) > m.teto_comprador:
+        p -= 1
+    return p
+
+
+def test_nash_e_exato_quando_o_preco_maximo_limita_a_faixa():
+    # Antes, a janela de ±400 centavos em volta do meio devolvia 5.000.450.
+    assert Mesa("USD", 1, 0, 10**9, 100).nash() == negociacao.PRECO_MAXIMO
+    assert Mesa("USD", 1, 0, 10**10, 1_000).nash() == negociacao.PRECO_MAXIMO
+    # Teto do preço ativo e faixa curta: dá para conferir com a busca completa.
+    for m in (Mesa("USD", 1, 0, 10_000_500, 9_990_000), Mesa("USD", 1, 250, 10_300_000, 9_995_000),
+              Mesa("EUR", 3, 100, 30_400_000, 29_970_000)):
+        assert m.nash() == _nash_completo(m)
+
+
+def test_nash_igual_a_busca_completa_em_faixas_largas_e_estreitas():
+    casos = [(u, fee, teto, piso) for u in (1, 2, 7, 100) for fee in (0, 1, 100, 333)
+             for teto, piso in ((u * 25_000, u * 1_000), (u * 9_001, u * 8_990), (u * 600 + 7, u * 551))]
+    casos += [(1, 100, 2_000_000, 1_000), (100_000, 200, 62_000_000, 55_100_000), (3, 0, 3_003, 3_000)]
+    for u, fee, teto, piso in casos:
+        m = Mesa("EUR", u, fee, teto, piso)
+        if m.faixa() is not None:
+            assert m.nash() == _nash_completo(m), (u, fee, teto, piso)
+
+
+def test_preco_max_comprador_e_rapido_e_igual_a_descer_centavo_a_centavo(monkeypatch):
+    for u, fee, teto in [(1, 100, 9_999_999), (1, 0, 10**10), (100, 100, 60_000), (7, 333, 12_345),
+                         (3, 0, 1_000), (100_000, 9_999, 1_000), (1, 250, 10_250_000)]:
+        m = Mesa("EUR", u, fee, teto, 1_000)
+        assert m.preco_max_comprador == _preco_max_por_centavo(m), (u, fee, teto)
+    chamadas = []
+    original = negociacao.tarifa
+    monkeypatch.setattr(negociacao, "tarifa", lambda b, f: chamadas.append(b) or original(b, f))
+    # R$ 99.999,99 por 1 unidade: antes eram ~99 mil chamadas (~0,9 s); agora a busca é binária.
+    assert Mesa("USD", 1, 100, 9_999_999, 1_000).preco_max_comprador == 9_900_989
+    assert len(chamadas) <= 2 + negociacao.PRECO_MAXIMO.bit_length()
+
+
+def test_mascara_cobre_as_grafias_do_limite():
+    esconder = negociacao._esconder_limite
+    assert esconder("Meu mínimo é R$ 6,02, ou 6.02, ou 602 centavos.", 602) == \
+        "Meu mínimo é R$ •••, ou •••, ou ••• centavos."
+    assert esconder("R$ 5,9 ou R$ 05,90 ou 5.90", 590) == "R$ ••• ou R$ ••• ou •••"
+    assert esconder("R$ 1.234,56 | 1,234.56 | 1 234,56 | 1234,56 | 123.456 | 123456", 123_456) == \
+        "R$ ••• | ••• | ••• | ••• | ••• | •••"
+    assert esconder("R$ 6, R$6, 6 reais ou 6,00; 6 unidades", 600) == "R$ •••, R$•••, ••• reais ou •••; 6 unidades"
+    assert esconder("R$ 0,59 ou 59", 59) == "R$ ••• ou •••"
+    # Fronteira de número: pedaços de outros números ficam.
+    assert esconder("16,02 e 1.602 e 6,025 e 6,03 e 6020 e R$ 6,2", 602) == "16,02 e 1.602 e 6,025 e 6,03 e 6020 e R$ 6,2"
+    assert esconder("peço 6,10", 600) == "peço 6,10"
+
+
 def test_so_regra_fecha_dentro_da_faixa_e_alterna_os_lados():
     ev = eventos(mesa())
     assert ev[0]["tipo"] == "mesa" and ev[0]["ia"] is False and negociacao.AVISO in ev[0]["avisos"]

@@ -9,6 +9,8 @@ export type Currency = 'EUR' | 'USD' | 'GBP';
 export const DIRECT: Record<Currency, [number, number]> = { EUR: [620, 551], USD: [520, 460], GBP: [740, 660] };
 export const SELLER_BIDS = 5;
 export const BUYER_BIDS = 4;
+/** Maior preço por unidade aceito pela mesa (PRECO_MAXIMO da API, em centavos). */
+export const PRICE_MAX = 10_000_000;
 const EXPONENT: Record<Style, number> = { firme: 3, equilibrado: 1, flexivel: 0.5 };
 
 export type DeskTerms = {
@@ -25,28 +27,50 @@ export const total = (t: Pick<DeskTerms, 'unidades' | 'feeBps'>, price: number) 
   return g + fee(g, t.feeBps);
 };
 
+/** Maior preço com total dentro do teto (Mesa.preco_max_comprador): busca binária, porque o total não desce. */
 export function buyerMax(t: DeskTerms) {
-  let p = Math.floor(t.teto / t.unidades);
-  while (p > 0 && total(t, p) > t.teto) p -= 1;
-  return p;
+  let high = Math.min(Math.floor(t.teto / t.unidades), PRICE_MAX);
+  if (high <= 0 || total(t, high) <= t.teto) return high;
+  let low = 0; // invariante: total(high) > teto e (low === 0 ou total(low) <= teto)
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (total(t, middle) <= t.teto) low = middle;
+    else high = middle;
+  }
+  return low;
 }
 export const sellerMin = (t: DeskTerms) => Math.ceil(t.piso / t.unidades);
 
 /** Ganho de cada lado a um preço: folga do comprador até o teto e do vendedor acima do piso. */
 export const gains = (t: DeskTerms, price: number): [number, number] => [t.teto - total(t, price), gross(t.unidades, price) - t.piso];
 
-/** Preço inteiro que maximiza o produto dos ganhos (Mesa.nash da API, pesos iguais). */
+/**
+ * Preço inteiro que maximiza o produto dos ganhos (Mesa.nash da API, pesos iguais), exato em toda a faixa.
+ * Só avalia a janela em volta do vértice da parábola sem arredondamento da tarifa em que um preço ainda pode
+ * empatar ou vencer (a prova está em Mesa.nash). A janela usa ponto flutuante com folga de 2 centavos; o produto
+ * usa BigInt, porque passa de 2^53 com tetos altos.
+ */
 export function nash(t: DeskTerms): number | null {
   const low = sellerMin(t);
   const high = buyerMax(t);
   if (!(low > 0 && low <= high)) return null;
   const middle = Math.floor((low + high) / 2);
+  let from = low;
+  let to = high;
+  const slope = (t.unidades * (10_000 + t.feeBps)) / 10_000;
+  if (slope > 0) {
+    const vertex = (t.teto / slope + t.piso / t.unidades) / 2;
+    const p0 = Math.min(Math.max(Math.round(vertex), low), high);
+    const radius = Math.ceil(Math.sqrt((p0 - vertex) ** 2 + (t.unidades * high - t.piso + 1) / (slope * t.unidades))) + 2;
+    from = Math.max(low, Math.floor(vertex) - radius);
+    to = Math.min(high, Math.ceil(vertex) + radius);
+  }
   let best: number | null = null;
-  let key: [number, number] = [-Infinity, -Infinity];
-  for (let p = Math.max(low, middle - 400); p <= Math.min(high, middle + 400); p += 1) {
+  let key: [bigint, number] | null = null;
+  for (let p = from; p <= to; p += 1) {
     const [buyer, seller] = gains(t, p);
-    const next: [number, number] = [buyer * seller, -Math.abs(p - middle)];
-    if (next[0] > key[0] || (next[0] === key[0] && next[1] > key[1])) { best = p; key = next; }
+    const next: [bigint, number] = [BigInt(buyer) * BigInt(seller), -Math.abs(p - middle)];
+    if (key === null || next[0] > key[0] || (next[0] === key[0] && next[1] > key[1])) { best = p; key = next; }
   }
   return best;
 }

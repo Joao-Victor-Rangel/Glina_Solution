@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import Office from '../src/components/office';
 import { originQuery, parseOrigin } from '../src/lib/chain-origin';
-import { nash, ruleBids, type Currency } from '../src/lib/desk';
+import { buyerMax, gains, nash, PRICE_MAX, ruleBids, sellerMin, total, type Currency, type DeskTerms } from '../src/lib/desk';
 import type { Style } from '../src/lib/negotiation';
 import {
   available, canonical, committed, confirm, directLimit, fingerprint, nextLimit, parseIntent, parseScenario, release, reserve, ruleDeal,
@@ -45,6 +45,51 @@ describe('regra das mesas no navegador', () => {
   it('acha o mesmo ponto de Nash da API', () => {
     expect(PYTHON.map((c) => nash({ moeda: c.moeda, unidades: c.unidades, feeBps: c.feeBps, teto: c.teto, piso: c.piso,
       estiloComprador: c.estilo, estiloVendedor: 'equilibrado' }))).toEqual(NASH);
+  });
+
+  const desk = (moeda: Currency, unidades: number, feeBps: number, teto: number, piso: number): DeskTerms =>
+    ({ moeda, unidades, feeBps, teto, piso, estiloComprador: 'equilibrado', estiloVendedor: 'equilibrado' });
+
+  // Mesa.preco_max_comprador e Mesa.nash() da API para os mesmos termos, incluindo o teto de preço.
+  it.each([
+    [desk('USD', 1, 0, 10 ** 9, 100), PRICE_MAX, PRICE_MAX],
+    [desk('USD', 1, 100, 9_999_999, 1_000), 9_900_989, 4_951_000],
+    [desk('EUR', 3, 100, 30_400_000, 29_970_000), PRICE_MAX, PRICE_MAX],
+    [desk('EUR', 100_000, 200, 62_000_000, 55_100_000), 607, 579],
+    [desk('GBP', 7, 333, 12_345_678, 1_000), 1_706_830, 853_462],
+  ])('acha o mesmo limite e o mesmo Nash da API em toda a faixa (%#)', (t, max, best) => {
+    expect(buyerMax(t)).toBe(max);
+    expect(nash(t)).toBe(best);
+  });
+
+  it('dá o mesmo Nash da busca completa e o mesmo limite da descida centavo a centavo', () => {
+    const full = (t: DeskTerms) => {
+      const low = sellerMin(t);
+      const high = buyerMax(t);
+      const middle = Math.floor((low + high) / 2);
+      let best = low;
+      let key: [bigint, number] = [-1n, -Infinity];
+      for (let p = low; p <= high; p += 1) {
+        const [b, s] = gains(t, p);
+        const next: [bigint, number] = [BigInt(b) * BigInt(s), -Math.abs(p - middle)];
+        if (next[0] > key[0] || (next[0] === key[0] && next[1] > key[1])) { best = p; key = next; }
+      }
+      return best;
+    };
+    const linear = (t: DeskTerms) => {
+      let p = Math.min(Math.floor(t.teto / t.unidades), PRICE_MAX);
+      while (p > 0 && total(t, p) > t.teto) p -= 1;
+      return p;
+    };
+    for (const u of [1, 2, 7, 100]) for (const fee of [0, 1, 100, 333]) {
+      for (const [teto, piso] of [[u * 25_000, u * 1_000], [u * 9_001, u * 8_990], [u * 600 + 7, u * 551]]) {
+        const t = desk('EUR', u, fee, teto, piso);
+        expect(buyerMax(t)).toBe(linear(t));
+        if (sellerMin(t) <= buyerMax(t)) expect(nash(t)).toBe(full(t));
+      }
+    }
+    const capped = desk('USD', 1, 250, 10_300_000, 9_995_000);
+    expect(nash(capped)).toBe(full(capped));
   });
 
   it('calcula o acordo com tarifa arredondada para cima', () => {

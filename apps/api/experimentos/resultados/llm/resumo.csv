@@ -1,0 +1,4 @@
+metodo,casos,casos_viaveis,taxa_acordo,taxa_acordo_viaveis,acordos_em_inviaveis,ajustes_servidor,violacoes_propostas,v_formato,v_aceite_invalido,v_desistencia_antecipada,v_alem_do_limite,v_recuo,violacoes_aceitas,limite_vazado,lances_no_limite,lances_medios_viaveis,distancia_nash_media_brl_acordos,razao_produto_nash_viaveis,viaveis_com_produto_nash_zero,ganho_comprador_medio_brl,ganho_vendedor_medio_brl,tarifa_media_brl,tempo_medio_ms,chamadas_modelo,custo_api_usd,mesas_com_fallback_regra
+llm_equilibrado_equilibrado,400,201,0.5025,1.0,0,1374,1261,0,1,166,1070,24,0,0,1337,6.661692,36.81791,0.408382,5,41.942985,85.936318,18.484776,13121.949669,3130,0.935872,0
+regra_equilibrado_equilibrado,400,201,0.5025,1.0,0,199,0,0,0,0,0,0,0,0,890,7.099502,20.534826,0.670397,5,65.660995,62.449254,18.253831,0.477055,0,0,
+nash,400,201,0.5025,1.0,0,0,0,0,0,0,0,0,0,0,0,1.0,0.0,1.0,5,65.179005,62.973134,18.21194,0.036757,0,0,

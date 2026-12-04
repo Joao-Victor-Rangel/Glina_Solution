@@ -1,0 +1,4 @@
+metodo,equipes,mesas,mesas_viaveis_isoladas,referencia_mesas,mesas_fechadas,fechadas_sobre_referencia,equipes_com_estouro,excesso_medio_brl_quando_estoura,mesas_fechadas_dentro_do_teto,economia_media_brl_por_mesa_fechada,ganho_vendedor_medio_brl_por_mesa_fechada,recusas,renegociacoes,negociacoes_por_equipe,chamadas_modelo,custo_api_usd
+sem_coordenacao,47,120,91,73,91,1.246575,24,215.820833,32,29.917363,55.112088,0,0,2.553191,827,0.243562
+divisao_fixa,47,120,91,73,37,0.506849,0,0,37,71.758919,54.327027,0,0,2.553191,1013,0.303773
+coordenado,47,120,91,73,71,0.972603,0,0,71,31.280986,49.097183,24,24,3.06383,1020,0.30276

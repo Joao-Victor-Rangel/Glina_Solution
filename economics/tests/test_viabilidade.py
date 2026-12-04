@@ -85,7 +85,10 @@ def test_saidas_reprodutiveis(tmp_path):
         assert (tmp_path / "a" / nome).read_bytes() == (tmp_path / "b" / nome).read_bytes()
     publicado = RAIZ / "twin" / "out" / "viabilidade"
     for nome in nomes:
-        assert (publicado / nome).read_bytes() == (tmp_path / "a" / nome).read_bytes(), nome
+        # No Windows, core.autocrlf e write_text gravam CRLF; o conteúdo tem de ser o mesmo.
+        def lf(p):
+            return p.read_bytes().replace(b"\r\n", b"\n")
+        assert lf(publicado / nome) == lf(tmp_path / "a" / nome), nome
 
 
 def test_tarifa_simulada_respeita_o_teto():

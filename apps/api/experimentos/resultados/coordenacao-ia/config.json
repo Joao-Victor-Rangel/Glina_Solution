@@ -1,0 +1,25 @@
+{
+  "equipes_pedidas": 100,
+  "equipes_rodadas": 47,
+  "semente": 20261204,
+  "modo": "ia",
+  "estilos": {
+    "vendedor": "equilibrado",
+    "comprador": "equilibrado"
+  },
+  "origens_dos_lances": [
+    "ia",
+    "ia/regra"
+  ],
+  "teto_da_equipe": "uniforme entre 80% e 105% da soma dos custos diretos",
+  "aviso": "Casos sinteticos. Chamadas reais ao provedor.",
+  "modelo": "gpt-5-mini",
+  "esforco_de_raciocinio_no_lance": "minimal",
+  "preco_usd_1m": {
+    "entrada": "0.25",
+    "saida": "2.00"
+  },
+  "parada_usd": "0.85",
+  "gasto_usd": "0.85009500",
+  "duracao_s": 5394.7
+}

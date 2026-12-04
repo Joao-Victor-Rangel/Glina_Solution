@@ -51,7 +51,7 @@ function Frame({ children }: { children: ReactNode }) {
     <header className="site-header">
       <div className="header-inner">
         <Link href="/" className="brand" aria-current={pathname === '/' ? 'page' : undefined}>
-          <span className="brand-mark" aria-hidden="true" />Glina<span className="brand-sub">Nexus</span></Link>
+          <span className="brand-mark" aria-hidden="true" />Nexus<span className="brand-sub">_AI</span></Link>
         <nav aria-label="Menu principal" className="nav">
           {routes.slice(1).map((route) => <Link key={route.href} href={route.href}
             aria-current={pathname === route.href ? 'page' : pathname.startsWith(`${route.href}/`) ? 'location' : undefined}>{route.label}</Link>)}
@@ -65,8 +65,8 @@ function Frame({ children }: { children: ReactNode }) {
       <div key={`${network ?? ''}:${account ?? ''}`}>{children}</div>
     </main>
     <footer className="site-footer"><div>
-      <span><strong>Glina Nexus</strong> é um protótipo com ativos de teste, feito para o Hacklab Glina 2026.</span>
-      <a href="https://github.com/Joao-Victor-Rangel/Glina_Solution">Código no GitHub</a>
+      <span><strong>Nexus_AI</strong> é um protótipo com ativos de teste, feito para o Hacklab Glina 2026.</span>
+      <a href="https://github.com/Joao-Victor-Rangel/Nexus_AI">Código no GitHub</a>
     </div></footer>
   </>;
 }

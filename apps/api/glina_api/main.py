@@ -165,7 +165,7 @@ class RespostaFalha(BaseModel):
     detail: DetalheFalha
 
 
-app = FastAPI(title="Glina Nexus — API de consulta")
+app = FastAPI(title="Nexus_AI — API de consulta")
 _RESPOSTAS_DE_CONSULTA = {422: {"model": RespostaFalha, "description": "Consulta inválida"}}
 
 

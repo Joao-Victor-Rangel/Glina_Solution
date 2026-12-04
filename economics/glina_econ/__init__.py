@@ -1,4 +1,4 @@
-"""glina_econ: nucleo analitico de precos (R04) e simulacao economica (R09) do Glina Nexus.
+"""glina_econ: nucleo analitico de precos (R04) e simulacao economica (R09) do Nexus_AI.
 
 Modulos:
 

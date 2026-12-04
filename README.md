@@ -1,4 +1,4 @@
-# Glina Nexus — Espaço Financeiro Verificável
+# Nexus_AI — Espaço Financeiro Verificável
 
 Projeto para o Hacklab Glina 2026, Desafio 9 (ativos tokenizados). Cotas de investimento e moedas tokenizadas fictícias com regras de compliance **dentro do próprio ativo**: nenhuma transferência sai do espaço admissível, mesmo fora da interface oficial. A especificação científica está em [`SPEC.md`](SPEC.md).
 
@@ -8,7 +8,7 @@ Projeto para o Hacklab Glina 2026, Desafio 9 (ativos tokenizados). Cotas de inve
 
 | O quê | Onde |
 |---|---|
-| Site (Vercel, lê os contratos da Sepolia) | https://glina-nexus.vercel.app |
+| Site (Vercel, lê os contratos da Sepolia) | https://nexus-ai-glina.vercel.app (o endereço antigo, https://glina-nexus.vercel.app, redireciona para cá) |
 | API (Railway, FastAPI) | https://api-production-929dd47c.up.railway.app/health |
 | Manifesto do deployment Sepolia | [`contracts/deployments/sepolia-manifest.json`](contracts/deployments/sepolia-manifest.json) |
 

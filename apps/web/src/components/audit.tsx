@@ -53,6 +53,19 @@ export default function Audit() {
       <p>Mutantes: {proverMutants.killed} de {proverMutants.total} mortos pelo Prover. Os demais não rodaram porque a regra que deveria detectá-los não terminou na versão original.
         Os relatórios exigem login na Certora. <a href="/docs/reviews/round-prover-2.md">Registro completo da rodada</a></p>
     </Panel>
+    <Panel title="Análise final (03/12/2026)">
+      <p>Resultados reexecutados para a banca. Os casos dos experimentos são sintéticos e não há resultado com usuários reais.</p>
+      <Table caption="Resultados da análise final" columns={['Item', 'Resultado', 'Leitura']}>
+        <tr><th scope="row">Testes</th><td>199 de contratos, 237 de economia, 126 de API e 97 da interface</td><td>Todos passando no commit publicado.</td></tr>
+        <tr><th scope="row">Contraexemplos do Prover</th><td>5 de 5 analisados</td><td>Nenhum revelou defeito no contrato. A contagem continua 94 de 161.</td></tr>
+        <tr><th scope="row">Implantações na Sepolia</th><td>8 de 8 iguais aos artefatos</td><td>Mesmo fonte e configuração verificados, com imutáveis mascarados.</td></tr>
+        <tr><th scope="row">Viabilidade (cenário central)</th><td>90 clientes novos por ciclo para empatar, contra 34,55 atendidos</td><td>A tarifa sozinha não paga a operação. Depende de retenção e aquisição.</td></tr>
+        <tr><th scope="row">Mesa com agentes programáticos</th><td>0 de 3.508 pedidos inválidos aceitos</td><td>O árbitro do servidor segura toda saída fora das regras.</td></tr>
+        <tr><th scope="row">Mesa com LLM (400 casos)</th><td>100% de acordo nos viáveis, 0 de 1.261 lances inválidos aceitos, US$ 0,94</td><td>Acordo pior que a regra (0,41 contra 0,67 do produto de Nash) e ganho puxado para o vendedor.</td></tr>
+        <tr><th scope="row">Coordenação do Escritório (300 equipes)</th><td>97% do máximo teórico, 0 tetos estourados</td><td>Sem coordenação, 38% das equipes estouram; com divisão fixa, fecham 58%. Com agentes de IA em 47 equipes: 71 de 73 mesas possíveis e 0 tetos estourados.</td></tr>
+      </Table>
+      <p><a href="/docs/reports/analise-final.md">Relatório completo</a> · <a href="/docs/numeros-banca.md">Como citar cada número</a></p>
+    </Panel>
     <div className="card-grid">
       <Panel title="Relatórios">
         <ul className="link-list">
@@ -61,6 +74,12 @@ export default function Audit() {
           <li><a href="/docs/privacidade-onchain.md">Inventário de privacidade na rede</a></li>
           <li><a href="/docs/reviews/round-prover-1.md">Rodada Prover-1 do Certora</a></li>
           <li><a href="/docs/reviews/round-prover-2.md">Rodada Prover-2 do Certora</a></li>
+          <li><a href="/docs/reviews/contraexemplos-final.md">Triagem dos contraexemplos</a></li>
+          <li><a href="/docs/research/analise-viabilidade-final.md">Viabilidade econômica</a></li>
+          <li><a href="/docs/research/avaliacao-multiagentes.md">Avaliação dos agentes de negociação</a></li>
+          <li><a href="/docs/reports/analise-final.md">Relatório da análise final</a></li>
+          <li><a href="/docs/numeros-banca.md">Números conferidos</a></li>
+          <li><a href="/docs/validacao-usabilidade.md">Protocolo de usabilidade</a></li>
         </ul>
         <details><summary>Comandos para reproduzir</summary>
           <pre>{`# Na raiz do repositório

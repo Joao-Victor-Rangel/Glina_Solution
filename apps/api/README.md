@@ -1,4 +1,4 @@
-# Glina Nexus — API R05
+# Nexus_AI — API R05
 
 Na pasta `apps/api`, com a `.venv` já preparada, use PowerShell.
 

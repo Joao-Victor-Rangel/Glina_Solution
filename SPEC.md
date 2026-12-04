@@ -1,11 +1,11 @@
-# Glina Nexus — Verifiable Financial Space
+# Nexus_AI — Verifiable Financial Space
 
 **Proposta científica, empresarial e especificação técnica para o Hacklab Glina 2026 — Desafio 9**  
 Versão 1.0 | 27/11/2026 | Documento de planejamento, não relatório de resultados.
 
 ## 1. Resumo executivo
 
-O Glina Nexus propõe uma infraestrutura de ativos tokenizados em que as operações financeiras são transições de um sistema dinâmico discreto. A ideia central do autor é construir um espaço de transações restrito por identidades criptográficas e regras matemáticas, de maneira que operações autorizadas preservem propriedades de segurança especificadas. A blockchain executa as regras; um motor econômico propõe negociações; agentes de IA auxiliam sem controlar a autorização; verificadores independentes produzem evidências de segurança.
+O Nexus_AI propõe uma infraestrutura de ativos tokenizados em que as operações financeiras são transições de um sistema dinâmico discreto. A ideia central do autor é construir um espaço de transações restrito por identidades criptográficas e regras matemáticas, de maneira que operações autorizadas preservem propriedades de segurança especificadas. A blockchain executa as regras; um motor econômico propõe negociações; agentes de IA auxiliam sem controlar a autorização; verificadores independentes produzem evidências de segurança.
 
 O produto terá dois domínios distintos: cotas de investimento com transferência regulada e mercado secundário de moedas fictícias USD, EUR e GBP. O objetivo empresarial é reduzir fricção operacional, melhorar a liquidez e criar uma política de tarifas que preserve incentivos para compradores, vendedores e a instituição. Não haverá dinheiro real, dados pessoais reais nem oferta de investimento.
 

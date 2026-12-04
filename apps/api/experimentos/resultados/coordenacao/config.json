@@ -1,0 +1,16 @@
+{
+  "equipes_pedidas": 300,
+  "equipes_rodadas": 300,
+  "semente": 20261204,
+  "modo": "regra",
+  "estilos": {
+    "vendedor": "equilibrado",
+    "comprador": "equilibrado"
+  },
+  "origens_dos_lances": [
+    "regra"
+  ],
+  "teto_da_equipe": "uniforme entre 80% e 105% da soma dos custos diretos",
+  "aviso": "Casos sinteticos. Nenhuma chamada a provedor de LLM.",
+  "duracao_s": 0.5
+}

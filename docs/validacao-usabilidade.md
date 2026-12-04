@@ -4,9 +4,9 @@
 
 ## Objetivo e alcance
 
-O objetivo é observar se pessoas sem treinamento entendem a proposta do Glina Nexus e conseguem fazer as tarefas centrais da versão pública sem ajuda. Com cinco participantes, a avaliação é **exploratória**: aponta atritos e problemas de compreensão, mas não permite generalização populacional nem comparação estatística.
+O objetivo é observar se pessoas sem treinamento entendem a proposta do Nexus_AI e conseguem fazer as tarefas centrais da versão pública sem ajuda. Com cinco participantes, a avaliação é **exploratória**: aponta atritos e problemas de compreensão, mas não permite generalização populacional nem comparação estatística.
 
-- **Versão testada:** https://glina-nexus.vercel.app. Registrar o commit em produção no dia da sessão.
+- **Versão testada:** https://nexus-ai-glina.vercel.app. Registrar o commit em produção no dia da sessão.
 - **Natureza dos dados:** ativos, reservas e valores são fictícios. Nenhum fundo real é usado. As tarefas não exigem carteira, chave ou assinatura.
 
 ## Participantes

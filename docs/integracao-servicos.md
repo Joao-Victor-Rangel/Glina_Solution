@@ -1,4 +1,4 @@
-# Integração de serviços do Glina Nexus
+# Integração de serviços do Nexus_AI
 
 O checkout contém os contratos, a API de consulta e o motor econômico. O ensaio padrão roda em processo, na chain ID 31337. A Sepolia tem chain ID 11155111 e exige confirmação explícita para leitura e aprovação por transação para escrita. Os resultados desta rodada estão no [registro de implementação](reviews/build-infra.md).
 

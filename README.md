@@ -1,4 +1,4 @@
-# Glina Nexus — Espaço Financeiro Verificável
+# Nexus_AI — Espaço Financeiro Verificável
 
 Projeto para o Hacklab Glina 2026, Desafio 9 (ativos tokenizados). Cotas de investimento e moedas tokenizadas fictícias com regras de compliance **dentro do próprio ativo**: nenhuma transferência sai do espaço admissível, mesmo fora da interface oficial. A especificação científica está em [`SPEC.md`](SPEC.md).
 
@@ -8,7 +8,7 @@ Projeto para o Hacklab Glina 2026, Desafio 9 (ativos tokenizados). Cotas de inve
 
 | O quê | Onde |
 |---|---|
-| Site (Vercel, lê os contratos da Sepolia) | https://glina-nexus.vercel.app |
+| Site (Vercel, lê os contratos da Sepolia) | https://nexus-ai-glina.vercel.app (o endereço antigo, https://glina-nexus.vercel.app, redireciona para cá) |
 | API (Railway, FastAPI) | https://api-production-929dd47c.up.railway.app/health |
 | Manifesto do deployment Sepolia | [`contracts/deployments/sepolia-manifest.json`](contracts/deployments/sepolia-manifest.json) |
 
@@ -83,10 +83,10 @@ Variáveis de ambiente: [`.env.example`](.env.example) (sem valores reais). A ch
 
 | Evidência | Resultado |
 |---|---|
-| Testes Solidity (padrão e `deep`) | 189 passing em cada perfil |
-| Modelo Z3 | 918 checagens (provas por `unsat` da negação, não vacuidade e mutações por `sat`) |
+| Testes Solidity (padrão e `deep`) | 189 passing em cada perfil (199 no perfil padrão em 03/12/2026) |
+| Modelo Z3 | 918 checagens (provas por `unsat` da negação, não vacuidade e mutações por `sat`); 930 consultas e 112 controles depois da T4 revisada |
 | Certora | 16/16 configurações compilam e tipam localmente. No Prover clássico (29/11/2026, franquia gratuita, sem hipóteses otimistas): **94 de 161 regras e invariantes provados** nas seis cenas e 6 de 8 mutantes mortos ([rodada Prover-2](docs/reviews/round-prover-2.md); [rodada Prover-1](docs/reviews/round-prover-1.md): 70 de 159) |
-| Economia / API / web | 142 / 61 / 91 testes; build da web ok |
+| Economia / API / web | 142 / 61 / 91 testes; build da web ok (237 / 126 / 97 em 03/12/2026) |
 | Ensaio R02 local | sucesso e falha minerada na rede local (chain 31337) |
 | R02 em Sepolia | [transferência permitida](https://sepolia.etherscan.io/tx/0x93748ffb008c35368921aea2e706e08b2c2023b1a0f66eb89681289d645e1473) e [transferência para carteira sem credencial, revertida](https://sepolia.etherscan.io/tx/0x018a0a306f5966b81f1d983b2c906fb7a3a602d4f8252de13faed8cf0fbd8d86) ([evidências](contracts/deployments/sepolia-evidencias.json)) |
 | Mercado e lastro em Sepolia (EUR) | [aceite atômico](https://sepolia.etherscan.io/tx/0x830ccbef574e7a13410233a2d167685c1cc5b55bee00a054ef992ccfd3c3ad63) de 100,00 EUR a 5,85 (bruto 585,00 BRL, tarifa 5,85); [atestação de déficit](https://sepolia.etherscan.io/tx/0xe2fcffd9f728bb5fc65bf2de904baae9eabbdaa91d8426ee9492e4439df00503), [emissão revertida](https://sepolia.etherscan.io/tx/0xea6442a4cefe2537fbdfab0c30aab2da84fd7bf31cef59c46cb8b67f4bbeec66) (motivo 15) e [cobertura restaurada](https://sepolia.etherscan.io/tx/0x2ddf53ec97c483b7c95721a142854e7986ad0b477795f2458f2f4b2d7ec0ea47) ([evidências](contracts/deployments/sepolia-demo-mercado.json)) |
@@ -96,7 +96,7 @@ Os números acima foram reexecutados; os comandos e saídas estão em [`docs/rev
 
 **Atualização de 03/12/2026 (análise final).** Os números desta data foram reexecutados ou lidos das transcrições:
 
-- 199 testes Solidity, 236 testes de economia e 116 testes de API, todos passando;
+- 199 testes Solidity, 237 testes de economia, 126 testes de API e 97 testes da web, todos passando;
 - Z3 com 930 consultas e 112 controles, sem divergências (T4 revisada);
 - runtime das 8 implantações na Sepolia igual aos artefatos dos fontes verificados.
 

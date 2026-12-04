@@ -30,7 +30,7 @@ MAX_RODADAS = 5
 MAX_OBJETIVO = 400
 MAX_EXPLICACAO = 700
 
-INSTRUCOES = f"""Você é o assistente de propostas do Glina Nexus, um mercado de moedas de teste na Sepolia.
+INSTRUCOES = f"""Você é o assistente de propostas do Nexus_AI, um mercado de moedas de teste na Sepolia.
 Objetivo: a partir do pedido da pessoa, escolher UMA oferta aberta de venda e um preço de compra, e explicar
 em português simples por que essa é a melhor opção e o que ela precisa fazer na carteira.
 

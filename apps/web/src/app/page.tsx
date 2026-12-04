@@ -3,12 +3,12 @@ import { CheckWindow, QuoteBoard, QuoteTicker } from '../components/guard-demo';
 import { Connection } from '../components/shell';
 import { officePath, routes } from '../routes';
 
-// Números do README (verificação local de 2026-11-28; Prover em 2026-11-29). Atualize os dois juntos.
+// Números do README e de docs/numeros-banca.md (reexecutados em 2026-12-03; Prover em 2026-11-29). Atualize juntos.
 const evidence = [
-  { value: '189', what: 'testes dos contratos', note: 'Fuzz e invariantes, nos perfis padrão e profundo.' },
-  { value: '918', what: 'checagens matemáticas', note: 'Modelo em Z3 com provas, não vacuidade e mutações.' },
+  { value: '199', what: 'testes dos contratos', note: 'Inclui fuzz e invariantes.' },
+  { value: '930', what: 'consultas ao modelo Z3', note: 'Provas, não vacuidade e mutações, mais 112 controles, sem divergência.' },
   { value: '94/161', what: 'regras provadas no Certora', note: 'Prover clássico. As demais têm contraexemplo, timeout ou sanidade sem confirmação.' },
-  { value: '250', what: 'testes de produto', note: 'Economia, API e interface web.' },
+  { value: '460', what: 'testes de produto', note: 'Economia (237), API (126) e interface web (97).' },
 ];
 const highlights = [
   { href: officePath, kicker: 'Equipe de agentes', title: 'Escritório de câmbio',

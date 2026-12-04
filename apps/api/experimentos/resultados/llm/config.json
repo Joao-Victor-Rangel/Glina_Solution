@@ -1,0 +1,22 @@
+{
+  "casos_pedidos": 400,
+  "casos_rodados": 400,
+  "universo": 400,
+  "semente": 20261203,
+  "amostra": "primeiros 400 casos de gerar_casos(400, 20261203)",
+  "modelo": "gpt-5-mini",
+  "esforco_de_raciocinio_no_lance": "minimal",
+  "preco_usd_1m": {
+    "entrada": "0.25",
+    "saida": "2.00"
+  },
+  "estilos": {
+    "vendedor": "equilibrado",
+    "comprador": "equilibrado"
+  },
+  "parada_usd": "1.90",
+  "gasto_usd": "0.935872",
+  "duracao_s": 5259.2,
+  "data": "2026-12-03",
+  "aviso": "Casos sinteticos. Chamadas reais ao provedor; custo calculado pelo uso de tokens informado na resposta e pelos precos acima."
+}

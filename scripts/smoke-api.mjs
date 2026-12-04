@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test somente de leitura da API publica do Glina Nexus.
+// Smoke test somente de leitura da API publica do Nexus_AI.
 //
 // Uso:
 //   node scripts/smoke-api.mjs <url-base> [--cors-allowed=<origem>] [--cors-denied=<origem>]

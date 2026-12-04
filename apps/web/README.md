@@ -1,4 +1,4 @@
-# Glina Nexus Web
+# Nexus_AI Web
 
 Interface em português para cotas e moedas de teste, mercado, gestão de regras, lastro, Digital Twin, auditoria e explicações de falhas. Use Node.js e as dependências do lockfile da aplicação.
 

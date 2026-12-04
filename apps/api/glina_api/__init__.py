@@ -1,1 +1,1 @@
-"""API de leitura do Glina Nexus."""
+"""API de leitura do Nexus_AI."""

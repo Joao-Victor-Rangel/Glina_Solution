@@ -57,7 +57,7 @@ def instrucoes(lado: str, mesa: "Mesa") -> str:
     abertura = (f"Não abra acima de {_brl(compra)}: por mais que isso o comprador compraria direto na instituição."
                 if lado == "vendedor" else
                 f"Não abra abaixo de {_brl(recompra)}: por menos que isso o vendedor resgataria na instituição.")
-    return f"""Você é {quem} numa negociação P2P do Glina Nexus (moedas de teste na Sepolia).
+    return f"""Você é {quem} numa negociação P2P do Nexus_AI (moedas de teste na Sepolia).
 Sua parte quer {verbo} {mesa.unidades} {mesa.moeda} inteiros. O preço é por unidade, em centavos de BRL no campo
 preco_centavos (R$ 5,90 por unidade = 590).
 Limite privado: {_brl(proprio)} por unidade ({proprio} centavos) é {limite}. Nunca proponha {nunca} dele.

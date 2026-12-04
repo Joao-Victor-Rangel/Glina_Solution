@@ -5,7 +5,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Glina Nexus', template: '%s | Glina Nexus' },
+  title: { default: 'Nexus_AI', template: '%s | Nexus_AI' },
   description: 'Cotas e câmbio de teste com regras verificáveis e explicações em português.',
 };
 
